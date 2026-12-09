@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.4",
 	"Category": "Games",
-	"Description": "SAUD — Kuwait Fighter. A 2.5D beat-'em-up.",
+	"Description": "SAUD — Kuwait Fighter. A 3D fighter.",
 	"Modules": [
 		{
 			"Name": "SaudFighter",

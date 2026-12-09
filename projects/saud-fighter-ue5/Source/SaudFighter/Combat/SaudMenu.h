@@ -873,7 +873,7 @@ namespace SaudMenu
 		case EHint::TrainVit: return "+18 MAX HEALTH A LEVEL";
 		case EHint::TrainSpd: return "QUICKER ON YOUR FEET";
 		case EHint::TrainStam: return "+12 MAX STAMINA A LEVEL";
-		case EHint::TrainIron: return "-12% BLOCK STAMINA AND PUSH A LEVEL";
+		case EHint::TrainIron: return "-12% BLOCK STAMINA, -10% PUSH A LEVEL";
 		case EHint::Poor: return "NOT ENOUGH XP";
 		case EHint::Maxed: return "FULLY TRAINED";
 		case EHint::AskTrain: return "TRAIN";   // + the track and the level: Spell
