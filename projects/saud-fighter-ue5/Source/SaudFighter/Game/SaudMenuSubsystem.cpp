@@ -11,6 +11,8 @@
 #include "Game/SaudTitleCamera.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Engine/Engine.h"
+#include "Scalability.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -290,6 +292,7 @@ void USaudMenuSubsystem::StartNewGame()
 	P.bSound = Old.bSound;
 	P.bMusic = Old.bMusic;
 	P.bVibration = Old.bVibration;
+	P.GraphicsIndex = Old.GraphicsIndex;
 	P.SoundVolume = Old.SoundVolume;
 	P.MusicVolume = Old.MusicVolume;
 	GI->SaveProgress();
@@ -485,6 +488,12 @@ void USaudMenuSubsystem::Apply(EMenuEffect Effect)
 		Cue(TEXT("UI_Tap"));
 		break;
 
+	case EMenuEffect::CycleGraphics:
+		WriteSettings();
+		ApplyGraphics();
+		Cue(TEXT("UI_Tap"));
+		break;
+
 	case EMenuEffect::Train:
 		// the model has bought it on its own copy; the save is the truth
 		BuyTrained();
@@ -520,6 +529,8 @@ void USaudMenuSubsystem::ReadSettings()
 	Menu.SoundLevel = P.bSound ? FMath::Clamp(P.SoundVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.MusicLevel = P.bMusic ? FMath::Clamp(P.MusicVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.bVibration = P.bVibration;
+	Menu.GraphicsIndex = FMath::Clamp(P.GraphicsIndex, 0, 2);
+	ApplyGraphics();
 	// A save worth continuing: he has fallen (the prologue is marked on
 	// entry), or reached a second stage, or cleared one. A profile that has
 	// only changed a setting is not a game in progress.
@@ -593,6 +604,7 @@ void USaudMenuSubsystem::WriteSettings()
 	P.bSound = P.SoundVolume > 0;
 	P.bMusic = P.MusicVolume > 0;
 	P.bVibration = Menu.bVibration;
+	P.GraphicsIndex = FMath::Clamp(Menu.GraphicsIndex, 0, 2);
 	GI->SaveProgress();
 }
 
@@ -757,4 +769,23 @@ void USaudMenuSubsystem::OnStick(const FInputActionValue& Value)
 void USaudMenuSubsystem::OnStickReleased()
 {
 	Stick = FVector2D::ZeroVector;
+}
+
+void USaudMenuSubsystem::ApplyGraphics() const
+{
+	// The three presets of the Graphics row: the engine's scalability level
+	// (0 low, 1 medium, 2 high) and a screen percentage for each. Written to
+	// the engine's own calls; not compiled or run in an engine here.
+	const int32 Level = FMath::Clamp(Menu.GraphicsIndex, 0, 2);
+	Scalability::FQualityLevels Quality;
+	Quality.SetFromSingleQualityLevel(Level);
+	Scalability::SetQualityLevels(Quality);
+	static const int32 ScreenPercent[3] = {75, 90, 100};
+	if (UWorld* World = GetWorld())
+	{
+		if (GEngine)
+		{
+			GEngine->Exec(World, *FString::Printf(TEXT("r.ScreenPercentage %d"), ScreenPercent[Level]));
+		}
+	}
 }

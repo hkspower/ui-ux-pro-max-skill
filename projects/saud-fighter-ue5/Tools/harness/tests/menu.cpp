@@ -326,9 +326,9 @@ static void ModelRules()
 		      && I[6] == EItem::Back, "Training: BOXING, KICKING, VITALITY, SPEED, STAMINA, IRON ARM, BACK");
 		FMenuModel Se = Model(EScreen::Settings, true, EPad::Xbox);
 		N = Items(Se, I);
-		Check(Se.Screen == EScreen::Settings && N == 5 && I[0] == EItem::Difficulty && I[1] == EItem::Sound
-		      && I[2] == EItem::Music && I[3] == EItem::Vibration && I[4] == EItem::Back,
-		      "Settings: DIFFICULTY, SOUND, MUSIC, VIBRATION, BACK");
+		Check(Se.Screen == EScreen::Settings && N == 6 && I[0] == EItem::Difficulty && I[1] == EItem::Sound
+		      && I[2] == EItem::Music && I[3] == EItem::Vibration && I[4] == EItem::Graphics && I[5] == EItem::Back,
+		      "Settings: DIFFICULTY, SOUND, MUSIC, VIBRATION, GRAPHICS, BACK");
 		FMenuModel Co = Model(EScreen::Controls, true, EPad::Xbox);
 		N = Items(Co, I);
 		Check(Co.Screen == EScreen::Controls && N == 1 && I[0] == EItem::Back, "Controls: the diagram, and BACK");
@@ -470,8 +470,15 @@ static void ModelRules()
 		M.bVibration = false;
 		Check(!RepeatsSideways(M), "...nor does VIBRATION");
 		Check(Navigate(M, EAction::Confirm) == EMenuEffect::ToggleVibration && M.bVibration, "VIBRATION toggles the model");
-		M.Focus = 4;
-		Check(Navigate(M, EAction::NavLeft) == EMenuEffect::None && M.Focus == 4, "left on BACK is nothing");
+		{
+			FMenuModel G = Model(EScreen::Settings, true, EPad::Xbox);
+			G.Focus = IndexOf(G, EItem::Graphics);
+			G.GraphicsIndex = 1;
+			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 2, "GRAPHICS steps medium to high");
+			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 0, "GRAPHICS wraps high to low");
+		}
+		M.Focus = 5;
+		Check(Navigate(M, EAction::NavLeft) == EMenuEffect::None && M.Focus == 5, "left on BACK is nothing");
 		Check(Navigate(M, EAction::Confirm) == EMenuEffect::Back && M.Screen == EScreen::Title, "BACK goes back");
 		M = Model(EScreen::Controls, true, EPad::Xbox);
 		Check(Navigate(M, EAction::Confirm) == EMenuEffect::Back && M.Screen == EScreen::Title, "the controls' BACK goes back");

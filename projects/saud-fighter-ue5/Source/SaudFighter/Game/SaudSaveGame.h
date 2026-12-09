@@ -62,6 +62,8 @@ struct FSaudProgress
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bSound = true;
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bMusic = true;
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bVibration = true;
+	/** The Graphics row: 0 low, 1 medium, 2 high (2026-11-25; the engine's scalability level). */
+	UPROPERTY(BlueprintReadWrite, Category = "Settings") int32 GraphicsIndex = 1;
 	/** The sound and music LEVELS, 0..SaudMenu::LevelMax (2026-10-02: the
 	    settings were on/off only). bSound / bMusic stay the switch -- off at
 	    level 0 -- so a save from before, which has no level, reads as full

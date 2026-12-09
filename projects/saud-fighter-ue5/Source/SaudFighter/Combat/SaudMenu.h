@@ -338,7 +338,7 @@ namespace SaudMenu
 	{
 		Continue, Fight, Controls, Settings, Quit,     // Title: CONTINUE|FIGHT, CONTROLS, SETTINGS, QUIT
 		Resume, QuitToTitle,                           // Pause: RESUME, STATUS, TRAINING, CONTROLS, SETTINGS, QUIT TO TITLE
-		Difficulty, Sound, Music, Vibration, Back,     // Settings: the four, BACK; Controls: BACK
+		Difficulty, Sound, Music, Vibration, Graphics, Back,     // Settings: the five, BACK; Controls: BACK
 		NewGame,                                       // Title, under CONTINUE, when a save exists
 		ConfirmNo, ConfirmYes,                         // Confirm: NO first, so a stray press is safe
 		Status, Training,                              // 2026-10-07: the Pause's; Status: TRAINING, BACK
@@ -360,7 +360,7 @@ namespace SaudMenu
 	enum class EMenuEffect : unsigned char
 	{
 		None, StartGame, Resume, QuitToTitle, QuitGame,
-		SetSound, SetMusic, ToggleVibration, CycleDifficulty,
+		SetSound, SetMusic, ToggleVibration, CycleDifficulty, CycleGraphics,
 		Tap, Back, Denied,
 		NewGame,         // the save is replaced and the first fight starts (confirmed)
 		Train            // a level of M.TrainTrack bought (confirmed): the engine's TryPurchaseUpgrade
@@ -394,6 +394,7 @@ namespace SaudMenu
 		int Focus = 0;
 		// the settings, mirroring FSaudProgress (Game/SaudSaveGame.h)
 		int DifficultyIndex = 1;                 // 0 rookie, 1 pro, 2 champion
+		int GraphicsIndex = 1;                   // 0 low, 1 medium, 2 high
 		int SoundLevel = LevelMax;               // 0 off .. LevelMax (was an on/off switch)
 		int MusicLevel = LevelMax;
 		bool bVibration = true;
@@ -485,8 +486,9 @@ namespace SaudMenu
 			Out[1] = EItem::Sound;
 			Out[2] = EItem::Music;
 			Out[3] = EItem::Vibration;
-			Out[4] = EItem::Back;
-			return 5;
+			Out[4] = EItem::Graphics;
+			Out[5] = EItem::Back;
+			return 6;
 		case EScreen::Controls:
 		default:
 			Out[0] = EItem::Back;
@@ -624,6 +626,9 @@ namespace SaudMenu
 			case EItem::Difficulty:
 				M.DifficultyIndex = (M.DifficultyIndex + 3 + Dir) % 3;
 				return EMenuEffect::CycleDifficulty;
+			case EItem::Graphics:
+				M.GraphicsIndex = (M.GraphicsIndex + 3 + Dir) % 3;
+				return EMenuEffect::CycleGraphics;
 			case EItem::Sound:
 				return StepLevel(M.SoundLevel, Dir, bWrap) ? EMenuEffect::SetSound : EMenuEffect::Denied;
 			case EItem::Music:
@@ -817,7 +822,7 @@ namespace SaudMenu
 	{
 		Saud, Subtitle, Paused, SettingsHead,
 		Continue, Fight, Controls, Settings, Quit, Resume, QuitToTitle,
-		Difficulty, Sound, Music, Vibration, Back,
+		Difficulty, Sound, Music, Vibration, Graphics, Back,
 		PromptSelect, PromptBack, PromptAdjust, PromptFlip,
 		KeySelect, KeyBack, KeyAdjust, KeyFlip,
 		ControlsText,
@@ -833,7 +838,7 @@ namespace SaudMenu
 	enum class EHint : unsigned char
 	{
 		Continue, Fight, NewGame, Controls, Settings, Quit, Resume, QuitToTitle,
-		Difficulty, Sound, Music, Vibration, BackTitle, BackPause, AskQuit, AskNewGame,
+		Difficulty, Sound, Music, Vibration, Graphics, BackTitle, BackPause, AskQuit, AskNewGame,
 		// 2026-10-07
 		Status, Training, BackStatus, TrainBox, TrainKick, TrainVit, TrainSpd, TrainStam, TrainIron,
 		Poor, Maxed, AskTrain,
@@ -855,6 +860,7 @@ namespace SaudMenu
 		case EHint::Resume: return "BACK INTO THE FIGHT";
 		case EHint::QuitToTitle: return "LEAVE THIS FIGHT FOR THE TITLE";
 		case EHint::Difficulty: return "HOW HARD THE STREETS HIT BACK";
+		case EHint::Graphics: return "HOW MUCH THE GPU IS ASKED";
 		case EHint::Sound: return "HITS, STEPS AND THE MENUS";
 		case EHint::Music: return "THE SCORE BEHIND EVERY FIGHT";
 		case EHint::Vibration: return "THE PAD RUMBLES WHEN BLOWS LAND";
@@ -932,6 +938,8 @@ namespace SaudMenu
 		case EMenuText::Sound: return Value <= 0 ? O.Add("SOUND  OFF") : O.Add("SOUND  ").Num(Value);
 		case EMenuText::Music: return Value <= 0 ? O.Add("MUSIC  OFF") : O.Add("MUSIC  ").Num(Value);
 		case EMenuText::Vibration: return O.Add(Value ? "VIBRATION  ON" : "VIBRATION  OFF");
+		case EMenuText::Graphics:
+			return O.Add(Value == 0 ? "GRAPHICS  LOW" : (Value == 1 ? "GRAPHICS  MEDIUM" : "GRAPHICS  HIGH"));
 		case EMenuText::Back: return O.Add("BACK");
 		case EMenuText::PromptSelect: return O.Add("SELECT");
 		case EMenuText::PromptBack: return O.Add("BACK");
@@ -1377,6 +1385,7 @@ namespace SaudMenu
 		case EItem::Sound: return EMenuText::Sound;
 		case EItem::Music: return EMenuText::Music;
 		case EItem::Vibration: return EMenuText::Vibration;
+		case EItem::Graphics: return EMenuText::Graphics;
 		case EItem::NewGame: return EMenuText::NewGame;
 		case EItem::ConfirmNo: return EMenuText::ConfirmNo;
 		case EItem::ConfirmYes: return EMenuText::ConfirmYes;
@@ -1401,6 +1410,7 @@ namespace SaudMenu
 		case EItem::Sound: return M.SoundLevel;
 		case EItem::Music: return M.MusicLevel;
 		case EItem::Vibration: return M.bVibration ? 1 : 0;
+		case EItem::Graphics: return M.GraphicsIndex;
 		case EItem::ConfirmNo:
 		case EItem::ConfirmYes: return static_cast<int>(M.Ask);
 		default: return TrackOfItem(I) >= 0 ? TrackOfItem(I) : 0;
@@ -1440,6 +1450,7 @@ namespace SaudMenu
 		case EItem::Sound: return EHint::Sound;
 		case EItem::Music: return EHint::Music;
 		case EItem::Vibration: return EHint::Vibration;
+		case EItem::Graphics: return EHint::Graphics;
 		case EItem::Back:
 		default:
 			return M.ReturnTo == EScreen::Status ? EHint::BackStatus
