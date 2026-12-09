@@ -547,7 +547,9 @@ void USaudMenuSubsystem::ReadStatus()
 	{
 		Skills[K] = GI->HasAbility(static_cast<EAbility>(K + 1));
 	}
-	Menu.Status = SaudMenu::MakeStatus(P.Experience, Tracks, Skills, GI->HasWonTheTitle());
+	// the quest is given when he first lands (the souq is the first stage entered), so it
+	// is not in the status before the fall: no stage visited yet
+	Menu.Status = SaudMenu::MakeStatus(P.Experience, Tracks, Skills, GI->HasWonTheTitle(), P.VisitedStages.Num() > 0);
 }
 
 void USaudMenuSubsystem::BuyTrained()

@@ -311,13 +311,14 @@ namespace SaudMenu
 		S.MaxStamina = Stats::BaseStamina + Stats::StaminaPerLevel * S.Track[4];
 		S.MaxMana = Stats::BaseMana + Stats::LevelMana(S.Level);
 	}
-	inline FStatus MakeStatus(int Spendable, const int Track[Train::Tracks], const bool Skill[Skills], bool bWonTitle)
+	inline FStatus MakeStatus(int Spendable, const int Track[Train::Tracks], const bool Skill[Skills], bool bWonTitle, bool bLanded = true)
 	{
 		FStatus S;
 		S.Spendable = Spendable;
 		for (int T = 0; T < Train::Tracks; ++T) S.Track[T] = Track[T];
 		for (int K = 0; K < Skills; ++K) S.Skill[K] = Skill[K];
-		S.bQuestOpen = !bWonTitle;
+		// the quest is given at the first landing in AL-HALQA (2026-11-25: not before the fall)
+		S.bQuestOpen = bLanded && !bWonTitle;
 		Restat(S);
 		return S;
 	}
