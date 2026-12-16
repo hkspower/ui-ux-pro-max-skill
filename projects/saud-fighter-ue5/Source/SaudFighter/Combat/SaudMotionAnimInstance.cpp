@@ -802,6 +802,7 @@ void USaudMotionAnimInstance::NativeUpdateAnimation(float InDeltaSeconds)
 	UpdateGuard(Fighter, DeltaSeconds);
 	UpdatePosture(Fighter);     // after the feet: it reads their standing
 	DrawDebugIK(Fighter, Back); // saud.ik.Show: last frame's feet under this frame's traces
+	LastBack = Back;            // saud.ik.View: the look draws the same feet
 }
 
 void USaudMotionAnimInstance::DrawDebugIK(AFighterBase* Fighter, const FSaudFeetBack& Back) const

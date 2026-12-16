@@ -354,6 +354,14 @@ LOOK = {
     # the heart a fire's, the gate reads 2.13 and its fire R/B 1.68 -> 2.7; the
     # street (a fire alone) is unchanged. 0 gives every light a heart as before.
     "HEART_FIRE": 1.0,
+    # 9. the IK view's rings (2026-12-16, "make shader IK"; Combat/
+    # SaudIKView.h holds the same numbers): in figure pixels at the foot's
+    # distance. A ring RING_W wide inward of RING_PX, an ink line INK either
+    # side, a held foot's dot DOT across its middle.
+    "IK_RING_PX": 18.0,
+    "IK_RING_W_PX": 4.0,
+    "IK_INK_PX": 1.6,
+    "IK_DOT_PX": 4.0,
     "HEART_WARM": (2.0, 3.5),
     "POOL_GAMUT": 0.3,
     # 1c. the black ladder (2026-10-03, "improve black levels separation"):
@@ -1118,6 +1126,11 @@ MPC_SCALARS = (
     # the trail on his heavy blows: its age (< 0: none), how deep and how big
     # a figure px at its nearest point, and its six points, the contact first
     ("TrailAge", -1.0), ("TrailDepth", 0.0), ("TrailScale", 0.0),
+    # the IK view (2026-12-16, Combat/SaudIKView.h, saud.ik.View): a ring on
+    # each of the player's feet; each mark's state 0 none, 1 free, 2 held
+    ("IKView", 0.0), ("IKScale", 0.0),      # on/off; one figure px there, a share of the height
+    ("IKX0", 0.5), ("IKY0", 0.5), ("IKState0", 0.0),
+    ("IKX1", 0.5), ("IKY1", 0.5), ("IKState1", 0.0),
 ) + tuple(("Trail%s%d" % (a, i), 0.5) for i in range(6) for a in "XY")
 # the palette's vectors (2026-10-03, SaudAnime::Param): linear, the live
 # palette's, written by USaudLookSubsystem; their defaults are LOOK's
@@ -1133,6 +1146,7 @@ LOOK_COLORS_CSV = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.
                                "Content", "Data", "DT_LookColors.csv")
 FIRE_PARAMS = ("FireHeat", "FireX", "FireY", "FireDirX", "FireDirY", "FireDepth", "FireScale", "FireTime",
                "BurnAge", "BurnX", "BurnY", "BurnDepth", "BurnScale", "BurnSeed")
+IKVIEW_PARAMS = ("IKView", "IKScale", "IKX0", "IKY0", "IKState0", "IKX1", "IKY1", "IKState1")
 HIT_PARAMS = ("ImpactTone", "Wound", "MarkAge", "MarkX", "MarkY", "MarkDepth", "MarkScale", "MarkSeed")
 POWER_PARAMS = ("Aura", "AuraX", "AuraY", "AuraDepth", "AuraScale", "AuraTime",
                 "EyeX0", "EyeY0", "EyeX1", "EyeY1", "EyeDepth", "EyeScale")
@@ -1656,7 +1670,7 @@ float3 Out = lerp(Lv, S, Imp);
 // (2026-10-07) its darkening tinted per channel: the corners lean
 // plum, the tint's luminance 1 so they are no darker than before
 Out *= 1.0 - VIGNETTE * smoothstep(VIGNETTE_FROM, VIGNETTE_TO, Vr) * (1.0 - Imp) * VIGNETTE_TINT;
-""") + hlsl_fire() + hlsl_power() + hlsl_system() + _sub(r"""
+""") + hlsl_fire() + hlsl_power() + hlsl_system() + hlsl_ikview() + _sub(r"""
 // 7d. the mark where a heavy blow landed, in units of its radius (MARK_PX
 // figure px, scaled to the man's distance): an ice needle star with an ink
 // edge, full for MARK_HOLD s and shrinking to nothing at MARK_SPARK s, and
@@ -1995,6 +2009,47 @@ def hlsl_system():
     }
 }
 """)
+
+
+def hlsl_ikview():
+    """Step 9 of M_Anime_Frame (2026-12-16, "make shader IK"): the IK view
+    in the look's own picture. A ring on each of the player's feet -- bone
+    and a dot when it is held where it was planted, a hollow ember ring when
+    it is free -- with an ink line either side, in figure pixels at the
+    foot's distance (IKScale: one of them as a share of the viewport's
+    height). Inputs: IKView, IKScale and each mark's IKX, IKY and IKState,
+    plus InkD, BoneD and EmberD, VUV and Aspect already in scope. Drawn over
+    the picture, after the System's events and before the mark and the cut:
+    it is a tool's overlay, off unless saud.ik.View is on."""
+    L = LOOK
+    d = {"RING": _f(L["IK_RING_PX"]), "RING_W": _f(L["IK_RING_W_PX"]),
+         "INK": _f(L["IK_INK_PX"]), "DOT": _f(L["IK_DOT_PX"])}
+    return r"""
+// 9. The IK view (Combat/SaudIKView.h, saud.ik.View 1): a ring on each of
+//    the player's feet, in figure pixels at the foot's distance.
+if (IKView > 0.5)
+{
+    for (int ik = 0; ik < 2; ++ik)
+    {
+        float2 IKP = ik == 0 ? float2(IKX0, IKY0) : float2(IKX1, IKY1);
+        float IKS = ik == 0 ? IKState0 : IKState1;
+        if (IKS > 0.5)
+        {
+            float Dk = length((VUV - IKP) * float2(Aspect, 1.0)) / max(IKScale, 1e-6);
+            float IsHeld = IKS > 1.5 ? 1.0 : 0.0;
+            float Ro = %(RING)s;
+            float Ri = Ro - %(RING_W)s;
+            float InkW = %(INK)s;
+            float DotR = %(DOT)s;
+            float InkOn = ((Dk > Ri - InkW && Dk <= Ri) || (Dk >= Ro && Dk < Ro + InkW)
+                           || (IsHeld > 0.5 && Dk > DotR && Dk <= DotR + InkW)) ? 1.0 : 0.0;
+            float RingOn = ((Dk > Ri && Dk < Ro) || (IsHeld > 0.5 && Dk <= DotR)) ? 1.0 : 0.0;
+            Out = lerp(Out, InkD, InkOn);
+            Out = lerp(Out, IsHeld > 0.5 ? BoneD : EmberD, RingOn);
+        }
+    }
+}
+""" % d
 
 
 def hlsl_fire():
@@ -2500,6 +2555,41 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
                  "screentone": screen, "rim": rim, "weight": weight}
 
 
+def ikview(out, ik=None):
+    """Step 9 on a display-valued picture `out` (H,W,3): the IK view's rings.
+    `ik` is a dict: view (MPC IKView), scale (IKScale: a figure px as a
+    share of the height) and marks, a list of (x, y, state) -- x, y
+    fractions of the viewport (y down), state 0 none, 1 free, 2 held. None,
+    or a view under 0.5, draws nothing. The same arithmetic as
+    hlsl_ikview(), line for line."""
+    import numpy as np
+    if ik is None or (ik.get("view", 1.0) < 0.5 and "ik_always" not in _FLAGS):
+        return out
+    L = LOOK
+    H, W = out.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    vx, vy = (xx + 0.5) / W, (yy + 0.5) / H
+    aspect = 1.0 if "ik_oval" in _FLAGS else W / H
+    ink, bone, ember = (np.array(display(L[k])) for k in ("INK", "BONE", "EMBER"))
+    ro = L["IK_RING_PX"]
+    ri = ro - L["IK_RING_W_PX"]
+    inkw, dot = L["IK_INK_PX"], L["IK_DOT_PX"]
+    for x, y, state in ik["marks"]:
+        if state <= 0.5:
+            continue
+        dk = np.hypot((vx - x) * aspect, vy - y) / max(ik["scale"], 1e-6)
+        held = state > 1.5
+        ink_on = ((dk > ri - inkw) & (dk <= ri)) | ((dk >= ro) & (dk < ro + inkw))
+        ring_on = (dk > ri) & (dk < ro)
+        if held:
+            ink_on = ink_on | ((dk > dot) & (dk <= dot + inkw))
+            ring_on = ring_on | (dk <= dot)
+        col = bone if (held or "ik_one_colour" in _FLAGS) else ember
+        out = out + (ink - out) * ink_on[..., None]
+        out = out + (col - out) * ring_on[..., None]
+    return out
+
+
 def fire(out, D, fire=None, burn=None):
     """Step 8 on a display-valued picture `out` (H,W,3), with the scene
     depth D (H,W, cm). `fire` is the fist: heat, x, y (viewport, y down),
@@ -2900,7 +2990,7 @@ def wound_step(out, wound):
 
 
 def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None, fist=None, burn=None,
-          boil=0.0, tone=0.0, mark=None, wound=0.0, aura=None, saud=None, sysfx=None, quest=-1.0):
+          boil=0.0, tone=0.0, mark=None, wound=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None):
     """M_Anime_Frame's steps on a display-valued picture S (H,W,3, 0..1),
     in its order: the levels, the vignette, the fire (needs D, the depth), the mark
     (needs D), the impact frame's cut and 7c, the speed lines, the wound,
@@ -2941,6 +3031,8 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
         out = power_step(out, D, saud, aura)
     if sysfx is not None and D is not None and "system_after_cut" not in _FLAGS:
         out = system_step(out, D, saud, sysfx, fighter)
+    if ik is not None:
+        out = ikview(out, ik)      # 9. the IK view (a tool's overlay: before the mark and the cut)
     if mark is not None and D is not None:
         out = mark_step(out, D, mark)
     ink_d = np.array(display(L["INK"]))
@@ -3164,7 +3256,7 @@ def to_display(lin):
 
 def look(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, speed=0.0,
          centre=(0.5, 0.5), seed=0.0, fist=None, burn=None, boil=0.0, tone=0.0, mark=None, wound=0.0,
-         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0):
+         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None):
     """Both materials, in the engine's order: M_Anime_Post, the
     tonemapper's stand-in, M_Anime_Frame. Returns display values (0..1)
     and M_Anime_Post's masks. `fist` and `burn` are HAWK FIST's (fire());
@@ -3174,7 +3266,7 @@ def look(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, speed=0.0,
                      V=V, moon=moon, sky_time=sky_time)
     return frame(to_display(out), fighter, impact=impact, speed=speed, centre=centre, seed=seed,
                  D=D, fist=fist, burn=burn, boil=boil, tone=tone, mark=mark, wound=wound,
-                 aura=aura, saud=saud, sysfx=sysfx, quest=quest), m
+                 aura=aura, saud=saud, sysfx=sysfx, quest=quest, ik=ik), m
 
 
 def to_8bit(disp):
@@ -3369,7 +3461,9 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          # 2026-11-18, the reds: lifted pink by the levels' gamma
          "grey_reds",
          # 2026-11-19, the palette: the world's base colour onto one family
-         "grey_world", "world_on_men", "bright_world", "moon_hearts")
+         "grey_world", "world_on_men", "bright_world", "moon_hearts",
+         # 2026-12-16, the IK view
+         "ik_always", "ik_oval", "ik_one_colour")
 
 
 def power_checks(Cw, Aw, Nw, Dw, onw, wall, nh, is_c):
@@ -5003,6 +5097,7 @@ def check(bite=None, rig=None):
         # SaudFire.h), the HUD's palette, and the order OnBlow and OnBurn
         # arrive in -- here, so a sabotage can bite them
         _check_names(bite)
+        _check_ikview(bite)
 
         # the world's lighting (build_world.WORLD_RIG, the WORLD's own; read,
         # not set, here): a hard sun, so cast shadows are ink shapes and not
@@ -5049,6 +5144,50 @@ def _delta_e(a, b):
     return math.dist(lab(a), lab(b))
 
 
+def _check_ikview(bite=None):
+    """The IK view's rings (step 9, ikview() against hlsl_ikview()): none
+    unless IKView is on; a held foot a bone ring with a dot, a free foot a
+    hollow ember ring, an ink line either side of each; round on a 16:9
+    picture (a ring's radius is the same pixels across as down); nothing off
+    the mark, and nothing for a mark whose state is 0. Sabotaged by
+    ik_always (drawn with the view off), ik_oval (the aspect ignored) and
+    ik_one_colour (held and free the same)."""
+    import numpy as np
+    if bite in ("ik_always", "ik_oval", "ik_one_colour"):
+        _FLAGS.add(bite)
+    L = LOOK
+    H, W = 360, 640
+    scale = 0.004                       # one figure px, a share of the height
+    px = scale * H                      # ...in screen pixels
+    base = np.full((H, W, 3), 0.35)
+    cx0, cx1, cy = 192, 448, 180
+    ik = dict(view=1.0, scale=scale, marks=[((cx0 + 0.5) / W, (cy + 0.5) / H, 2.0),
+                                            ((cx1 + 0.5) / W, (cy + 0.5) / H, 1.0),
+                                            (0.5, 0.15, 0.0)])
+    bone, ember, inkc = (np.array(display(L[k])) for k in ("BONE", "EMBER", "INK"))
+    ro, ri = L["IK_RING_PX"], L["IK_RING_PX"] - L["IK_RING_W_PX"]
+    mid = int(round((ro + ri) / 2 * px))
+    out_ink = int(round((ro + L["IK_INK_PX"] / 2) * px))
+    in_ink = int(round((ri - L["IK_INK_PX"] / 2) * px))
+    off = ikview(base.copy(), dict(ik, view=0.0))
+    assert np.allclose(off, base), "the IK view is drawn with IKView off"
+    out = ikview(base.copy(), ik)
+    at = lambda x, y: out[y, x]
+    assert np.allclose(at(cx0 + mid, cy), bone), "a held foot's ring is not bone"
+    assert np.allclose(at(cx0, cy), bone), "a held foot has no dot in its middle"
+    assert np.allclose(at(cx0 + int(round(9 * px)), cy), base[0, 0]), "a held foot's ring is not hollow between dot and ring"
+    assert np.allclose(at(cx0 + out_ink, cy), inkc), "the ring has no ink line outside it"
+    assert np.allclose(at(cx0 + in_ink, cy), inkc), "the ring has no ink line inside it"
+    assert np.allclose(at(cx1 + mid, cy), ember), "a free foot's ring is not ember"
+    assert np.allclose(at(cx1, cy), base[0, 0]), "a free foot has a dot: it should be hollow"
+    assert np.abs(at(cx0 + mid, cy) - at(cx1 + mid, cy)).max() > 0.1, "held and free read the same"
+    assert np.allclose(at(cx0, cy + mid), bone), "the ring is not round on the picture (down)"
+    assert np.allclose(at(cx1, cy - mid), ember), "the ring is not round on the picture (up)"
+    assert np.allclose(at(320, 20), base[0, 0]), "something is drawn off the marks"
+    assert np.allclose(at(int(0.5 * W), int(0.15 * H)), base[0, 0]), "a mark whose state is 0 is drawn"
+    assert np.allclose(at(cx0 + int(round((ro + L["IK_INK_PX"] + 4) * px)), cy), base[0, 0]), "the ring's ink runs past its width"
+
+
 def _check_names(bite=None):
     """MPC_Anime's parameters are the names Combat/SaudAnime.h writes, and
     both materials read the ones they are given; the numbers the C++ shares
@@ -5059,9 +5198,11 @@ def _check_names(bite=None):
     fh = open(os.path.join(ROOT, "Source", "SaudFighter", "Combat", "SaudFire.h")).read()
     if bite == "aura_not_written":
         h = h.replace('"AuraTime"', '"AuraClock"')
+    ikh = open(os.path.join(ROOT, "Source", "SaudFighter", "Combat", "SaudIKView.h")).read()
     for name, _ in MPC_SCALARS:
-        where = fh if name in FIRE_PARAMS else h
-        assert '"%s"' % name in where, "%s does not write %s" % ("SaudFire.h" if name in FIRE_PARAMS else "SaudAnime.h", name)
+        owner, where = (("SaudIKView.h", ikh) if name in IKVIEW_PARAMS
+                        else ("SaudFire.h", fh) if name in FIRE_PARAMS else ("SaudAnime.h", h))
+        assert '"%s"' % name in where, "%s does not write %s" % (owner, name)
     for path in (MPC_PATH,) + tuple(MATERIALS):
         assert path.rsplit("/", 1)[1] in h, "SaudAnime.h does not load %s" % path
     import re
@@ -5084,6 +5225,12 @@ def _check_names(bite=None):
         m = re.search(r"constexpr (?:float|int) %s = ([0-9.]+)f?;" % name, fh)
         assert m, "SaudFire.h has no %s" % name
         assert abs(float(m.group(1)) - want) < 1e-6, "SaudFire.h's %s is %s, FIRE's is %s" % (name, m.group(1), want)
+    # the IK view's ring is LOOK's (IK_*): SaudIKView.h quotes the same numbers
+    for name, key in (("RingPx", "IK_RING_PX"), ("RingWidthPx", "IK_RING_W_PX"),
+                      ("InkPx", "IK_INK_PX"), ("DotPx", "IK_DOT_PX")):
+        m = re.search(r"constexpr (?:float|int) %s = ([0-9.]+)f?;" % name, ikh)
+        assert m, "SaudIKView.h has no %s" % name
+        assert abs(float(m.group(1)) - LOOK[key]) < 1e-6, "SaudIKView.h's %s is %s, LOOK's %s is %s" % (name, m.group(1), key, LOOK[key])
     for i in range(3):
         assert abs(F["TONGUE_W"][i] - (5.2 - 1.1 * i)) < 1e-9 and abs(F["TONGUE_LEN"][i] - (20.0 - 4.5 * i)) < 1e-9
     assert "5.2f - 1.1f" in fh and "20.f - 4.5f" in fh, "SaudFire.h's tongues are not the browser's"
@@ -5246,7 +5393,7 @@ def palette_csv():
 MATERIALS = {
     MATERIAL_PATH: (hlsl, ("Impact", "ImpactInvert", "Key", "Boil", "InkColour", "EmberColour"), "BL_SCENE_COLOR_AFTER_DOF"),
     FRAME_PATH: (hlsl_frame, ("Impact", "Speed", "SpeedCentreX", "SpeedCentreY", "SpeedSeed", "Boil")
-                 + FIRE_PARAMS + HIT_PARAMS + POWER_PARAMS + SYS_PARAMS
+                 + FIRE_PARAMS + HIT_PARAMS + POWER_PARAMS + SYS_PARAMS + IKVIEW_PARAMS
                  + ("InkColour", "BoneColour", "BloodColour", "EmberColour", "SystemColour", "IceColour", "ShadowColour"),
                  "BL_SCENE_COLOR_AFTER_TONEMAPPING"),
 }

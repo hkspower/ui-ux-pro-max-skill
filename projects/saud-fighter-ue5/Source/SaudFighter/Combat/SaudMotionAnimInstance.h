@@ -238,6 +238,10 @@ public:
 	/** What the proxy is handed at the end of each update. */
 	FSaudIKFrame Frame;
 
+	/** The feet as the last update drew them (held or free, where): the look's
+	    IK view reads them (SaudIKView.h, saud.ik.View). */
+	const FSaudFeetBack& GetLastFeet() const { return LastBack; }
+
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FSaudMotionProxy(this); }
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override { delete InProxy; }
@@ -332,6 +336,8 @@ private:
 	void UpdateTurn(AFighterBase* Fighter, bool bTeleported, float DeltaSeconds);
 	void UpdateGuard(AFighterBase* Fighter, float DeltaSeconds);
 	void UpdatePosture(AFighterBase* Fighter);
+
+	FSaudFeetBack LastBack;
 
 	/** This frame's ground traces, as UpdateFeet took them, for the debug view. */
 	SaudIKDebug::FTraceView DebugTrace[2][2];

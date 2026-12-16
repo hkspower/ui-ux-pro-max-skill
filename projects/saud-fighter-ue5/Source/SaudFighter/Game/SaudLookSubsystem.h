@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Combat/SaudAnime.h"
 #include "Combat/SaudFire.h"
+#include "Combat/SaudIKView.h"
 #include "Combat/SaudTypes.h"
 #include "SaudLookSubsystem.generated.h"
 
@@ -152,6 +153,9 @@ private:
 	void Set(const TCHAR* Name, float Value);
 	bool VictimOnScreen(float& OutX, float& OutY) const;
 	void WriteFire(const ASaudCharacter* Saud);
+	/** saud.ik.View: a ring on each of the player's feet, held or free
+	    (SaudIKView.h), read from the motion instance's last feet. */
+	void WriteIKView(const ASaudCharacter* Saud);
 	void WriteMark();
 	/** Saud's aura and eyes: the level from his rage and the finisher, his
 	    middle and his eyes projected as the fire's fist is. */

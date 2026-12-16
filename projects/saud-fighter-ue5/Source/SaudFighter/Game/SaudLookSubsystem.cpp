@@ -3,6 +3,8 @@
 #include "Combat/SaudCharacter.h"
 #include "Combat/SaudTypes.h"
 #include "Combat/SaudIK.h"
+#include "Combat/SaudIKView.h"
+#include "Combat/SaudMotionAnimInstance.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -224,6 +226,7 @@ void USaudLookSubsystem::Tick(float DeltaTime)
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
 	const ASaudCharacter* Saud = PC ? Cast<ASaudCharacter>(PC->GetPawn()) : nullptr;
 	WriteFire(Saud);
+	WriteIKView(Saud);
 	WritePower(Saud, RealSeconds);
 	WriteSystem(Saud);
 	RecordTrail(Saud);
@@ -423,6 +426,43 @@ void USaudLookSubsystem::WritePower(const ASaudCharacter* Saud, float RealSecond
 	}
 	Write(ESlot::AuraTime, SaudAnime::Param::AuraTime, Power.Clock);
 	Write(ESlot::Aura, SaudAnime::Param::Aura, Level);
+}
+
+/** The IK view in the look (SaudIKView.h): 0 off, 1 a ring on each of the player's feet. */
+static TAutoConsoleVariable<int32> CVarSaudIKView(
+	TEXT("saud.ik.View"), 0,
+	TEXT("Draw the player's feet IK in the anime look: a bone ring and dot on a held foot, a hollow ember ring on a free one.\n")
+	TEXT("0: off, 1: on."),
+	ECVF_Cheat);
+
+void USaudLookSubsystem::WriteIKView(const ASaudCharacter* Saud)
+{
+	const bool bOn = CVarSaudIKView.GetValueOnGameThread() > 0;
+	Set(SaudIKView::Param::View, bOn ? 1.f : 0.f);
+	if (!bOn)
+	{
+		return;          // nothing else is read while the view is off
+	}
+	const USkeletalMeshComponent* Body = Saud ? Saud->GetMesh() : nullptr;
+	const USaudMotionAnimInstance* Anim = Body ? Cast<USaudMotionAnimInstance>(Body->GetAnimInstance()) : nullptr;
+	const FSaudFeetBack* Feet = Anim ? &Anim->GetLastFeet() : nullptr;
+
+	float ScaleSum = 0.f;
+	int32 Found = 0;
+	for (int32 S = 0; S < SaudIKView::Marks; ++S)
+	{
+		float X = 0.f, Y = 0.f, Depth = 0.f, Scale = 0.f;
+		const bool bDrawn = Feet && Feet->bValid && Project(Feet->Ball[S], X, Y, Depth, Scale);
+		if (bDrawn)
+		{
+			ScaleSum += Scale;
+			++Found;
+		}
+		Set(SaudIKView::Param::X[S], X);
+		Set(SaudIKView::Param::Y[S], Y);
+		Set(SaudIKView::Param::State[S], SaudIKView::StateValue(SaudIKView::StateOf(bDrawn, bDrawn && Feet->bHeld[S])));
+	}
+	Set(SaudIKView::Param::Scale, Found > 0 ? ScaleSum / static_cast<float>(Found) : 0.f);
 }
 
 void USaudLookSubsystem::WriteFire(const ASaudCharacter* Saud)
