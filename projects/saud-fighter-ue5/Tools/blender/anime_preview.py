@@ -252,6 +252,10 @@ def render_scene(camera=None, height=1080, samples=48, fit=False, size=None, gro
     sc.render.resolution_percentage = 100
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
+    try:
+        sc.render.compositor_device = "CPU"   # a scene saved with the GPU compositor aborts where there is no GPU
+    except Exception:
+        pass
     sc.cycles.samples = samples
     try:
         sc.cycles.use_denoising = True

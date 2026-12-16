@@ -431,7 +431,7 @@ void USaudLookSubsystem::WritePower(const ASaudCharacter* Saud, float RealSecond
 /** The IK view in the look (SaudIKView.h): 0 off, 1 a ring on each of the player's feet. */
 static TAutoConsoleVariable<int32> CVarSaudIKView(
 	TEXT("saud.ik.View"), 0,
-	TEXT("Draw the player's feet IK in the anime look: a bone ring and dot on a held foot, a hollow ember ring on a free one.\n")
+	TEXT("Draw the player's feet IK in the anime look: a green ring and dot on a held foot, a hollow yellow ring on a free one.\n")
 	TEXT("0: off, 1: on."),
 	ECVF_Cheat);
 

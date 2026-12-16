@@ -362,6 +362,10 @@ LOOK = {
     "IK_RING_W_PX": 4.0,
     "IK_INK_PX": 1.6,
     "IK_DOT_PX": 4.0,
+    # the IK view's state colours (2026-12-16, "clearer state colours"): the
+    # debug view's own green and yellow (SaudIKDebug.h), as DISPLAY values
+    "IK_HELD": (60 / 255.0, 220 / 255.0, 90 / 255.0),
+    "IK_FREE": (250 / 255.0, 200 / 255.0, 40 / 255.0),
     "HEART_WARM": (2.0, 3.5),
     "POOL_GAMUT": 0.3,
     # 1c. the black ladder (2026-10-03, "improve black levels separation"):
@@ -2013,9 +2017,9 @@ def hlsl_system():
 
 def hlsl_ikview():
     """Step 9 of M_Anime_Frame (2026-12-16, "make shader IK"): the IK view
-    in the look's own picture. A ring on each of the player's feet -- bone
-    and a dot when it is held where it was planted, a hollow ember ring when
-    it is free -- with an ink line either side, in figure pixels at the
+    in the look's own picture. A ring on each of the player's feet -- green
+    and a dot when it is held where it was planted, a hollow yellow ring when
+    it is free (the debug view's colours, LOOK IK_HELD / IK_FREE) -- with an ink line either side, in figure pixels at the
     foot's distance (IKScale: one of them as a share of the viewport's
     height). Inputs: IKView, IKScale and each mark's IKX, IKY and IKState,
     plus InkD, BoneD and EmberD, VUV and Aspect already in scope. Drawn over
@@ -2023,7 +2027,9 @@ def hlsl_ikview():
     it is a tool's overlay, off unless saud.ik.View is on."""
     L = LOOK
     d = {"RING": _f(L["IK_RING_PX"]), "RING_W": _f(L["IK_RING_W_PX"]),
-         "INK": _f(L["IK_INK_PX"]), "DOT": _f(L["IK_DOT_PX"])}
+         "INK": _f(L["IK_INK_PX"]), "DOT": _f(L["IK_DOT_PX"]),
+         "HELD": "float3(%s)" % ", ".join(_f(v) for v in L["IK_HELD"]),
+         "FREE": "float3(%s)" % ", ".join(_f(v) for v in L["IK_FREE"])}
     return r"""
 // 9. The IK view (Combat/SaudIKView.h, saud.ik.View 1): a ring on each of
 //    the player's feet, in figure pixels at the foot's distance.
@@ -2045,7 +2051,7 @@ if (IKView > 0.5)
                            || (IsHeld > 0.5 && Dk > DotR && Dk <= DotR + InkW)) ? 1.0 : 0.0;
             float RingOn = ((Dk > Ri && Dk < Ro) || (IsHeld > 0.5 && Dk <= DotR)) ? 1.0 : 0.0;
             Out = lerp(Out, InkD, InkOn);
-            Out = lerp(Out, IsHeld > 0.5 ? BoneD : EmberD, RingOn);
+            Out = lerp(Out, IsHeld > 0.5 ? %(HELD)s : %(FREE)s, RingOn);
         }
     }
 }
@@ -2570,7 +2576,8 @@ def ikview(out, ik=None):
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
     vx, vy = (xx + 0.5) / W, (yy + 0.5) / H
     aspect = 1.0 if "ik_oval" in _FLAGS else W / H
-    ink, bone, ember = (np.array(display(L[k])) for k in ("INK", "BONE", "EMBER"))
+    ink = np.array(display(L["INK"]))
+    bone, ember = np.array(L["IK_HELD"]), np.array(L["IK_FREE"])   # held, free
     ro = L["IK_RING_PX"]
     ri = ro - L["IK_RING_W_PX"]
     inkw, dot = L["IK_INK_PX"], L["IK_DOT_PX"]
@@ -5146,8 +5153,8 @@ def _delta_e(a, b):
 
 def _check_ikview(bite=None):
     """The IK view's rings (step 9, ikview() against hlsl_ikview()): none
-    unless IKView is on; a held foot a bone ring with a dot, a free foot a
-    hollow ember ring, an ink line either side of each; round on a 16:9
+    unless IKView is on; a held foot a green ring with a dot, a free foot a
+    hollow yellow ring, an ink line either side of each; round on a 16:9
     picture (a ring's radius is the same pixels across as down); nothing off
     the mark, and nothing for a mark whose state is 0. Sabotaged by
     ik_always (drawn with the view off), ik_oval (the aspect ignored) and
@@ -5164,7 +5171,10 @@ def _check_ikview(bite=None):
     ik = dict(view=1.0, scale=scale, marks=[((cx0 + 0.5) / W, (cy + 0.5) / H, 2.0),
                                             ((cx1 + 0.5) / W, (cy + 0.5) / H, 1.0),
                                             (0.5, 0.15, 0.0)])
-    bone, ember, inkc = (np.array(display(L[k])) for k in ("BONE", "EMBER", "INK"))
+    inkc = np.array(display(L["INK"]))
+    bone, ember = np.array(L["IK_HELD"]), np.array(L["IK_FREE"])   # held green, free yellow
+    assert bone[1] > bone[0] + 0.3 and bone[1] > bone[2] + 0.3, "a held foot is not green"
+    assert ember[0] > 0.7 and ember[1] > 0.6 and ember[2] < 0.4, "a free foot is not yellow"
     ro, ri = L["IK_RING_PX"], L["IK_RING_PX"] - L["IK_RING_W_PX"]
     mid = int(round((ro + ri) / 2 * px))
     out_ink = int(round((ro + L["IK_INK_PX"] / 2) * px))
@@ -5173,12 +5183,12 @@ def _check_ikview(bite=None):
     assert np.allclose(off, base), "the IK view is drawn with IKView off"
     out = ikview(base.copy(), ik)
     at = lambda x, y: out[y, x]
-    assert np.allclose(at(cx0 + mid, cy), bone), "a held foot's ring is not bone"
+    assert np.allclose(at(cx0 + mid, cy), bone), "a held foot's ring is not green"
     assert np.allclose(at(cx0, cy), bone), "a held foot has no dot in its middle"
     assert np.allclose(at(cx0 + int(round(9 * px)), cy), base[0, 0]), "a held foot's ring is not hollow between dot and ring"
     assert np.allclose(at(cx0 + out_ink, cy), inkc), "the ring has no ink line outside it"
     assert np.allclose(at(cx0 + in_ink, cy), inkc), "the ring has no ink line inside it"
-    assert np.allclose(at(cx1 + mid, cy), ember), "a free foot's ring is not ember"
+    assert np.allclose(at(cx1 + mid, cy), ember), "a free foot's ring is not yellow"
     assert np.allclose(at(cx1, cy), base[0, 0]), "a free foot has a dot: it should be hollow"
     assert np.abs(at(cx0 + mid, cy) - at(cx1 + mid, cy)).max() > 0.1, "held and free read the same"
     assert np.allclose(at(cx0, cy + mid), bone), "the ring is not round on the picture (down)"

@@ -6513,8 +6513,9 @@ rather than by the engine's debug lines (`saud.ik.Show` is compiled out of a
 shipping build and belongs to no look). Console `saud.ik.View 1` (default 0):
 a ring on each of the player's feet, step 9 of `M_Anime_Frame`
 (`anime_look.py` `hlsl_ikview()`, numpy mirror `ikview()`): a foot held where
-it was planted is a bone ring with a dot, a free one a hollow ember ring, an
-ink line either side of each. The numbers are LOOK's `IK_*`; the contract
+it was planted is a green ring with a dot, a free one a hollow yellow ring
+(the debug view's colours, LOOK `IK_HELD` / `IK_FREE`; bone and ember until
+the same day's "clearer state colours"), an ink line either side of each. The numbers are LOOK's `IK_*`; the contract
 with the C++ is `Combat/SaudIKView.h` (names, states, the ring's numbers).
 `USaudMotionAnimInstance` keeps the feet it last drew (`GetLastFeet()`) and
 `USaudLookSubsystem::WriteIKView` projects the balls and writes eight new
@@ -6522,7 +6523,7 @@ with the C++ is `Combat/SaudIKView.h` (names, states, the ring's numbers).
 in the same list.
 
 **Checked:** `anime_look.py` (names and ring numbers held to the header;
-`_check_ikview`: nothing with the view off, held bone with a dot, free ember
+`_check_ikview`: nothing with the view off, held green with a dot, free yellow
 and hollow, round on 16:9, ink either side, nothing off the mark, nothing for
 a state-0 mark) with three sabotages (`ik_always`, `ik_oval`,
 `ik_one_colour`) caught; `Tools/harness/tests/ikview.cpp` (the states, unique

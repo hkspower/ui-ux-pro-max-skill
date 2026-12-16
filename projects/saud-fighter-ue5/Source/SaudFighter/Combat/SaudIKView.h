@@ -9,15 +9,15 @@
  * debug lines and spheres, which a shipping build compiles out and which
  * belong to no look. This is the same information drawn by the look
  * instead: a ring on each of the player's feet, in M_Anime_Frame
- * (Tools/look/anime_look.py hlsl_ikview(), step 9), in the palette's own
- * ink, bone and ember.
+ * (Tools/look/anime_look.py hlsl_ikview(), step 9), in the debug view's
+ * own green and yellow (anime_look.py LOOK IK_HELD / IK_FREE), inked.
  *
  *   saud.ik.View 0   off (the default)
  *   saud.ik.View 1   a ring on each of the player's feet
  *
- * A foot HELD where it was planted is a bone ring with a dot in its
+ * A foot HELD where it was planted is a green ring with a dot in its
  * middle; a foot FREE (swinging, or handed back to the clip) is a hollow
- * ember ring; a foot not drawn has none. Every ring has an ink line either
+ * yellow ring; a foot not drawn has none. Every ring has an ink line either
  * side of it, so it reads on any ground.
  *
  * This file is the contract between USaudLookSubsystem (which projects the
