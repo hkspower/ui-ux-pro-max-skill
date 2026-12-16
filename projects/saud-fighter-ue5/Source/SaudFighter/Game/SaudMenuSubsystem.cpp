@@ -773,15 +773,22 @@ void USaudMenuSubsystem::OnStickReleased()
 
 void USaudMenuSubsystem::ApplyGraphics() const
 {
-	// The three presets of the Graphics row: the engine's scalability level
-	// (0 low, 1 medium, 2 high) and a screen percentage for each. Written to
-	// the engine's own calls; not compiled or run in an engine here.
+	// The three presets of the Graphics row (Menu.GraphicsIndex: 0 low, 1 medium,
+	// 2 high), written out per group so they are not left to the engine's own
+	// tables. Chosen 2026-12-16; not compiled or run in an engine here.
+	static const int32 Shadow[3] = {1, 2, 3};
+	static const int32 PostProcess[3] = {1, 2, 3};
+	static const int32 Texture[3] = {1, 2, 3};
+	static const int32 ViewDistance[3] = {1, 2, 3};
+	static const int32 ScreenPercent[3] = {85, 100, 100};
 	const int32 Level = FMath::Clamp(Menu.GraphicsIndex, 0, 2);
 	Scalability::FQualityLevels Quality;
 	Quality.SetFromSingleQualityLevel(Level);
+	Quality.ShadowQuality = Shadow[Level];
+	Quality.PostProcessQuality = PostProcess[Level];
+	Quality.TextureQuality = Texture[Level];
+	Quality.ViewDistanceQuality = ViewDistance[Level];
 	Scalability::SetQualityLevels(Quality);
-	// 2026-12-16, "fix blurry": medium was 90 and low 75, both soft upscales; medium and high now draw native
-	static const int32 ScreenPercent[3] = {85, 100, 100};
 	if (UWorld* World = GetWorld())
 	{
 		if (GEngine)
