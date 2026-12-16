@@ -484,7 +484,7 @@ LOOK = {
     # the depth BREAKS -- the jump to the far side less the slope on the near
     # side, so a surface seen edge-on draws nothing -- by this many cm.
     "FIGHTER_EDGE_CM": 5.0,
-    "NORMAL_EDGE": 0.40,     # 1 - cos between normals that is a fold
+    "NORMAL_EDGE": 0.64,     # 1 - cos between normals that is a fold (0.40 before 2026-12-16: ink specks at the collar and neck)
     # A fold has two sides: of the eight neighbours, some differ and some do
     # not. One pixel of noise in the normals differs from all eight, and its
     # neighbours from one each -- specks, not a line.

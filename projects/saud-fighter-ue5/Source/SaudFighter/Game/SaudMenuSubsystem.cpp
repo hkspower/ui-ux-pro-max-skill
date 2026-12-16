@@ -780,7 +780,8 @@ void USaudMenuSubsystem::ApplyGraphics() const
 	Scalability::FQualityLevels Quality;
 	Quality.SetFromSingleQualityLevel(Level);
 	Scalability::SetQualityLevels(Quality);
-	static const int32 ScreenPercent[3] = {75, 90, 100};
+	// 2026-12-16, "fix blurry": medium was 90 and low 75, both soft upscales; medium and high now draw native
+	static const int32 ScreenPercent[3] = {85, 100, 100};
 	if (UWorld* World = GetWorld())
 	{
 		if (GEngine)
