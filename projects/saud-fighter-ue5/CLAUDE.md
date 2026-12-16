@@ -990,6 +990,22 @@ without an engine has been: `build_prologue.py --check`-equivalent logic
 plane it was given and that the exit sits outside the fight circle, the same
 discipline `Tools/fab/lay_out_world.py` holds its own layout to.
 
+**The street and the hole, 2026-12-16** (the story scan's N6: the fall had no
+street and no hole, only an invisible trigger on solid floor). `build_prologue.py`
+now plans a street -- a paving from the cage door (the +X post left out) to the
+hole's lip -- and a hole: the ground is four slabs round a 3.2 m square gap
+(a floor cannot be cut, so the hole is the gap between slabs), the exit trigger
+inside it, and a dark pit block 9.5 m below. `check()` holds it: everything
+stands on ground; the street starts at the door, ends at the lip and is all on
+ground; nothing is laid over the hole; the exit is over the hole and not on
+ground; the older exit and stage-clear rules. Each new rule was broken once and
+caught (six sabotages). **Not verified:** the editor half (nothing here built the
+level; the new slabs use the same `Floor` spawn as before); no fade or fall
+animation was added -- he walks into the gap and falls under the engine's own
+gravity until the exit's trigger takes him; and `unreal.Rotator(0, yaw, 0)` in
+this file's `spawn` still puts a cage post's yaw in its pitch (the known
+positional-Rotator bug under "Known, not fixed").
+
 ## The first area is built, and the men in it are rigged
 
 Since 2026-09-19. Three tools in `Tools/blender/`, and what they leave:
@@ -5732,9 +5748,7 @@ script was run here against stand-ins (a fake engine, fake Xcode tools, a
 small copy of the project): a clean repair, a failed build, and a full
 run with a damaged table each end as written. **Not verified:** the
 Windows script has never run (no Windows here), nor either against a real
-Unreal. **Found by its first run on this project, not fixed:**
-`Content/Data/DT_Sounds.csv` row 43 (`Music_Boss`) has an unquoted comma
-in its Description, so the row reads as 11 columns against 10.
+Unreal. **Found by its first run on this project, fixed 2026-12-16:** `Content/Data/DT_Sounds.csv` row 43 (`Music_Boss`) had an unquoted comma in its Description, so the row read as 11 columns against 10; the Description is quoted now (the table is hand-authored, so it was edited by hand). `repair_check.py` reports 0 errors.
 
 ## The shadow on the men -- 2026-11-04
 

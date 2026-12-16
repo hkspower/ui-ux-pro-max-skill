@@ -76,6 +76,20 @@ FLOOR_MAX_X = EXIT_X + FLOOR_MARGIN
 FLOOR_MIN_Y = -STAND_Y - FLOOR_MARGIN
 FLOOR_MAX_Y = STAND_Y + FLOOR_MARGIN
 
+# The street and the hole (2026-12-16, the story scan's N6: the fall had no
+# street to walk and no hole to fall into, only an invisible trigger on solid
+# floor). The street runs from the cage door -- the +X post that is left out
+# -- to the hole's lip; the hole is a square gap in the ground round the exit,
+# four slabs of ground round it, and a dark pit far below. Primitives only,
+# like the rest of this level: a floor cannot be cut, so the hole is the gap
+# between slabs.
+HOLE_HALF = 160.0                          # a 3.2 m square
+HOLE_X0, HOLE_X1 = EXIT_X - HOLE_HALF, EXIT_X + HOLE_HALF
+STREET_WIDTH = 500.0
+STREET_X0 = CAGE_CENTRE[0] + CAGE_RADIUS   # the cage door
+STREET_THICK = 6.0                         # a paving, on the ground
+PIT_DEPTH = 950.0
+
 
 def plan():
     """Every actor the level needs, as plain data -- the same shape
@@ -89,11 +103,21 @@ def plan():
     # either side, with FLOOR_MARGIN of clearance past all three -- checked
     # below rather than eyeballed, the same discipline lay_out_world.py
     # holds its own layout to.
-    width  = FLOOR_MAX_X - FLOOR_MIN_X
-    depth  = FLOOR_MAX_Y - FLOOR_MIN_Y
-    centre_x = (FLOOR_MIN_X + FLOOR_MAX_X) / 2
-    add("Floor", "Ground", x=centre_x, y=0, z=FLOOR_TOP_Z - 50,
-        scale=(width / 100, depth / 100, 1.0))
+    def slab(name, x0, x1, y0, y1):
+        add("Floor", name, x=(x0 + x1) / 2, y=(y0 + y1) / 2, z=FLOOR_TOP_Z - 50,
+            scale=((x1 - x0) / 100, (y1 - y0) / 100, 1.0))
+
+    # The ground is four slabs round the hole, never one over it.
+    slab("Ground_West", FLOOR_MIN_X, HOLE_X0, FLOOR_MIN_Y, FLOOR_MAX_Y)
+    slab("Ground_East", HOLE_X1, FLOOR_MAX_X, FLOOR_MIN_Y, FLOOR_MAX_Y)
+    slab("Ground_North", HOLE_X0, HOLE_X1, HOLE_HALF, FLOOR_MAX_Y)
+    slab("Ground_South", HOLE_X0, HOLE_X1, FLOOR_MIN_Y, -HOLE_HALF)
+    # The street: a paving from the cage door to the hole's lip, on the ground.
+    add("Floor", "Street", x=(STREET_X0 + HOLE_X0) / 2, y=0, z=FLOOR_TOP_Z + STREET_THICK / 2,
+        scale=((HOLE_X0 - STREET_X0) / 100, STREET_WIDTH / 100, STREET_THICK / 100))
+    # The pit he falls into, far under the hole (dark, the dressing only).
+    add("Floor", "Pit", x=EXIT_X, y=0, z=FLOOR_TOP_Z - PIT_DEPTH,
+        scale=(HOLE_HALF * 3 / 100, HOLE_HALF * 3 / 100, 1.0))
 
     add("PlayerStart", "PlayerStart", x=SPAWN_X, y=0, z=FLOOR_TOP_Z + 110)
 
@@ -145,23 +169,50 @@ def plan():
 
 
 def check(actors):
-    """Nothing placed stands off the edge of the ground it needs -- the same
-    kind of assertion lay_out_world.py runs over its own layout, because a
-    blockout that floats a wall over nothing is a bug whether or not anyone
-    ever opens it in an editor to see."""
-    ground = next(a for a in actors if a["name"] == "Ground")
-    hw = ground["props"]["scale"][0] * 100 / 2
-    hd = ground["props"]["scale"][1] * 100 / 2
-    gx0, gx1 = ground["x"] - hw, ground["x"] + hw
-    gy0, gy1 = ground["y"] - hd, ground["y"] + hd
+    """Nothing placed stands off the ground it needs, the street is whole from
+    the cage door to the hole's lip, and nothing walkable covers the hole --
+    the same kinds of assertion lay_out_world.py runs over its own layout,
+    because a blockout that floats a wall over nothing, or paves a hole, is a
+    bug whether or not anyone ever opens it in an editor to see."""
+    def box(a):
+        sx, sy = a["props"]["scale"][0] * 100 / 2, a["props"]["scale"][1] * 100 / 2
+        return a["x"] - sx, a["x"] + sx, a["y"] - sy, a["y"] + sy
+    slabs = [box(a) for a in actors if a["name"].startswith("Ground_")]
+    assert len(slabs) == 4, "the ground is four slabs round the hole"
+
+    def on_ground(x, y):
+        return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, x1, y0, y1 in slabs)
+
+    def over_hole(x, y):
+        return HOLE_X0 < x < HOLE_X1 and -HOLE_HALF < y < HOLE_HALF
+
     for a in actors:
         if a["kind"] in ("Sun", "SkyLight", "SkyAtmosphere", "Fog", "PostProcess", "Floor"):
             continue   # not things that stand on the ground
-        assert gx0 <= a["x"] <= gx1, "%s at x=%.0f is off the ground (ground is [%.0f, %.0f])" % (a["name"], a["x"], gx0, gx1)
-        assert gy0 <= a["y"] <= gy1, "%s at y=%.0f is off the ground (ground is [%.0f, %.0f])" % (a["name"], a["y"], gy0, gy1)
+        if a["name"] == "Exit_TheHole":
+            continue   # it stands over the hole, on purpose: checked below
+        assert on_ground(a["x"], a["y"]), "%s at (%.0f, %.0f) is off the ground" % (a["name"], a["x"], a["y"])
+    # The hole: no ground over it, and the exit trigger is inside it.
+    exit_a = next(a for a in actors if a["name"] == "Exit_TheHole")
+    assert over_hole(exit_a["x"], exit_a["y"]), "the exit is not over the hole"
+    assert not on_ground(exit_a["x"], exit_a["y"]), "the exit stands on solid ground: nothing to fall through"
+    for a in actors:
+        if a["kind"] == "Floor" and a["name"] != "Pit" and a["z"] > FLOOR_TOP_Z - 20:
+            x0, x1, y0, y1 = box(a)
+            assert x1 <= HOLE_X0 or x0 >= HOLE_X1 or y1 <= -HOLE_HALF or y0 >= HOLE_HALF, (
+                "%s is laid over the hole" % a["name"])
+    # The street: starts at the cage door, ends at the hole's lip, and is all
+    # on ground -- continuous, not a paving that stops short or crosses the gap.
+    street = next(a for a in actors if a["name"] == "Street")
+    sx0, sx1, sy0, sy1 = box(street)
+    assert sx0 <= STREET_X0 + 1e-6, "the street starts after the cage door"
+    assert abs(sx1 - HOLE_X0) < 1e-6, "the street does not reach the hole's lip (x=%.0f, lip %.0f)" % (sx1, HOLE_X0)
+    assert sy0 < 0 < sy1, "the street does not run along the door's line"
+    for xx in (sx0, (sx0 + sx1) / 2, sx1 - 1.0):
+        for yy in (sy0 + 1.0, 0.0, sy1 - 1.0):
+            assert on_ground(xx, yy), "the street at (%.0f, %.0f) is not on ground" % (xx, yy)
     # The exit has to be outside the fight circle, or the cage door would open
     # onto the exit before the bout starts.
-    exit_a = next(a for a in actors if a["name"] == "Exit_TheHole")
     dist = ((exit_a["x"] - CAGE_CENTRE[0]) ** 2 + (exit_a["y"] - CAGE_CENTRE[1]) ** 2) ** 0.5
     assert dist > CAGE_RADIUS, "the exit sits inside the fight circle"
     # AWaveDirector's "stage cleared" fires at Director.X + Length - 360; the
@@ -173,8 +224,9 @@ def check(actors):
     assert exit_a["x"] >= clear_x, (
         "the exit at x=%.0f sits before the clear threshold at x=%.0f -- "
         "AWaveDirector will never call this stage cleared" % (exit_a["x"], clear_x))
-    print("checked: everything placed stands on the ground, the exit is outside the cage,")
-    print("and stage-clear fires before he can reach it.")
+    print("checked: everything stands on ground, the street runs whole from the cage door to")
+    print("the hole's lip, nothing is laid over the hole, the exit is inside it, outside the")
+    print("cage, and stage-clear fires before he can reach it.")
 
 
 def describe(actors):
