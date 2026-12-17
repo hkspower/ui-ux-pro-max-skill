@@ -101,7 +101,7 @@ private:
 	/** The save, as the status window and the training show it
 	    (SaudMenu::FStatus): read on every Open and after every buy. */
 	void ReadStatus();
-	/** The Graphics row: the engine's scalability level and screen percentage for Menu.GraphicsIndex (2026-11-25). */
+	/** The Graphics row: the engine's scalability level and screen percentage for Menu.GraphicsIndex, four presets (2026-11-25; Ultra 2026-12-17). */
 	void ApplyGraphics() const;
 	/** A level of the track the model bought (EMenuEffect::Train): the
 	    game instance's TryPurchaseUpgrade with the table's own id, his

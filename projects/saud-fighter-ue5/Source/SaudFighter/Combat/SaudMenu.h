@@ -394,7 +394,7 @@ namespace SaudMenu
 		int Focus = 0;
 		// the settings, mirroring FSaudProgress (Game/SaudSaveGame.h)
 		int DifficultyIndex = 1;                 // 0 rookie, 1 pro, 2 champion
-		int GraphicsIndex = 1;                   // 0 low, 1 medium, 2 high
+		int GraphicsIndex = 1;                   // 0 low, 1 medium, 2 high, 3 ultra (2026-12-17)
 		int SoundLevel = LevelMax;               // 0 off .. LevelMax (was an on/off switch)
 		int MusicLevel = LevelMax;
 		bool bVibration = true;
@@ -627,7 +627,7 @@ namespace SaudMenu
 				M.DifficultyIndex = (M.DifficultyIndex + 3 + Dir) % 3;
 				return EMenuEffect::CycleDifficulty;
 			case EItem::Graphics:
-				M.GraphicsIndex = (M.GraphicsIndex + 3 + Dir) % 3;
+				M.GraphicsIndex = (M.GraphicsIndex + 4 + Dir) % 4;
 				return EMenuEffect::CycleGraphics;
 			case EItem::Sound:
 				return StepLevel(M.SoundLevel, Dir, bWrap) ? EMenuEffect::SetSound : EMenuEffect::Denied;
@@ -939,7 +939,7 @@ namespace SaudMenu
 		case EMenuText::Music: return Value <= 0 ? O.Add("MUSIC  OFF") : O.Add("MUSIC  ").Num(Value);
 		case EMenuText::Vibration: return O.Add(Value ? "VIBRATION  ON" : "VIBRATION  OFF");
 		case EMenuText::Graphics:
-			return O.Add(Value == 0 ? "GRAPHICS  LOW" : (Value == 1 ? "GRAPHICS  MEDIUM" : "GRAPHICS  HIGH"));
+			return O.Add(Value == 0 ? "GRAPHICS  LOW" : (Value == 1 ? "GRAPHICS  MEDIUM" : (Value == 2 ? "GRAPHICS  HIGH" : "GRAPHICS  ULTRA")));
 		case EMenuText::Back: return O.Add("BACK");
 		case EMenuText::PromptSelect: return O.Add("SELECT");
 		case EMenuText::PromptBack: return O.Add("BACK");

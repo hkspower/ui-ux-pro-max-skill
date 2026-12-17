@@ -529,7 +529,7 @@ void USaudMenuSubsystem::ReadSettings()
 	Menu.SoundLevel = P.bSound ? FMath::Clamp(P.SoundVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.MusicLevel = P.bMusic ? FMath::Clamp(P.MusicVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.bVibration = P.bVibration;
-	Menu.GraphicsIndex = FMath::Clamp(P.GraphicsIndex, 0, 2);
+	Menu.GraphicsIndex = FMath::Clamp(P.GraphicsIndex, 0, 3);
 	ApplyGraphics();
 	// A save worth continuing: he has fallen (the prologue is marked on
 	// entry), or reached a second stage, or cleared one. A profile that has
@@ -604,7 +604,7 @@ void USaudMenuSubsystem::WriteSettings()
 	P.bSound = P.SoundVolume > 0;
 	P.bMusic = P.MusicVolume > 0;
 	P.bVibration = Menu.bVibration;
-	P.GraphicsIndex = FMath::Clamp(Menu.GraphicsIndex, 0, 2);
+	P.GraphicsIndex = FMath::Clamp(Menu.GraphicsIndex, 0, 3);
 	GI->SaveProgress();
 }
 
@@ -773,15 +773,18 @@ void USaudMenuSubsystem::OnStickReleased()
 
 void USaudMenuSubsystem::ApplyGraphics() const
 {
-	// The three presets of the Graphics row (Menu.GraphicsIndex: 0 low, 1 medium,
-	// 2 high), written out per group so they are not left to the engine's own
-	// tables. Chosen 2026-12-16; not compiled or run in an engine here.
-	static const int32 Shadow[3] = {1, 2, 3};
-	static const int32 PostProcess[3] = {1, 2, 3};
-	static const int32 Texture[3] = {1, 2, 3};
-	static const int32 ViewDistance[3] = {1, 2, 3};
-	static const int32 ScreenPercent[3] = {85, 100, 100};
-	const int32 Level = FMath::Clamp(Menu.GraphicsIndex, 0, 2);
+	// The four presets of the Graphics row (Menu.GraphicsIndex: 0 low, 1 medium,
+	// 2 high, 3 ultra), written out per group so they are not left to the engine's
+	// own tables. Chosen 2026-12-16; Ultra added 2026-12-17. The engine's
+	// scalability groups stop at 3, so Ultra keeps High's groups and renders at
+	// 125 % (supersampled) -- the only thing it can add. Not compiled or run in
+	// an engine here.
+	static const int32 Shadow[4] = {1, 2, 3, 3};
+	static const int32 PostProcess[4] = {1, 2, 3, 3};
+	static const int32 Texture[4] = {1, 2, 3, 3};
+	static const int32 ViewDistance[4] = {1, 2, 3, 3};
+	static const int32 ScreenPercent[4] = {85, 100, 100, 125};
+	const int32 Level = FMath::Clamp(Menu.GraphicsIndex, 0, 3);
 	Scalability::FQualityLevels Quality;
 	Quality.SetFromSingleQualityLevel(Level);
 	Quality.ShadowQuality = Shadow[Level];

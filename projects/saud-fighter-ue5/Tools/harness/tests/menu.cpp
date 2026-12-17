@@ -475,7 +475,8 @@ static void ModelRules()
 			G.Focus = IndexOf(G, EItem::Graphics);
 			G.GraphicsIndex = 1;
 			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 2, "GRAPHICS steps medium to high");
-			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 0, "GRAPHICS wraps high to low");
+			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 3, "GRAPHICS steps high to ultra");
+			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 0, "GRAPHICS wraps ultra to low");
 		}
 		M.Focus = 5;
 		Check(Navigate(M, EAction::NavLeft) == EMenuEffect::None && M.Focus == 5, "left on BACK is nothing");
