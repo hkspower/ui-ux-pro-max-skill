@@ -457,7 +457,7 @@ LOOK = {
     # took 0.44 of a deep tone's light -- a black patch in a man's armpit
     # or under a tree -- and takes 0.26.
     "HATCH_WIDTH": 0.19,    # share of each period that is ink
-    "HATCH_ALPHA": 0.55,
+    "HATCH_ALPHA": 0.0,
     "CROSS_BELOW": 0.06,    # light under this is cross-hatched
     # 2b. screentone (2026-09-28): a 45-degree dot screen over the mid
     # shadow (shadow, not deep: deep keeps its hatching), in 1080-line
@@ -486,9 +486,9 @@ LOOK = {
     # The silhouette round a fighter is centred on his edge: OUTER_SHARE of
     # it outside him, over whatever is behind (found by his custom depth).
     # Until 2026-09-25 only the inside was drawn, at half this width.
-    "LINE_FIGHTER_PX": 4.2,  # silhouette width round a fighter, at 1080 lines
-    "OUTER_SHARE": 0.5,
-    "LINE_WORLD_PX": 2.2,
+    "LINE_FIGHTER_PX": 0.0,  # silhouette width round a fighter, at 1080 lines
+    "OUTER_SHARE": 0.0,
+    "LINE_WORLD_PX": 0.0,
     "LINE_AA_PX": 1.0,       # each line's edge is ramped over this many pixels
     "DEPTH_EDGE": 0.07,      # a jump of 7 % of the distance is a silhouette
     # On a fighter, a limb over his own body is a silhouette too: 7 % of 4 m
@@ -512,8 +512,8 @@ LOOK = {
     # between -- and every line breathes: a pressure of +-BRUSH_VAR in value
     # noise BRUSH_PX (1080 lines) across, reseeded by MPC_Anime.Boil on
     # twos. The outside half of his line (OUTER_SHARE) stays as it was.
-    "INK_LIT": 0.55,
-    "INK_SHADOW": 1.60,
+    "INK_LIT": 0.0,
+    "INK_SHADOW": 0.0,
     "INK_TAPER_LO": 0.35,
     "INK_TAPER_HI": 1.10,
     "BRUSH_PX": 28.0,
@@ -845,7 +845,7 @@ LOOK = {
     # the ground under him), scaled to his distance as the aura is. Never
     # drawn on him (the stencil), never on a man BURST_BEHIND_CM nearer the
     # camera; drawn before the cut, so an impact frame cuts them too.
-    "SYS_INK_PX": 2.2,
+    "SYS_INK_PX": 0.0,
     # (about him, the margin is the pillar's own: its ground ellipse lies
     # 46 cm in front of his middle; a man nearer than this hides it all)
     "SYS_BEHIND_CM": 90.0,
@@ -995,7 +995,7 @@ LOOK = {
     # so he wears it and a man between him and the camera hides it.
     "FIRE_BEHIND_CM": 3.0,
     "BURST_BEHIND_CM": 40.0,
-    "FIRE_INK_PX": 2.2,       # the ink line round the flame, at 1080 lines (the world's)
+    "FIRE_INK_PX": 0.0,       # the ink line round the flame, at 1080 lines (the world's)
     # 2026-10-07 ("the System, deeper"): HAWK FIST keeps its fire -- the
     # canon's fire in his hands -- and a thin edge of the System's violet
     # (HUD_SHADOW) runs round the flame inside its ink line, so it reads as
