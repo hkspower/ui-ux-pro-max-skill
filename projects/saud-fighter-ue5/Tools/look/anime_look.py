@@ -268,9 +268,9 @@ LOOK = {
     # stays 0.20; the world's is still crushed under his (0.42 of it, the
     # rule 0.45).
     "Q_LIT": 0.84,
-    "Q_SHADOW": 0.20,
+    "Q_SHADOW": 0.26,
     "Q_DEEP": 0.07,
-    "Q_SHADOW_WORLD": 0.16,
+    "Q_SHADOW_WORLD": 0.21,
     "Q_DEEP_WORLD": 0.05,
     # 2026-11-20 (the palette, the graded check on real frames): the glare tone
     # 1.10 -> 1.40. The palette has no near-white (its brightest hexes by display
