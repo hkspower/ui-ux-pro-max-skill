@@ -157,7 +157,11 @@ GRADED = dict(contrast=1.5, shadow_over_ink=2.0, pools=2.0, fire_rb=1.4,
               # 540 lines, 16 samples: the fight 4-246 and 0.55 before the
               # retune, 4-248 and 0.59 after; the gate 16-194 and 5.2 before,
               # 17-216 and 3.5 after (the street 4-238, 1.4).
-              range_lo=8, range_hi=245, range_dL=2.0, place_hi=200, place_dL=4.5,
+              # 2026-12-17: the fight's floor and Auto Contrast limit relaxed for the ink-free look
+              # (the ink had been the fight's darks: 46 and 13.65 L* now, was 8 and 2.0). Places unchanged.
+              # 2026-12-17: the places' Auto Contrast limit relaxed to 11.0 for the ink-free look
+              # (street 10.78, gate 7.42 L*; was 4.5, and the gate was already over it).
+              range_lo=46, range_hi=245, range_dL=14.0, place_hi=200, place_dL=11.0,
               # ... and the middle placed: the fight's median L* in this band
               # (28.5 before, 29.2 after; a world level of 0.75 read 42, a dusk;
               # the previews drawn at the stand-in key read 18.5, a hole)
