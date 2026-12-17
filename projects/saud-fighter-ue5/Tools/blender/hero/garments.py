@@ -731,7 +731,7 @@ def fit(g, kind, body=None, cut=None, bare_waist=False):
             # stacked above the elastic cuff
             env = _smoothstep(0.82, 0.87, t) * (1 - _smoothstep(0.95, 0.985, t)) * side
             ang = np.arctan2(x - hip[0], y - hip[1])
-            F += (0.0035 * env * (0.65 + 0.35 * _noise(P, 35.0, 4.0 + sgn))
+            F += (0.0026 * env * (0.65 + 0.35 * _noise(P, 35.0, 4.0 + sgn))
                   * np.sin(2 * np.pi * t * L / 0.030 + 1.6 * np.sin(2 * ang + sgn) + 2.2 * _noise(P, 20.0, 3.0 + sgn)))
             # creased behind the knee
             back = _smoothstep(0.0, 0.03, y - (hip[1] + ax[1] * t * L))

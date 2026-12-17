@@ -288,8 +288,15 @@ def _strikes(base=None, stance=None):
     # legs cannot be longer than straight, so a flat-footed support leg buys
     # 4.8 cm and this buys 10.2. The browser cheats it by lifting hipY and
     # drawing the feet from the hip; a skeleton has to earn it.
-    S["Kick"] = (dict(L.KICK, foot_l=SUPPORT_FOOT),
-                 {"pelvis": 0.30, "spine_01": 0.26, "spine_02": 0.22})
+    # 2026-12-16: the arms are the man's OWN guard's (both fists up) -- L.KICK
+    # swung the rear arm back and down and left the lead fist at the throat --
+    # and the kicking leg is extended (L.KICK's was a folded high chamber).
+    kick = dict(L.KICK, foot_l=SUPPORT_FOOT,
+                thigh_r=(0.46, -0.82, 0.34), calf_r=(0.60, -0.75, 0.28), foot_r=(0.72, -0.60, 0.34))
+    for k in ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "palm_l", "palm_r"):
+        if k in G:
+            kick[k] = G[k]
+    S["Kick"] = (kick, {"pelvis": 0.30, "spine_01": 0.26, "spine_02": 0.22})
 
     # ---- rear knee, straight up the middle, both hands pulling down
     S["Knee"] = (over(
