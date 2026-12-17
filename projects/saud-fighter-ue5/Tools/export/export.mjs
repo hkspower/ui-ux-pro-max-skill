@@ -126,6 +126,13 @@ function attacks(A){
   return csv(header, rows);
 }
 
+/* THIS BUILD'S PLAYER -- Unreal only, NOT the browser's (asked 2026-12-17,
+   Riyadh: "remove Saud and make new player called Hasan, young boy", settled
+   as the Unreal build only). The browser's assets/saud.js keeps SAUD and every
+   number; only the name this build shows is replaced here. Row names, ids and
+   asset names stay "Saud": they are keys, not what a player reads. */
+const UNREAL_PLAYER = { name: 'HASAN', ar: 'حسن' };
+
 function fighters(A){
   const header = ['Name','DisplayName','DisplayNameArabic','MaxHealth','PowerMultiplier',
                   'MoveSpeed','PreferredRange','AttackInterval','GuardChance',
@@ -135,7 +142,7 @@ function fighters(A){
   // Saud himself, so the table is the whole roster rather than the enemies
   // only. His moves are the punch chain the player actually throws.
   const P = A.saud;
-  rows.push(['Saud', P.name, P.ar, P.base.hp, P.base.pow, cm(P.base.spd),
+  rows.push(['Saud', UNREAL_PLAYER.name, UNREAL_PLAYER.ar, P.base.hp, P.base.pow, cm(P.base.spd),
              cm(P.base.reach), 0, 0, false, false, 0,
              nameArray(['Jab','Cross','Hook','Kick','Knee']), '']);
 
@@ -383,7 +390,7 @@ function world(A){
 function player(A){
   const P = A.saud;
   return JSON.stringify({
-    DisplayName: P.name, DisplayNameArabic: P.ar,
+    DisplayName: UNREAL_PLAYER.name, DisplayNameArabic: UNREAL_PLAYER.ar,
     BaseHealth: P.base.hp, BaseStamina: P.base.stam, BaseMana: P.base.mp,
     BasePower: P.base.pow,
     BaseMoveSpeed: cm(P.base.spd), BaseReach: cm(P.base.reach),

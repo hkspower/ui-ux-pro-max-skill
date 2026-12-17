@@ -89,8 +89,8 @@
   "Fighters": [
     {
       "Name": "Saud",
-      "DisplayName": "SAUD",
-      "DisplayNameArabic": "سعود",
+      "DisplayName": "HASAN",
+      "DisplayNameArabic": "حسن",
       "MaxHealth": 100,
       "PowerMultiplier": 1,
       "MoveSpeed": 341,
@@ -1613,8 +1613,8 @@
     ]
   },
   "Player": {
-    "DisplayName": "SAUD",
-    "DisplayNameArabic": "سعود",
+    "DisplayName": "HASAN",
+    "DisplayNameArabic": "حسن",
     "BaseHealth": 100,
     "BaseStamina": 100,
     "BaseMana": 40,
@@ -4943,7 +4943,7 @@
       "bSpatial": false,
       "Cooldown": 0,
       "Lead": 0,
-      "Description": "Every boss fight until a boss has a theme of his own (Music_Wahsh / Music_Saqr / Music_Zayos"
+      "Description": "Every boss fight until a boss has a theme of his own (Music_Wahsh / Music_Saqr / Music_Zayos, named in SaudFeel::BossTheme; no rows yet). The stage loop with the floor taken out."
     },
     {
       "Name": "Music_Under",
@@ -4970,6 +4970,6 @@
       "Description": "The roofs. The stage loop opened out: wind, wide reverb, oud and qanun high above the street."
     }
   ],
-  "Revision": "fda4d83b5645c8a7",
-  "GeneratedAt": "2026-10-04T04:38:11.143Z"
+  "Revision": "79317789589c3fa7",
+  "GeneratedAt": "2026-12-17T08:11:59.516Z"
 }

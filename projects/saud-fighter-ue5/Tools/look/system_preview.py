@@ -113,7 +113,7 @@ def compose(hud_exe, sys_exe, bg, w, h, hud_state, seconds, sys_args, out):
     sd = sysdump(sys_exe, w, h, seconds, sys_args)
     assert not hd["overflow"] and not sd["overflow"], "a draw list overflowed"
     r = hp.Raster(hp.background(bg, w, h), 3 if w <= 2560 else 2)
-    names = {"name": "SAUD", "hits": "HITS", "boss": hud_state.get("boss_name", "AL-WAHSH")}
+    names = {"name": "HASAN", "hits": "HITS", "boss": hud_state.get("boss_name", "AL-WAHSH")}
     done = 0
     for item in hd["texts"]:
         for t in hd["tris"][done:item["after"]]:

@@ -1,5 +1,5 @@
 Name,DisplayName,DisplayNameArabic,MaxHealth,PowerMultiplier,MoveSpeed,PreferredRange,AttackInterval,GuardChance,bHitAndRun,bIsBoss,ExperienceValue,Moves,FightStyle
-Saud,SAUD,سعود,100,1,341,139,0,0,false,false,0,"(""Jab"",""Cross"",""Hook"",""Kick"",""Knee"")",
+Saud,HASAN,حسن,100,1,341,139,0,0,false,false,0,"(""Jab"",""Cross"",""Hook"",""Kick"",""Knee"")",
 Thug,Souq Thug,بلطجي,46,0.8,288,130,1.55,0.2,false,false,14,"(""Jab"",""Cross"")",/Game/Data/Generated/DA_Style_Thug.DA_Style_Thug
 Brawler,Brawler,مشاكس,68,1,317,139,1.25,0.19,false,false,21,"(""Jab"",""Cross"",""Hook"")",/Game/Data/Generated/DA_Style_Brawler.DA_Style_Brawler
 Kicker,Kickboxer,ركّال,60,1.15,389,178,1.1,0.17,false,false,26,"(""Kick"",""Jab"",""Kick"",""Cross"")",/Game/Data/Generated/DA_Style_Kicker.DA_Style_Kicker

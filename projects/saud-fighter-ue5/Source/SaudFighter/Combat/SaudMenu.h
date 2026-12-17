@@ -109,7 +109,7 @@
  *   TrackName        t    "BOXING" "KICKING" "VITALITY" "SPEED" "STAMINA" "IRON ARM"
  *   CostTag          c    "c XP"; -1 "MAX"        (a track's next level, right on its plate)
  *   SpendXp          x    "XP TO SPEND  x"        (under the Training's bar)
- *   WinName          -    "SAUD"                  (the status window's heading strip)
+ *   WinName          -    "HASAN"                 (the status window's heading strip)
  *   LevelLine        n    "LEVEL n"
  *   RankTitle        r    "ROOKIE" .. "CHAMPION"  (the Halqa's ladder, Ladder::RankOf)
  *   XpLabel          -    "XP"
@@ -970,7 +970,7 @@ namespace SaudMenu
 		case EMenuText::TrackName: return O.Add(Train::Name(Value));
 		case EMenuText::CostTag: return Value < 0 ? O.Add("MAX") : O.Num(Value).Add(" XP");
 		case EMenuText::SpendXp: return O.Add("XP TO SPEND  ").Num(Value);
-		case EMenuText::WinName: return O.Add("SAUD");
+		case EMenuText::WinName: return O.Add("HASAN");   // the player, since 2026-12-17; the title above is the game's name
 		case EMenuText::LevelLine: return O.Add("LEVEL ").Num(Value);
 		case EMenuText::RankTitle: return O.Add(Ladder::RankName(Value));
 		case EMenuText::XpLabel: return O.Add("XP");
