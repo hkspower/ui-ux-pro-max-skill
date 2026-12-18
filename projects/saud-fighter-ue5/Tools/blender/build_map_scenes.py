@@ -1752,7 +1752,12 @@ def render(scenes=("world", "prologue", "island"), size=SIZE, samples=SAMPLES, o
             if only and cam["view"] not in only:
                 continue
             t0 = time.time()
-            pic, m, got, exposure = render_view(cam, size, samples, groups=s != "prologue")
+            import contextlib
+            import anime_look as AL
+            import anime_preview as AP
+            grade = AP._look_over(**AL.ISLAND_GRADE) if s == "island" else contextlib.nullcontext()
+            with grade:
+                pic, m, got, exposure = render_view(cam, size, samples, groups=s != "prologue")
             out = os.path.join(RENDERS, "map-%s-anime.png" % cam["view"])
             Image.fromarray(pic).save(out, optimize=True)
             made.append(out)
