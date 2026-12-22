@@ -2360,7 +2360,9 @@ static void Plants()
             ++Sets;
             if (!(Sw < 1e8f) || St >= Sw) ++Slow;
         }
-        const bool MenKept = Near(ShuffleFor("Saud"), 0.14f, 1e-6f) && Near(ShuffleFor("Street"), 0.14f, 1e-6f) && Near(ShuffleFor("Boss"), 0.14f, 1e-6f)
+        // AL-WAHSH's walk is short steps (2026-12-22): his swing is too quick for a standard
+        // step, so his shuffle is his own share of it, as the rule above says, not 0.14 s.
+        const bool MenKept = Near(ShuffleFor("Saud"), 0.14f, 1e-6f) && Near(ShuffleFor("Street"), 0.14f, 1e-6f) && Near(ShuffleFor("Boss"), ShuffleShareOfSwing * SetSwingSeconds("Boss"), 1e-6f)
                           && Near(ShuffleFor("Zayos"), 0.14f, 1e-6f) && Near(SetSwingSeconds("Thug"), SetSwingSeconds("Street"), 1e-6f);
         Check(Sets == 9 && Slow == 0 && MenKept && Near(StepSeconds, 0.14f, 1e-6f),
               "a shuffle step is quicker than any walk's own swing: his own set's, 0.14 s where that allows (a street row's are Street's)");

@@ -187,12 +187,107 @@ STRIKE_BANDS = {
 # Each value stays inside the range its dial's own derivation keeps to
 # (DIAL_RANGE); plan_styles() refuses anything else.
 BOSS_DIALS = {
-    "Boss":  dict(CounterChance=0.45, PunishChance=0.80, CircleTendency=0.40),
-    "Saqr":  dict(RangeDiscipline=0.80, CounterChance=0.15),
-    "Zayos": dict(GuardRespect=0.35, CounterChance=0.40, CircleTendency=0.10),
+    "Boss":  dict(CounterChance=0.45, PunishChance=0.80, CircleTendency=0.40,
+                  AttackInterval=1.25, PushScale=0.55),
+    "Saqr":  dict(RangeDiscipline=0.80, CounterChance=0.15,
+                  AttackInterval=0.95, ResetDistance=218.0, PushScale=1.0),
+    "Zayos": dict(GuardRespect=0.35, CounterChance=0.40, CircleTendency=0.05,
+                  AttackInterval=1.3, PushScale=0.45),
 }
 DIAL_RANGE = dict(CounterChance=(0.05, 0.55), PunishChance=(0.3, 0.8), CircleTendency=(0.05, 0.8),
-                  RangeDiscipline=(0.15, 0.9), GuardRespect=(0.3, 0.85), SlipShare=(0.0, 0.6))
+                  RangeDiscipline=(0.15, 0.9), GuardRespect=(0.3, 0.85), SlipShare=(0.0, 0.6),
+                  # 2026-12-22, with BOSS_COMBOS below
+                  AttackInterval=(0.5, 3.0), ResetDistance=(0.0, 400.0), PushScale=(0.3, 1.2))
+
+# Each boss's own hitting and moving (Unreal only, 2026-12-22, asked as "make
+# saud bosses hitting style and moving"). Until now a boss opened with any
+# legal strike and followed up with any other, a whole interval later; these
+# are his combinations, in order, with how often each is the one; what his
+# feet do once one is thrown; and the dials that go with it:
+#   AL-WAHSH, crouched pressure: Jab-Cross-Hook or Jab-Cross-Knee, sometimes
+#     one hook, rarely a kick. Stays in close after it. Hits barely move him.
+#   AL-SAQR, in and out: one Kick or Jab-Kick, sometimes Jab-Cross-Kick, then
+#     steps out to ResetDistance and changes the side he circles to. Hits
+#     move him as they move any man -- the most of the three.
+#   ZAYOS, a slow straight walk in: Hook-Cross most, then Jab-Cross-Hook or
+#     one Cross; stands where he threw it. Punches only. Hits hardly move him.
+# AttackInterval is from the start of one combination to the start of the
+# next (it was one blow's). It is set so each boss's damage a second, every
+# blow landing, stays within DPS_TOLERANCE of what the old loop dealt on his
+# row's own interval -- boss_dps() works both out and plan_styles() refuses a
+# boss outside it. Health, power, speed, strike damage, reach and timing are
+# his row's and the attack table's, untouched.
+BOSS_COMBOS = {
+    "Boss":  dict(After="Stay", Combinations=[
+        (("Jab", "Cross", "Hook"), 4), (("Jab", "Cross", "Knee"), 3), (("Hook",), 2), (("Kick",), 1)]),
+    "Saqr":  dict(After="StepOut", Combinations=[
+        (("Kick",), 4), (("Jab", "Kick"), 4), (("Jab", "Cross", "Kick"), 2)]),
+    "Zayos": dict(After="Plant", Combinations=[
+        (("Hook", "Cross"), 5), (("Jab", "Cross", "Hook"), 3), (("Cross",), 2)]),
+}
+AFTERS = ("Stay", "StepOut", "Plant")       # EStyleAfter's order, and SaudBrain::EAfter's
+DPS_TOLERANCE = 0.10
+MIN_REST = 0.30                             # SaudBrain::MinRestSeconds
+BOSS_STYLES = "DT_BossStyles.csv"           # written by this tool for the harness (brain.cpp)
+
+
+def _attack_table():
+    return {r["Name"]: r for r in read("DT_Attacks.csv")}
+
+
+def boss_dps(strikes, old_interval, combos, new_interval, seconds=6000.0):
+    """(before, after): damage a second with every blow landing, power left
+    out (it multiplies both). Both loops of FightStyleComponent, frame by
+    frame at 60 Hz from where he stands (the Mid band), on a fixed seed.
+    Counted in both: the PRESS -- a man still stunned by the last blow is hit
+    once more at once, cooldown or not -- which is a third to a half of what
+    a boss deals when everything lands; a formula without it said rests of
+    1.75 / 1.20 / 1.95 s kept the damage where they cut it by 19-28 %.
+    Not counted: guards, misses, punishes and the attack tokens."""
+    import random
+    atk = {m: tuple(num(r, k) for k in ("Damage", "Startup", "Active", "Recovery")) + (truthy(r["bHeavy"]),)
+           for m, r in _attack_table().items()}
+    mid = [k for k in strikes if "Mid" in k["Bands"]]
+    names, weights = [k["AttackRow"] for k in mid], [k["Weight"] for k in mid]
+    opens = {k["AttackRow"]: k["OpensCombination"] for k in mid}
+    whole = lambda m: sum(atk[m][1:4])
+    jitter = round(max(0.15, min(0.45, 0.55 - old_interval * 0.12)), 2)
+
+    def run(new):
+        r, dt = random.Random(7), 1.0 / 60.0
+        t = cool = stun = busy = dealt = 0.0
+        lands, follow, rest_of, pressed = None, 0, [], False
+        interval = new_interval if new else old_interval
+        while t < seconds:
+            t += dt; cool = max(0.0, cool - dt); stun = max(0.0, stun - dt); busy -= dt
+            if lands and t >= lands[0]:
+                dealt += lands[1]; stun = max(stun, lands[2]); lands = None
+            if stun <= 0.0:
+                pressed = False
+            if busy > 0.0:
+                continue
+            press = stun > 0.0 and not pressed
+            if rest_of:
+                m = rest_of.pop(0)
+                if not rest_of:
+                    cool = max(cool, whole(m) + MIN_REST)
+            elif not press and cool > 0.0:
+                continue
+            elif not new and follow > 0:
+                m = r.choices(names, weights)[0]; follow -= 1; cool = 0.06
+            elif new and not press:
+                rest_of = list(r.choices([b for b, _ in combos], [w for _, w in combos])[0])
+                m = rest_of.pop(0); cool = interval * r.uniform(1 - jitter, 1 + jitter)
+                if not rest_of:
+                    cool = max(cool, whole(m) + MIN_REST)
+            else:
+                m = r.choices(names, weights)[0]; pressed = pressed or press
+                follow = r.randint(1, 2) if r.random() < opens[m] else 0
+                cool = interval * r.uniform(1 - jitter, 1 + jitter)
+            busy = whole(m)
+            lands = (t + atk[m][1], atk[m][0], 0.34 if atk[m][4] else 0.22)
+        return dealt / t
+    return run(False), run(True)
 
 
 def plan_styles():
@@ -291,6 +386,10 @@ def plan_styles():
                 - max(0.0, speed - 280.0) * 0.0011)), 3),
             # Light feet step off a line; heavy feet block it.
             SlipShare=round(max(0.0, min(0.6, (speed - 280.0) / 300.0)), 2),
+            # His own combinations, what his feet do after one and how far a
+            # blow moves him: nothing, and everything as before, for a
+            # style BOSS_COMBOS and BOSS_DIALS do not name.
+            Combinations=[], After="Stay", PushScale=1.0,
             # Fast archetypes take a window they see more often.
             PunishChance=round(max(0.3, min(0.8, 0.25 + speed / 800.0)), 2),
             # A careful fighter respects a guard; a brawler swings into it.
@@ -314,7 +413,31 @@ def plan_styles():
         if own:
             out[-1]["Notes"] += " His own dials (BOSS_DIALS): %s." % ", ".join(
                 "%s %.2f" % kv for kv in sorted(own.items()))
-    missing = set(BOSS_DIALS) - {st["asset"][len("DA_Style_"):] for st in out}
+        mine = BOSS_COMBOS.get(name)
+        if mine:
+            if not boss:
+                raise SystemExit("BOSS_COMBOS names '%s', which is not a boss row" % name)
+            if mine["After"] not in AFTERS:
+                raise SystemExit("BOSS_COMBOS: %s's After '%s' is not one of %s" % (name, mine["After"], AFTERS))
+            has = {k["AttackRow"] for k in strikes}
+            for blows, wt in mine["Combinations"]:
+                if not blows or wt <= 0 or any(b not in has for b in blows):
+                    raise SystemExit("BOSS_COMBOS: %s's %s uses a move his row does not list (%s), or weighs nothing"
+                                     % (name, "-".join(blows), sorted(has)))
+            if mine["After"] == "StepOut" and out[-1]["ResetDistance"] <= out[-1]["PreferredRange"]:
+                raise SystemExit("BOSS_COMBOS: %s steps out, and has no ResetDistance past his range" % name)
+            was, now = boss_dps(strikes, rate if rate > 0 else 1.55, mine["Combinations"], out[-1]["AttackInterval"])
+            if abs(now / was - 1.0) > DPS_TOLERANCE:
+                raise SystemExit("BOSS_COMBOS: %s deals %.2f a second, was %.2f: over %d%% away. Change his "
+                                 "AttackInterval in BOSS_DIALS." % (name, now, was, DPS_TOLERANCE * 100))
+            out[-1]["Combinations"] = [dict(Blows=list(b), Weight=float(wt)) for b, wt in mine["Combinations"]]
+            out[-1]["After"] = mine["After"]
+            out[-1]["MaxComboLength"] = max(len(b) for b, _ in mine["Combinations"])
+            out[-1]["RowInterval"] = rate
+            out[-1]["Notes"] += " His own combinations (BOSS_COMBOS): %s; after one he %s." % (
+                ", ".join("%s x%g" % ("-".join(b), wt) for b, wt in mine["Combinations"]),
+                {"Stay": "stays in close", "StepOut": "steps out and changes side", "Plant": "stands where he is"}[mine["After"]])
+    missing = (set(BOSS_DIALS) | set(BOSS_COMBOS)) - {st["asset"][len("DA_Style_"):] for st in out}
     if missing:
         raise SystemExit("BOSS_DIALS names rows DT_Fighters does not have: %s" % sorted(missing))
     return out
@@ -343,6 +466,25 @@ def describe(attacks, talents, styles):
             print("        %-10s %-22s w %-5s opener %s"
                   % (k["AttackRow"], "/".join(k["Bands"]), k["Weight"],
                      k["OpensCombination"]))
+        for c in st["Combinations"]:
+            print("        combination %-18s w %s" % ("-".join(c["Blows"]), c["Weight"]))
+        if st["Combinations"]:
+            print("        every %ss, then %s; takes %s of a push"
+                  % (st["AttackInterval"], st["After"], st["PushScale"]))
+
+
+def boss_styles_text(styles):
+    """The bosses' own hitting and moving, as the harness reads it
+    (Tools/harness/tests/brain.cpp): generated, never edited by hand."""
+    rows = ["Name,After,AttackInterval,RowInterval,PushScale,PreferredRange,ResetDistance,Combinations"]
+    for st in styles:
+        if not st["Combinations"]:
+            continue
+        rows.append("%s,%s,%s,%s,%s,%s,%s,%s" % (
+            st["asset"][len("DA_Style_"):], st["After"], st["AttackInterval"], st["RowInterval"],
+            st["PushScale"], st["PreferredRange"], st["ResetDistance"],
+            ";".join("%s:%g" % ("+".join(c["Blows"]), c["Weight"]) for c in st["Combinations"])))
+    return "\n".join(rows) + "\n"
 
 
 def build(attacks, talents, styles):
@@ -399,6 +541,16 @@ def build(attacks, talents, styles):
         asset.set_editor_property("max_combo_length", int(st["MaxComboLength"]))
         asset.set_editor_property("b_guards_while_advancing",
                                   bool(st["bGuardsWhileAdvancing"]))
+        asset.set_editor_property("push_scale", float(st["PushScale"]))
+        asset.set_editor_property("after", dict(Stay=unreal.StyleAfter.STAY, StepOut=unreal.StyleAfter.STEP_OUT,
+                                                Plant=unreal.StyleAfter.PLANT)[st["After"]])
+        combinations = []
+        for c in st["Combinations"]:
+            combination = unreal.StyleCombination()
+            combination.set_editor_property("blows", [unreal.Name(b) for b in c["Blows"]])
+            combination.set_editor_property("weight", float(c["Weight"]))
+            combinations.append(combination)
+        asset.set_editor_property("combinations", combinations)
 
         strikes = []
         for k in st["Strikes"]:
@@ -428,6 +580,15 @@ if __name__ == "__main__" or True:
     _attacks = plan_attacks()
     _talents = plan_talents()
     _styles = plan_styles()
+    import sys as _sys
+    _path = os.path.join(DATA, BOSS_STYLES)
+    _text = boss_styles_text(_styles)
+    if "--check" in _sys.argv:
+        if not os.path.exists(_path) or open(_path, encoding="utf-8").read() != _text:
+            raise SystemExit("%s is not what this tool writes: run it without --check" % BOSS_STYLES)
+    else:
+        with open(_path, "w", encoding="utf-8", newline="\n") as _f:
+            _f.write(_text)
     try:
         import unreal  # noqa: F401
         build(_attacks, _talents, _styles)

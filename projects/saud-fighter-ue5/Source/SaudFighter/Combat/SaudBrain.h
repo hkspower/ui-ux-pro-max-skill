@@ -414,6 +414,112 @@ namespace SaudBrain
 		return true;
 	}
 
+	// --------------------------------------------------------- combinations
+
+	/** A style's own combinations (2026-12-22, "bosses' hitting style and
+	    moving"): the blows in order, one combination picked by weight, a rest
+	    measured from the start of one combination to the start of the next,
+	    and what the feet do once it is thrown. Until then a follow-up was any
+	    legal strike, thrown a whole interval after its opener, so a boss
+	    never threw a combination as one. All of it is style data; nothing
+	    here knows a boss's name. */
+	enum class EAfter : int { Stay = 0, StepOut = 1, Plant = 2 };
+
+	/** Which of Count weighted choices a roll in [0, 1) lands on; -1 when
+	    there is nothing to pick. A weight of zero or less is never picked. */
+	inline int PickWeighted(const float* Weights, int Count, float Roll01)
+	{
+		float Sum = 0.f;
+		for (int i = 0; i < Count; ++i) { Sum += FMath::Max(0.f, Weights[i]); }
+		if (Count <= 0 || Sum <= 0.f) return -1;
+		float At = FMath::Clamp(Roll01, 0.f, 0.999999f) * Sum;
+		int Last = -1;
+		for (int i = 0; i < Count; ++i)
+		{
+			const float W = FMath::Max(0.f, Weights[i]);
+			if (W <= 0.f) continue;
+			Last = i;
+			if (At < W) return i;
+			At -= W;
+		}
+		return Last;
+	}
+
+	/** The least a fighter stands off once the last blow of a combination
+	    is over. */
+	constexpr float MinRestSeconds = 0.30f;
+
+	/** Seconds from the first blow of a combination until the next may
+	    start: the style's interval, its jitter (1 is none), and the haste of
+	    a boss in his phase two, which shortens it. */
+	inline float CombinationCooldown(float Interval, float Jitter, float Haste)
+	{
+		return FMath::Max(0.f, Interval) * Jitter / FMath::Max(0.1f, Haste);
+	}
+
+	/** What is left of that cooldown as the last blow is thrown: never
+	    under that blow's own length and MinRestSeconds, so a long
+	    combination in a short interval is still followed by a breath. */
+	inline float RestAfterLast(float CooldownLeft, float LastBlowSeconds)
+	{
+		return FMath::Max(CooldownLeft, FMath::Max(0.f, LastBlowSeconds) + MinRestSeconds);
+	}
+
+	/** Staying is staying inside his own range; stepping out and planting
+	    are short. */
+	constexpr float StayShare = 0.85f;
+	constexpr float StepOutSeconds = 0.80f;
+	constexpr float PlantSeconds = 0.60f;
+
+	/** How long the after-combination footwork holds, from the moment the
+	    last blow is thrown (his feet are the blow's until it is over, so its
+	    length is added). Staying lasts the whole rest; a step out and a
+	    plant are their own lengths, and no longer than the rest. */
+	inline float AfterSeconds(EAfter After, float Rest, float LastBlowSeconds)
+	{
+		const float Whole = FMath::Max(0.f, Rest);
+		const float Blow = FMath::Max(0.f, LastBlowSeconds);
+		switch (After)
+		{
+		case EAfter::StepOut: return FMath::Min(Blow + StepOutSeconds, Whole);
+		case EAfter::Plant:   return FMath::Min(Blow + PlantSeconds, Whole);
+		default:              return Whole;
+		}
+	}
+
+	/** How long a combination may be held up between two blows (a guard to
+	    go round, a man on the floor) before the rest of it is let go. Longer
+	    than any single blow, which is counted in it. */
+	constexpr float ComboHoldSeconds = 1.0f;
+
+	/** The distance he wants while that holds: closer than his range
+	    (Stay), out at his reset distance (StepOut; his range if he has
+	    none), or where he is (Plant: Current). */
+	inline float AfterWanted(EAfter After, float Preferred, float ResetDistance, float Current)
+	{
+		switch (After)
+		{
+		case EAfter::StepOut: return ResetDistance > Preferred ? ResetDistance : Preferred;
+		case EAfter::Plant:   return Current;
+		default:              return Preferred * StayShare;
+		}
+	}
+
+	/** Which way he circles afterwards: a step out changes side. */
+	inline float AfterSide(EAfter After, float CircleDirection)
+	{
+		return After == EAfter::StepOut ? -CircleDirection : CircleDirection;
+	}
+
+	/** Whether his feet may move while it holds: a planted man's do not. */
+	inline bool AfterMoves(EAfter After) { return After != EAfter::Plant; }
+
+	/** How far a blow moves him: the attack's push by his style's share. */
+	inline float PushTaken(float Knockback, float PushScale)
+	{
+		return Knockback * FMath::Clamp(PushScale, 0.f, 2.f);
+	}
+
 	// ------------------------------------------------------------ phase two
 
 	/** Whether a boss row turns into its phase two at half health. The

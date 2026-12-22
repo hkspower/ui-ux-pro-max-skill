@@ -70,6 +70,34 @@ struct FStyleStrike
  * so the styles stay derived from the browser project's numbers rather than
  * hand-tuned into disagreeing with them.
  */
+/** What the feet do once a combination is thrown. The same order as
+    SaudBrain::EAfter, which holds the rules. */
+UENUM(BlueprintType)
+enum class EStyleAfter : uint8
+{
+	/** Stays inside his own range for the rest: the pressure fighter. */
+	Stay,
+	/** Steps out to ResetDistance and changes the side he circles to. */
+	StepOut,
+	/** Stands where he threw it: a planted man. */
+	Plant
+};
+
+/** One combination: the blows in order, and how often it is the one. */
+USTRUCT(BlueprintType)
+struct FStyleCombination
+{
+	GENERATED_BODY()
+
+	/** DT_Attacks rows, thrown in this order. Each is a strike of its own:
+	    it asks for an attack token and can be blocked. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combination")
+	TArray<FName> Blows;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combination", meta = (ClampMin = "0"))
+	float Weight = 1.f;
+};
+
 UCLASS(BlueprintType)
 class SAUDFIGHTER_API USaudFightStyleData : public UPrimaryDataAsset
 {
@@ -123,6 +151,23 @@ public:
 	TArray<FStyleStrike> Strikes;
 
 	/** Seconds between attempts, before the jitter below. */
+	/** His own combinations (2026-12-22). Empty for a style that has none:
+	    it then opens and follows up from Strikes as before. With any, a
+	    combination is picked by weight among those whose first blow is
+	    legal from where he stands, thrown in order, and AttackInterval is
+	    the time from the start of one to the start of the next. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Strikes")
+	TArray<FStyleCombination> Combinations;
+
+	/** What his feet do once a combination is thrown. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Footwork")
+	EStyleAfter After = EStyleAfter::Stay;
+
+	/** The share of a blow's push he takes: under 1 for a man hits barely
+	    move. Blocked or clean. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Defence", meta = (ClampMin = "0", ClampMax = "2"))
+	float PushScale = 1.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Strikes", meta = (ClampMin = "0.1"))
 	float AttackInterval = 1.55f;
 
@@ -191,4 +236,11 @@ public:
 	    Returns null when there is nothing to throw from here -- which is a
 	    real answer, and what makes a boxer close rather than flail at range. */
 	const FStyleStrike* ChooseStrike(ERangeBand Band, const TArray<FStyleStrike>& Extra) const;
+
+	/** Whether a row is one of this style's strikes and legal from Band. */
+	bool IsLegal(FName AttackRow, ERangeBand Band) const;
+
+	/** Which combination to throw from Band on a roll in [0, 1): by weight
+	    among those whose first blow is legal there. -1 for none. */
+	int32 ChooseCombination(ERangeBand Band, float Roll01) const;
 };

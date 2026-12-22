@@ -271,3 +271,8 @@ void AEnemyFighter::OnKnockedDown()
 		Director->ReleaseAttackToken(this);
 	}
 }
+
+float AEnemyFighter::GetPushScale() const
+{
+	return (FightStyle && FightStyle->Style) ? FightStyle->Style->PushScale : 1.f;
+}

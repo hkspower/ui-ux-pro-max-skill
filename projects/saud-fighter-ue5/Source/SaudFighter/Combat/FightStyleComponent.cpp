@@ -58,6 +58,8 @@ void UFightStyleComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	AttackCooldown = FMath::Max(0.f, AttackCooldown - DeltaTime);
 	ResetRemaining = FMath::Max(0.f, ResetRemaining - DeltaTime);
+	AfterRemaining = FMath::Max(0.f, AfterRemaining - DeltaTime);
+	ComboHold      = FMath::Max(0.f, ComboHold      - DeltaTime);
 	AcquireTimer   = FMath::Max(0.f, AcquireTimer   - DeltaTime);
 	SlipRemaining  = FMath::Max(0.f, SlipRemaining  - DeltaTime);
 
@@ -347,7 +349,20 @@ void UFightStyleComponent::TickFootwork(float DeltaTime, const FVector& To, floa
 	{
 		Wanted = Style->ResetDistance;			// backing off after committing
 	}
-	if (Style->BounceRate > 0.f)
+	// After a combination of his own: stay in close, step out, or stand
+	// where he threw it (the style's After; SaudBrain holds the rules).
+	const SaudBrain::EAfter After = static_cast<SaudBrain::EAfter>(Style->After);
+	const bool bAfter = AfterRemaining > 0.f && Style->Combinations.Num() > 0;
+	if (bAfter)
+	{
+		if (!SaudBrain::AfterMoves(After))
+		{
+			Fighter->State = EFighterState::Idle;	// planted: the feet are down
+			return;
+		}
+		Wanted = SaudBrain::AfterWanted(After, Style->PreferredRange, Style->ResetDistance, AfterDistance);
+	}
+	if (Style->BounceRate > 0.f && !bAfter)
 	{
 		BouncePhase += DeltaTime * Style->BounceRate * 2.f * PI;
 		Wanted += FMath::Sin(BouncePhase) * Style->BounceAmplitude;
@@ -471,6 +486,16 @@ void UFightStyleComponent::TickFootwork(float DeltaTime, const FVector& To, floa
  */
 void UFightStyleComponent::TickOffence()
 {
+	// A combination held up too long (a guard to go round, a man on the
+	// floor) is not picked up again where it stopped. Its own clock, not
+	// the interval's: a short interval in phase two ends before the third
+	// blow of a combination is due.
+	if (ComboPick >= 0 && ComboHold <= 0.f)
+	{
+		ComboPick = -1;
+		ComboIndex = 0;
+		AttackCooldown = FMath::Max(AttackCooldown, SaudBrain::MinRestSeconds);
+	}
 	switch (Intent)
 	{
 	case SaudBrain::EIntent::Guard:
@@ -482,7 +507,11 @@ void UFightStyleComponent::TickOffence()
 		break;
 	}
 	const bool bWindow = Intent == SaudBrain::EIntent::Punish || Intent == SaudBrain::EIntent::Press;
-	if (!bWindow && (AttackCooldown > 0.f || Band == ERangeBand::Out))
+	// The blows of a combination follow one another: the interval is from
+	// the start of one combination to the start of the next, not a wait
+	// inside it.
+	const bool bMidCombination = ComboPick >= 0 && Style->Combinations.IsValidIndex(ComboPick);
+	if (!bWindow && !bMidCombination && (AttackCooldown > 0.f || Band == ERangeBand::Out))
 	{
 		return;
 	}
@@ -491,6 +520,7 @@ void UFightStyleComponent::TickOffence()
 	{
 		return;
 	}
+	const float Distance = SaudArena::Flat(Opponent->GetActorLocation() - Fighter->GetActorLocation());
 	// Not while the opponent is on the floor. Hitting someone down is both
 	// unfair and, in a crowd, unreadable.
 	if (Opponent->State == EFighterState::Down)
@@ -512,9 +542,80 @@ void UFightStyleComponent::TickOffence()
 			if (!Director->TryClaimAttackToken(Enemy))
 			{
 				ComboRemaining = 0;         // the rest of it is not ours to throw
+				if (bMidCombination) { EndCombination(Distance); }
 				return;
 			}
 		}
+	}
+
+	// His own combination: the next blow of it, in order. A blow that
+	// cannot start (no stamina, a row he does not have) ends it.
+	if (bMidCombination)
+	{
+		const FStyleCombination& Combination = Style->Combinations[ComboPick];
+		FStyleStrike Next;
+		Next.AttackRow = Combination.Blows.IsValidIndex(ComboIndex) ? Combination.Blows[ComboIndex] : NAME_None;
+		if (TryThrow(Next))
+		{
+			++ComboIndex;
+			ComboHold = SaudBrain::ComboHoldSeconds;
+			if (ComboIndex >= Combination.Blows.Num()) { EndCombination(Distance); }
+		}
+		else
+		{
+			EndCombination(Distance);
+		}
+		return;
+	}
+
+	// A style with combinations of its own opens with one, on the rhythm.
+	// A punish or a press is still the read's single fastest strike, below.
+	if (!bWindow && Style->Combinations.Num() > 0)
+	{
+		// What he has gained since (an enraged boss's finisher) is thrown
+		// alone, as often as its weight says beside his combinations'.
+		float Own = 0.f, Gained = 0.f;
+		for (const FStyleCombination& C : Style->Combinations)
+		{
+			if (C.Blows.Num() > 0 && Style->IsLegal(C.Blows[0], Band)) { Own += FMath::Max(0.f, C.Weight); }
+		}
+		TArray<float> ExtraWeights;
+		for (const FStyleStrike& S : ExtraStrikes)
+		{
+			ExtraWeights.Add(S.Bands.Contains(Band) ? S.Weight : 0.f);
+			Gained += FMath::Max(0.f, ExtraWeights.Last());
+		}
+		if (Gained > 0.f && FMath::FRand() * (Own + Gained) < Gained)
+		{
+			const int32 Extra = SaudBrain::PickWeighted(ExtraWeights.GetData(), ExtraWeights.Num(), FMath::FRand());
+			if (ExtraStrikes.IsValidIndex(Extra) && TryThrow(ExtraStrikes[Extra]))
+			{
+				const float Beat = FMath::FRandRange(1.f - Style->RhythmJitter, 1.f + Style->RhythmJitter);
+				AttackCooldown = SaudBrain::CombinationCooldown(Style->AttackInterval, Beat, Haste);
+				return;
+			}
+		}
+		const int32 Pick = Style->ChooseCombination(Band, FMath::FRand());
+		if (Pick < 0)
+		{
+			AttackCooldown = 0.25f;     // nothing of his starts from here
+			return;
+		}
+		const FStyleCombination& Combination = Style->Combinations[Pick];
+		FStyleStrike First;
+		First.AttackRow = Combination.Blows[0];
+		if (!TryThrow(First))
+		{
+			AttackCooldown = 0.2f;
+			return;
+		}
+		const float Rhythm = FMath::FRandRange(1.f - Style->RhythmJitter, 1.f + Style->RhythmJitter);
+		AttackCooldown = SaudBrain::CombinationCooldown(Style->AttackInterval, Rhythm, Haste);
+		ComboPick = Pick;
+		ComboIndex = 1;
+		ComboHold = SaudBrain::ComboHoldSeconds;
+		if (ComboIndex >= Combination.Blows.Num()) { EndCombination(Distance); }
+		return;
 	}
 
 	// Mid-combination: keep going on the recovery's gap, not the interval's.
@@ -576,6 +677,31 @@ void UFightStyleComponent::TickOffence()
 	if (Style->ResetDistance > 0.f)
 	{
 		ResetRemaining = FMath::FRandRange(0.6f, 1.1f);
+	}
+}
+
+void UFightStyleComponent::EndCombination(float Distance)
+{
+	if (ComboPick < 0 || !Style)
+	{
+		return;
+	}
+	ComboPick = -1;
+	ComboIndex = 0;
+	// What is left of the interval is the rest, and never no rest at all.
+	const AFighterBase* Fighter = GetFighter();
+	const FAttackDef* Last = Fighter ? Fighter->GetCurrentAttack() : nullptr;
+	const float LastSeconds = Last ? Last->TotalTime() : 0.f;
+	AttackCooldown = SaudBrain::RestAfterLast(AttackCooldown, LastSeconds);
+	const SaudBrain::EAfter After = static_cast<SaudBrain::EAfter>(Style->After);
+	AfterRemaining = SaudBrain::AfterSeconds(After, AttackCooldown, LastSeconds);
+	AfterDistance = Distance;
+	// A step out changes the side he circles to, and holds it for a while.
+	const float Side = SaudBrain::AfterSide(After, CircleDirection);
+	if (Side != CircleDirection)
+	{
+		CircleDirection = Side;
+		CircleTimer = Style->CircleSwitchTime;
 	}
 }
 
@@ -657,6 +783,10 @@ void UFightStyleComponent::HandleDamaged(float NewHealth, const FHitResultData& 
 	// the player rather than trading blindly.
 	ComboRemaining = 0;
 	bSwingPending = false;			// interrupted, not missed
+	if (const AFighterBase* Me = GetFighter(); Me && Opponent.IsValid())
+	{
+		EndCombination(SaudArena::Flat(Opponent->GetActorLocation() - Me->GetActorLocation()));
+	}
 
 	if (FMath::FRand() < Style->CounterChance)
 	{
@@ -675,7 +805,7 @@ void UFightStyleComponent::NotifyHitLanded()
 	BlockedInARow = 0;				// it got through: the guard is not a wall after all
 	// Landing one is what earns the rest of the combination -- but a style
 	// that hits and resets stops here instead.
-	if (Style && Style->ResetDistance > 0.f && ComboRemaining <= 0)
+	if (Style && Style->ResetDistance > 0.f && ComboRemaining <= 0 && ComboPick < 0)
 	{
 		ResetRemaining = FMath::FRandRange(0.6f, 1.f);
 	}
@@ -688,6 +818,10 @@ void UFightStyleComponent::NotifyBlocked()
 	// A guard that stopped it ends the combination: the rest would go into
 	// the same guard.
 	ComboRemaining = 0;
+	if (const AFighterBase* Me = GetFighter(); Me && Opponent.IsValid())
+	{
+		EndCombination(SaudArena::Flat(Opponent->GetActorLocation() - Me->GetActorLocation()));
+	}
 }
 
 void UFightStyleComponent::NotifyWhiffed()
@@ -695,6 +829,10 @@ void UFightStyleComponent::NotifyWhiffed()
 	bSwingPending = false;
 	// A whiff costs the combination and a beat of hesitation.
 	ComboRemaining = 0;
+	if (const AFighterBase* Me = GetFighter(); Me && Opponent.IsValid())
+	{
+		EndCombination(SaudArena::Flat(Opponent->GetActorLocation() - Me->GetActorLocation()));
+	}
 	if (Style)
 	{
 		AttackCooldown = FMath::Max(AttackCooldown, Style->AttackInterval * 0.75f / FMath::Max(0.1f, Haste));

@@ -203,6 +203,10 @@ public:
 	    Saud's IRON ARM upgrade lowers it. */
 	virtual float GetBlockCostMultiplier(bool bPush) const { return 1.f; }
 
+	/** The share of a blow's push this fighter takes, blocked or clean. 1
+	    for everyone; an enemy answers with his style's PushScale. */
+	virtual float GetPushScale() const { return 1.f; }
+
 	/** What a strike carries beyond its row: nothing, for everyone but
 	    Saud, whose HAWK FIST gives a burning punch more reach and more push
 	    (Combat/SaudFire.h). Reach is asked by the sweep, push by the man

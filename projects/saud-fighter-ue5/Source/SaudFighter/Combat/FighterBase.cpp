@@ -1,4 +1,5 @@
 #include "Combat/FighterBase.h"
+#include "Combat/SaudBrain.h"
 #include "Combat/SaudArena.h"
 #include "Combat/SaudFeel.h"
 #include "Combat/SaudMotionComponent.h"
@@ -590,7 +591,8 @@ FHitResultData AFighterBase::ReceiveHit(AFighterBase* Attacker, const FAttackDef
 
 	// The push is the row's, plus what the attacker's swing carries (a
 	// burning HAWK FIST punch pushes harder), blocked or clean.
-	const float Knockback = Attack.Knockback + Attacker->GetAttackKnockbackBonus(Attack);
+	const float Knockback = SaudBrain::PushTaken(Attack.Knockback + Attacker->GetAttackKnockbackBonus(Attack),
+	                                             GetPushScale());
 
 	if (bGuarding)
 	{

@@ -296,6 +296,13 @@ def _strikes(base=None, stance=None):
     for k in ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "palm_l", "palm_r"):
         if k in G:
             kick[k] = G[k]
+    # 2026-12-22 (the kick, "lead glove at the chin, kicking-side arm down"): the
+    # rear arm swings DOWN and back for balance through the kick, not up with
+    # the guard -- measured on the clip, its hand rose 1.45 -> 1.61 m at contact
+    # Saud's alone (his stance): the street men's and the bosses' kicks are as they were.
+    if stance == "mma":
+        kick["upperarm_r"] = (-0.30, 0.35, -0.89)
+        kick["lowerarm_r"] = (-0.10, -0.20, -0.97)
     S["Kick"] = (kick, {"pelvis": 0.30, "spine_01": 0.26, "spine_02": 0.22})
 
     # ---- rear knee, straight up the middle, both hands pulling down
@@ -534,10 +541,10 @@ TURN_TOL_DEG = 5.0         # a turn's body starts and ends within this of its an
 STEER_HEADER = os.path.join(PROJECT, "Source", "SaudFighter", "Combat", "SaudSteer.h")
 
 
-def walk_frames(speed):
+def walk_frames(speed, stride=None):
     """The walk tier's cycle in frames for a man whose full speed is
     `speed` cm/s: WALK_STRIDE of floor at WALK_SHARE of it."""
-    return max(8, int(round(WALK_STRIDE / (WALK_SHARE * speed / 100.0) * FPS)))
+    return max(8, int(round((stride or WALK_STRIDE) / (WALK_SHARE * speed / 100.0) * FPS)))
 
 
 def steer_constants():
@@ -670,13 +677,14 @@ def plan(who=("bosses", "saud", "street")):
     return clips
 
 
-def locomotion(state, speed):
+def locomotion(state, speed, stride=None):
     """A set's locomotion (2026-10-04, "360 locomotion"): the walk tier and
     the run tier eight ways each, every loop of a tier on one cycle, the
     three turns in place and the run's pivot. `state` is the set's clip
-    maker; `speed` his full speed, cm/s."""
+    maker; `speed` his full speed, cm/s; `stride` his own walk's floor a
+    cycle (BOSS_GAIT), or the shared WALK_STRIDE."""
     out = []
-    n = walk_frames(speed)
+    n = walk_frames(speed, stride)
     if "two_cycles" in SABOTAGE:
         n_left = n + 2          # --bite "two_cycles": one walk of the tier on a cycle of its own
     for d in DIRS:
@@ -711,7 +719,7 @@ def _boss_moves(key, row, who, folder):
                  name="A_%s_%s" % (key, name), loop=loop, folder=folder, guard=GUARD_OF.get(key, "boxer"))
         d.update(kw)
         return d
-    out += locomotion(state, float(row["MoveSpeed"]))
+    out += locomotion(state, float(row["MoveSpeed"]), BOSS_GAIT.get(GUARD_OF.get(key), {}).get("stride"))
     out.append(state("Block", "block", "Block", IDLE_SECONDS, loop=True))
     out.append(state("Hit_Light", "hit", "Hit", eng["hit_light"], weight=eng["hit_light"]))
     out.append(state("Hit_Heavy", "hit", "Hit", eng["hit_heavy"], weight=eng["hit_heavy"]))
@@ -894,8 +902,9 @@ def check_locomotion(clips, key, speed):
                     "%s is not the browser's cycle" % c["name"])
                 assert abs(c["speed"] - speed) < 1e-6, "%s is struck at %.0f cm/s, not his %.0f" % (c["name"], c["speed"], speed)
             else:
-                assert c["frames"] == walk_frames(speed), "%s is %d frames; the walk tier's cycle is %d" % (
-                    c["name"], c["frames"], walk_frames(speed))
+                want = walk_frames(speed, gait_of(c).get("stride"))
+                assert c["frames"] == want, "%s is %d frames; the walk tier's cycle is %d" % (
+                    c["name"], c["frames"], want)
                 assert abs(c["speed"] - WALK_SHARE * speed) < 1e-6, "%s is struck at %.0f cm/s, not %.2f of his %.0f" % (
                     c["name"], c["speed"], WALK_SHARE, speed)
     for name, secs in TURN_SECONDS.items():
@@ -1769,7 +1778,7 @@ def gait_spread(beta, phase, amp, dx, n=120):
                      walk_offset(((k / float(n)) + phase["r"]) % 1.0, beta, amp)[0]) for k in range(n))
 
 
-def walk_tier_gait(N, amp, dx):
+def walk_tier_gait(N, amp, dx, duty=None):
     """The walk tier's feet (2026-10-04): each on the floor WALK_DUTY of the
     cycle, the left landing at the cycle's start, the right lagging it by
     the lag that (a) never has both off the floor, (b) has both on it for at
@@ -1778,7 +1787,7 @@ def walk_tier_gait(N, amp, dx):
     is the same for every lag. --bite "walk_hop" puts both feet on one
     phase at a run's duty (a hop), "no_double" hands over on the frame
     with no both-down frame between."""
-    beta = WALK_DUTY
+    beta = duty or WALK_DUTY
     if "walk_hop" in SABOTAGE:
         return 0.35, {"l": 0.0, "r": 0.0}
     if "no_double" in SABOTAGE:
@@ -1817,6 +1826,8 @@ def walk_plan(au, c, S):
     aims = aims_at(guard, guard, 0.0, c["stance"])
     g = au.capture_guard(aims)
     d = Vector(DIRS[c["dir"]])
+    own = gait_of(c)                    # a boss's own way of moving; empty for everyone else
+    low = own.get("low", 0.0)
     N = c["frames"]
     T = N / float(FPS)
     v = c["speed"] / 100.0
@@ -1824,6 +1835,8 @@ def walk_plan(au, c, S):
     walk = tier == "walk"
     diag = abs(d.x) > 0.1 and abs(d.y) > 0.1
     lateral = abs(d.x) > 0.5
+    if lateral and not walk:
+        low = 0.0       # lowered through a sideways run, the planted knee turned 17 degrees inside its toes
     if diag and not walk and "diag_cross" in SABOTAGE:
         # --bite "diag_cross": a run diagonal authored as the forward run
         # is -- each foot centred under the hips along the heading, half a
@@ -1837,7 +1850,8 @@ def walk_plan(au, c, S):
     # under the hips a little toward his front, a diagonal between
     explicit = walk or diag
     if walk:
-        beta, phase = walk_tier_gait(N, v * T * WALK_DUTY, d.x)
+        duty = own.get("duty", WALK_DUTY)
+        beta, phase = walk_tier_gait(N, v * T * duty, d.x, duty)
     else:
         beta, phase = walk_gait(v * T, w, lateral, c["dir"], share=abs(d.x))
         if diag:
@@ -1853,7 +1867,9 @@ def walk_plan(au, c, S):
     stance_fixed = steps and "straight_stance" not in SABOTAGE
     clear = STEPS_CLEAR if steps and "low_swing" not in SABOTAGE else WALK_CLEAR
     if walk:
-        clear = WALK_TIER_CLEAR
+        clear = own.get("clear", WALK_TIER_CLEAR)
+    elif own:
+        clear = own["run_clear"]
     # each foot swings about a centre: under the hips along the heading (a
     # runner's foot lands under him, not where the bladed guard had it), and
     # where the guard has it across the heading
@@ -1866,6 +1882,8 @@ def walk_plan(au, c, S):
         front = (WALK_FRONT if walk else (STEPS_CENTRE_FWD if stance_fixed else 0.0)) * abs(d.y)
         least = gait_spread(beta, phase, amp, d.x)
         half = max(0.5 * w, 0.5 * (WALK_GAP - least))
+        if walk:
+            half += 0.5 * own.get("wide", 0.0)
         if "narrow_walk" in SABOTAGE and walk:
             half = 0.5 * (0.02 - least)       # --bite "narrow_walk": the legs brought in onto each other
         spread = 2.0 * half
@@ -1953,7 +1971,9 @@ def walk_plan(au, c, S):
         if walk:
             # the walk tier's: highest over each mid-stance, WALK_TIER_BOB
             # lower between them, where both feet are down
-            bob = -WALK_TIER_BOB * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0)))
+            bob = -own.get("bob", WALK_TIER_BOB) * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0)))
+        if low:
+            bob -= low
         hips, twist = (0.0, 0.0, bob), None
         if walk:
             hips = (0.0, 0.0, bob - crouch)
@@ -1998,6 +2018,30 @@ def walk_plan(au, c, S):
     spread_crouch = stance_fixed or explicit
     return dict(g=g, aims=aims, N=N, args=args, strike=strike, plant=plant, beta=beta, phase=phase, amp=amp,
                 max_reach=max_reach, spread_crouch=spread_crouch, spread=spread, d=d)
+
+
+# Each boss's own way of moving (2026-12-22, "make saud bosses hitting style
+# and moving"), by his stance, so nobody else's walk can change: Saud's
+# (mma) and the street men's (boxer) are not in it and are struck as before.
+#   AL-WAHSH (peekaboo): short steps close to the floor, down in the crouch.
+#   AL-SAQR (kickboxer): light -- the feet up quick, the body riding up and
+#     down on them.
+#   ZAYOS (heavy): planted -- the feet wide and longer on the floor, barely
+#     lifted, the body level.
+# walk tier: `stride` m of floor a cycle, `duty` the share of it each foot is
+# down, `clear` the swing's lift, `bob` how far he sinks between mid-stances,
+# `low` how much lower he carries himself, `wide` how much further apart the
+# feet stand. Run tier (its cycle is the browser's): `low` and `run_clear`.
+BOSS_GAIT = {
+    "peekaboo":  dict(stride=0.60, duty=0.55, clear=0.060, bob=0.006, low=0.035, wide=0.00, run_clear=0.08),
+    "kickboxer": dict(stride=0.80, duty=0.56, clear=0.130, bob=0.024, low=0.000, wide=0.00, run_clear=0.13),
+    "heavy":     dict(stride=0.80, duty=0.68, clear=0.055, bob=0.006, low=0.015, wide=0.06, run_clear=0.08),
+}
+
+
+def gait_of(c):
+    """His own gait's numbers, or the shared ones for a stance without any."""
+    return BOSS_GAIT.get(c.get("guard"), {})
 
 
 def walk_passes(plan_):

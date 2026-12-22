@@ -1,4 +1,5 @@
 #include "Gameplay/SaudFightStyle.h"
+#include "Combat/SaudBrain.h"
 
 /**
  * The bands, as fractions of the style's own preferred range.
@@ -48,4 +49,26 @@ const FStyleStrike* USaudFightStyleData::ChooseStrike(ERangeBand Band,
 		if (Legal(S) && (Roll -= S.Weight) <= 0.f) { return &S; }
 	}
 	return nullptr;
+}
+
+bool USaudFightStyleData::IsLegal(FName AttackRow, ERangeBand Band) const
+{
+	for (const FStyleStrike& S : Strikes)
+	{
+		if (S.AttackRow == AttackRow) { return S.Bands.Contains(Band); }
+	}
+	return false;
+}
+
+int32 USaudFightStyleData::ChooseCombination(ERangeBand Band, float Roll01) const
+{
+	// A combination whose first blow cannot be thrown from here weighs
+	// nothing: the same rule ChooseStrike holds a single strike to.
+	TArray<float> Weights;
+	Weights.Reserve(Combinations.Num());
+	for (const FStyleCombination& C : Combinations)
+	{
+		Weights.Add(C.Blows.Num() > 0 && IsLegal(C.Blows[0], Band) ? C.Weight : 0.f);
+	}
+	return SaudBrain::PickWeighted(Weights.GetData(), Weights.Num(), Roll01);
 }

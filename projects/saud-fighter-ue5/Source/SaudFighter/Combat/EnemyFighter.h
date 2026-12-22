@@ -97,6 +97,8 @@ public:
 protected:
 	virtual void GatherTargets(TArray<AFighterBase*>& OutTargets) const override;
 	virtual void OnKnockedDown() override;
+	/** His style's PushScale: how far a blow moves him is how he fights. */
+	virtual float GetPushScale() const override;
 
 	/** Fires when a boss crosses the halfway mark. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Fighter", meta = (DisplayName = "On Enraged"))

@@ -1079,3 +1079,22 @@ feel|Source/SaudFighter/Combat/SaudFeel.h|s#\* Aspect / AuthoredAspect;#;#|a wid
 system|Content/Data/DT_SystemLines.json|s#Story_ZayosBefore#Story_ZayosB4#|every story line the game asks for has its row
 system|Content/Data/DT_SystemLines.json|s#"Head": "FIND", #"Head": "FIND THE", #|the open quest loses words
 system|Source/SaudFighter/Combat/SaudSystem.h|s#case EKind::Story:         return {48, ELane::Window, 0.25f, -1.f#case EKind::Story:         return {48, ELane::Window, 0.25f, 1.8f#|a story line is held long enough to read
+# 2026-12-22, the bosses' own hitting and moving: order, rest and distance
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#if (At < W) return i;#if (At <= W + 1.f) return i;#|a roll through his weights picks his combinations in order
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#return FMath::Max(CooldownLeft, FMath::Max(0.f, LastBlowSeconds) + MinRestSeconds);#return FMath::Max(CooldownLeft, MinRestSeconds + 0.f * LastBlowSeconds);#|a breath follows every combination, in phase two as well
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#Interval) \* Jitter / FMath::Max(0.1f, Haste);#Interval) * Jitter / (1.f + 0.f * Haste);#|his phase two rests 0.70 of the time
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#constexpr float StayShare = 0.85f;#constexpr float StayShare = 1.15f;#|AL-WAHSH stays inside his own range after hitting
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#case EAfter::StepOut: return ResetDistance > Preferred ? ResetDistance : Preferred;#case EAfter::StepOut: return ResetDistance > Preferred ? Preferred : Preferred;#|AL-SAQR steps out past his range after hitting
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#return After == EAfter::StepOut ? -CircleDirection : CircleDirection;#return After == EAfter::StepOut ? CircleDirection : CircleDirection;#|...and changes side
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#return After != EAfter::Plant;#return static_cast<int>(After) >= 0;#|ZAYOS stands where he threw it
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#return Knockback \* FMath::Clamp(PushScale, 0.f, 2.f);#return Knockback + 0.f * PushScale;#|a blow pushes him by his style's share of it
+brain|Content/Data/DT_BossStyles.csv|s#Hook+Cross:5#Hook+Kick:5#|ZAYOS only ever punches
+brain|Content/Data/DT_BossStyles.csv|s#Zayos,Plant,1.3,#Zayos,Plant,1.95,#|Zayos: his damage a second is within 10% of what it was
+brain|Content/Data/DT_BossStyles.csv|s#Jab+Cross+Hook:4;Jab+Cross+Knee:3#Jab+Cross+Knee:3;Jab+Cross+Hook:4#|AL-WAHSH: Jab-Cross-Hook, Jab-Cross-Knee, a hook, a kick, in that order
+brain|Content/Data/DT_BossStyles.csv|s#Zayos,Plant#Zayos,Stay#|AL-WAHSH stays, AL-SAQR steps out, ZAYOS plants
+
+brain|Content/Data/DT_BossStyles.csv|s#Cross:2$#Uppercut:2#|every blow of a combination is a move on his own row
+brain|Content/Data/DT_BossStyles.csv|s#Saqr,StepOut,0.95,#Saqr,StepOut,2.5,#|AL-SAQR rests least, ZAYOS most
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#case EAfter::StepOut: return FMath::Min(Blow + StepOutSeconds, Whole);#case EAfter::StepOut: return FMath::Min(StepOutSeconds, Whole);#|...with time to do it once the kick is over
+brain|Source/SaudFighter/Combat/SaudBrain.h|s#constexpr float ComboHoldSeconds = 1.0f;#constexpr float ComboHoldSeconds = 0.4f;#|a combination is not let go while its own blow is still in the air
+ik|Source/SaudFighter/Combat/SaudIK.h|s#ShuffleShareOfSwing = 0.85f#ShuffleShareOfSwing = 0.60f#|a shuffle step is quicker than any walk's own swing

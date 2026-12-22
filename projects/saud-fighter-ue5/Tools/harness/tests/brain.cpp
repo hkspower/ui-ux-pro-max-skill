@@ -35,7 +35,7 @@ static FVector Rotate(const FVector& V, float Radians)
 }
 
 /** DT_Attacks.csv: Name -> (Startup, Active, Recovery, Reach). */
-struct FAtk { float Startup, Active, Recovery, Reach; };
+struct FAtk { float Startup, Active, Recovery, Reach, Damage; };
 static std::map<std::string, FAtk> Attacks;
 
 static void LoadAttacks()
@@ -55,7 +55,7 @@ static void LoadAttacks()
         }
         C.push_back(Cur);
         if (C.size() < 7) continue;
-        Attacks[C[0]] = FAtk{ std::stof(C[3]), std::stof(C[4]), std::stof(C[5]), std::stof(C[6]) };
+        Attacks[C[0]] = FAtk{ std::stof(C[3]), std::stof(C[4]), std::stof(C[5]), std::stof(C[6]), std::stof(C[2]) };
     }
     std::fclose(F);
 }
@@ -481,10 +481,295 @@ static void PhaseTwo()
           "a name is matched whole");
 }
 
+// ------------------------------------------------------ the bosses' styles
+
+/** One boss's own hitting and moving, as Tools/levels/build_data_assets.py
+    writes it into Content/Data/DT_BossStyles.csv. */
+struct FBossStyle
+{
+    std::string After;
+    float Interval = 0.f, RowInterval = 0.f, Push = 1.f, Preferred = 0.f, Reset = 0.f;
+    std::vector<std::vector<std::string>> Blows;
+    std::vector<float> Weights;
+};
+
+static std::vector<std::string> Split(const std::string& S, char By)
+{
+    std::vector<std::string> Out; std::string Cur;
+    for (char Ch : S) { if (Ch == By) { Out.push_back(Cur); Cur.clear(); } else if (Ch != '\n' && Ch != '\r') Cur += Ch; }
+    Out.push_back(Cur);
+    return Out;
+}
+
+static std::map<std::string, FBossStyle> LoadBossStyles()
+{
+    std::map<std::string, FBossStyle> Out;
+    FILE* F = std::fopen("Content/Data/DT_BossStyles.csv", "rb");
+    Check(F != nullptr, "DT_BossStyles.csv found");
+    if (!F) return Out;
+    char Line[1024];
+    if (!std::fgets(Line, sizeof Line, F)) Line[0] = 0;
+    while (std::fgets(Line, sizeof Line, F))
+    {
+        const std::vector<std::string> C = Split(Line, ',');
+        if (C.size() < 8) continue;
+        FBossStyle B;
+        B.After = C[1]; B.Interval = std::stof(C[2]); B.RowInterval = std::stof(C[3]);
+        B.Push = std::stof(C[4]); B.Preferred = std::stof(C[5]); B.Reset = std::stof(C[6]);
+        for (const std::string& One : Split(C[7], ';'))
+        {
+            const std::vector<std::string> Parts = Split(One, ':');
+            if (Parts.size() != 2) continue;
+            B.Blows.push_back(Split(Parts[0], '+'));
+            B.Weights.push_back(std::stof(Parts[1]));
+        }
+        Out[C[0]] = B;
+    }
+    std::fclose(F);
+    return Out;
+}
+
+/** Each boss's move list and row interval, out of DT_Fighters.csv. */
+static std::map<std::string, std::string> BossMoves()
+{
+    std::map<std::string, std::string> Out;
+    FILE* F = std::fopen("Content/Data/DT_Fighters.csv", "rb");
+    if (!F) return Out;
+    char Line[1024];
+    if (!std::fgets(Line, sizeof Line, F)) Line[0] = 0;
+    while (std::fgets(Line, sizeof Line, F))
+    {
+        std::vector<std::string> C; std::string Cur; bool Q = false;
+        for (const char* P = Line; *P && *P != '\n' && *P != '\r'; ++P)
+        {
+            if (*P == '"') { Q = !Q; Cur += *P; }
+            else if (*P == ',' && !Q) { C.push_back(Cur); Cur.clear(); }
+            else Cur += *P;
+        }
+        C.push_back(Cur);
+        if (C.size() >= 13 && C[10] == "true") Out[C[0]] = C[12];
+    }
+    std::fclose(F);
+    return Out;
+}
+
+static bool Is(const std::vector<std::string>& Blows, std::initializer_list<const char*> Want)
+{
+    if (Blows.size() != Want.size()) return false;
+    size_t i = 0;
+    for (const char* W : Want) { if (Blows[i++] != W) return false; }
+    return true;
+}
+
+static float Seconds(const std::string& Row)
+{
+    const FAtk& A = Attacks[Row];
+    return A.Startup + A.Active + A.Recovery;
+}
+
+/** Damage a second with every blow landing: the loop before 2026-12-22
+    (B null) or his combinations, frame by frame at 60 Hz from the Mid band,
+    as FightStyleComponent runs them. The PRESS is in both: a man still
+    stunned by the last blow is hit once more at once, cooldown or not. The
+    openers, their weights and chances are build_data_assets.STRIKE_BANDS
+    over his move list (a move listed twice weighs twice). */
+static float Dps(const std::string& Moves, float RowInterval, const FBossStyle* B)
+{
+    struct FBand { const char* Name; float Weight, Opens; };
+    const FBand Mid[] = { {"Jab", 1.6f, 0.75f}, {"Cross", 1.1f, 0.35f}, {"Hook", 0.9f, 0.20f}, {"Kick", 1.0f, 0.15f} };
+    float W[4] = { 0.f, 0.f, 0.f, 0.f };
+    for (int i = 0; i < 4; ++i)
+    {
+        const std::string Quoted = std::string("\"\"") + Mid[i].Name + "\"\"";
+        for (size_t At = Moves.find(Quoted); At != std::string::npos; At = Moves.find(Quoted, At + 1)) W[i] += Mid[i].Weight;
+    }
+    unsigned Seed = 12345u;
+    auto Roll = [&Seed]() { Seed = Seed * 1664525u + 1013904223u; return static_cast<float>(Seed >> 8) / 16777216.f; };
+    const float Jit = std::fmax(0.15f, std::fmin(0.45f, 0.55f - RowInterval * 0.12f));
+    const float Interval = B ? B->Interval : RowInterval, Dt = 1.f / 60.f;
+    float Cool = 0.f, Stun = 0.f, Busy = 0.f, ToLand = -1.f, LandDmg = 0.f, LandStun = 0.f;
+    double Dealt = 0.0; int Follow = 0; size_t Next = 0; bool Pressed = false;
+    const std::vector<std::string>* Now = nullptr;
+    const int Frames = 60 * 20000;
+    for (int F = 0; F < Frames; ++F)
+    {
+        Cool = std::fmax(0.f, Cool - Dt); Stun = std::fmax(0.f, Stun - Dt); Busy -= Dt;
+        if (ToLand > 0.f && (ToLand -= Dt) <= 0.f) { Dealt += LandDmg; Stun = std::fmax(Stun, LandStun); }
+        if (Stun <= 0.f) Pressed = false;
+        if (Busy > 0.f) continue;
+        const bool Press = Stun > 0.f && !Pressed;
+        std::string M;
+        auto Beat = [&]() { return CombinationCooldown(Interval, 1.f - Jit + 2.f * Jit * Roll(), 1.f); };
+        if (Now)
+        {
+            M = (*Now)[Next++];
+        }
+        else if (!Press && Cool > 0.f) continue;
+        else if (!B && Follow > 0) { M = Mid[PickWeighted(W, 4, Roll())].Name; --Follow; Cool = 0.06f; }
+        else if (B && !Press)
+        {
+            Now = &B->Blows[PickWeighted(B->Weights.data(), static_cast<int>(B->Weights.size()), Roll())];
+            Next = 1; M = (*Now)[0]; Cool = Beat();
+        }
+        else
+        {
+            const int i = PickWeighted(W, 4, Roll());
+            M = Mid[i].Name; Pressed = Pressed || Press;
+            Follow = Roll() < Mid[i].Opens ? (Roll() < 0.5f ? 1 : 2) : 0;
+            Cool = Beat();
+        }
+        if (Now && Next >= Now->size()) { Cool = RestAfterLast(Cool, Seconds(M)); Now = nullptr; }
+        const FAtk& A = Attacks[M];
+        Busy = Seconds(M); ToLand = A.Startup; LandDmg = A.Damage;
+        LandStun = (M == "Jab" || M == "Cross") ? 0.22f : 0.34f;
+    }
+    return static_cast<float>(Dealt / (Frames / 60.0));
+}
+
+static EAfter AfterOf(const std::string& Name)
+{
+    return Name == "StepOut" ? EAfter::StepOut : (Name == "Plant" ? EAfter::Plant : EAfter::Stay);
+}
+
+static void BossStyles()
+{
+    // The rules, on their own.
+    {
+        const float W[] = { 4.f, 3.f, 0.f, 1.f };
+        Check(PickWeighted(W, 4, 0.f) == 0 && PickWeighted(W, 4, 0.49f) == 0, "a roll under the first weight's share picks the first");
+        Check(PickWeighted(W, 4, 0.51f) == 1 && PickWeighted(W, 4, 0.87f) == 1, "the next share picks the next");
+        Check(PickWeighted(W, 4, 0.88f) == 3 && PickWeighted(W, 4, 0.9999f) == 3 && PickWeighted(W, 4, 1.f) == 3,
+              "a weight of nothing is never picked, and the top of the roll is the last");
+        const float None[] = { 0.f, 0.f };
+        Check(PickWeighted(None, 2, 0.5f) == -1 && PickWeighted(W, 0, 0.5f) == -1, "nothing to pick is no pick");
+        Check(Near(RestAfterLast(0.9f, 0.3f), 0.9f) && Near(RestAfterLast(0.05f, 0.5f), 0.5f + MinRestSeconds) && Near(RestAfterLast(-1.f, 0.f), MinRestSeconds),
+              "the rest is what is left of the interval, and never under the least");
+        Check(Near(CombinationCooldown(2.f, 1.f, 1.f), 2.f) && Near(CombinationCooldown(2.f, 1.2f, 1.f), 2.4f),
+              "the interval and its jitter are the time from one combination to the next");
+        Check(Near(PushTaken(500.f, 1.f), 500.f) && Near(PushTaken(500.f, 0.5f), 250.f) && Near(PushTaken(500.f, -1.f), 0.f),
+              "a blow pushes him by his style's share of it");
+    }
+
+    const std::map<std::string, FBossStyle> Styles = LoadBossStyles();
+    const std::map<std::string, std::string> Moves = BossMoves();
+    Check(Styles.size() == 3 && Styles.count("Boss") && Styles.count("Saqr") && Styles.count("Zayos"),
+          "all three bosses have a style of their own, and nobody else");
+    if (Styles.size() != 3 || Moves.size() != 3) return;
+    const FBossStyle& Wahsh = Styles.at("Boss");
+    const FBossStyle& Saqr = Styles.at("Saqr");
+    const FBossStyle& Zayos = Styles.at("Zayos");
+
+    // Order: what each throws, in what order, and which most.
+    Check(Wahsh.Blows.size() == 4 && Is(Wahsh.Blows[0], {"Jab", "Cross", "Hook"}) && Is(Wahsh.Blows[1], {"Jab", "Cross", "Knee"})
+          && Is(Wahsh.Blows[2], {"Hook"}) && Is(Wahsh.Blows[3], {"Kick"}),
+          "AL-WAHSH: Jab-Cross-Hook, Jab-Cross-Knee, a hook, a kick, in that order");
+    Check(Wahsh.Weights.size() == 4 && Wahsh.Weights[0] >= Wahsh.Weights[1] && Wahsh.Weights[1] > Wahsh.Weights[2]
+          && Wahsh.Weights[2] > Wahsh.Weights[3] && Wahsh.Weights[3] > 0.f,
+          "AL-WAHSH: the combinations most, one hook sometimes, a kick rarely");
+    Check(Saqr.Blows.size() == 3 && Is(Saqr.Blows[0], {"Kick"}) && Is(Saqr.Blows[1], {"Jab", "Kick"}) && Is(Saqr.Blows[2], {"Jab", "Cross", "Kick"}),
+          "AL-SAQR: a Kick, Jab-Kick, Jab-Cross-Kick, in that order");
+    Check(Saqr.Weights.size() == 3 && Saqr.Weights[0] >= Saqr.Weights[1] && Saqr.Weights[1] > Saqr.Weights[2] && Saqr.Weights[2] > 0.f,
+          "AL-SAQR: one kick or Jab-Kick most, Jab-Cross-Kick sometimes");
+    Check(Zayos.Blows.size() == 3 && Is(Zayos.Blows[0], {"Hook", "Cross"}) && Is(Zayos.Blows[1], {"Jab", "Cross", "Hook"}) && Is(Zayos.Blows[2], {"Cross"}),
+          "ZAYOS: Hook-Cross, Jab-Cross-Hook, a Cross, in that order");
+    Check(Zayos.Weights.size() == 3 && Zayos.Weights[0] > Zayos.Weights[1] && Zayos.Weights[1] > Zayos.Weights[2] && Zayos.Weights[2] > 0.f,
+          "ZAYOS: Hook-Cross most");
+    bool Kicks = false, Ends = true, Listed = true;
+    for (const auto& B : Zayos.Blows) for (const std::string& M : B) Kicks = Kicks || M == "Kick" || M == "Knee" || M == "Special";
+    Check(!Kicks, "ZAYOS only ever punches");
+    for (const auto& B : Saqr.Blows) Ends = Ends && !B.empty() && B.back() == "Kick";
+    Check(Ends, "every one of AL-SAQR's ends on the kick");
+    for (const auto& S : Styles)
+        for (const auto& B : S.second.Blows)
+            for (const std::string& M : B)
+                Listed = Listed && Attacks.count(M) && Moves.at(S.first).find("\"\"" + M + "\"\"") != std::string::npos;
+    Check(Listed, "every blow of a combination is a move on his own row");
+    for (const auto& S : Styles)
+    {
+        // The weighted pick walks his combinations in the order written.
+        const FBossStyle& B = S.second;
+        float Total = 0.f, At = 0.f; bool InOrder = !B.Weights.empty();
+        for (float W : B.Weights) Total += W;
+        for (size_t i = 0; i < B.Weights.size(); ++i)
+        {
+            InOrder = InOrder && PickWeighted(B.Weights.data(), static_cast<int>(B.Weights.size()), (At + 0.5f * B.Weights[i]) / Total) == static_cast<int>(i);
+            At += B.Weights[i];
+        }
+        Check(InOrder, (S.first + ": a roll through his weights picks his combinations in order").c_str());
+    }
+
+    // Rest: from one combination to the next, and after the last blow.
+    Check(Saqr.Interval < Wahsh.Interval && Wahsh.Interval < Zayos.Interval,
+          "AL-SAQR rests least, ZAYOS most");
+    for (const auto& S : Styles)
+    {
+        const FBossStyle& B = S.second;
+        bool Breath = true;
+        for (const auto& Blows : B.Blows)
+        {
+            float Lead = 0.f;
+            for (size_t k = 0; k + 1 < Blows.size(); ++k) Lead += Seconds(Blows[k]) + 0.06f;
+            Breath = Breath && RestAfterLast(CombinationCooldown(B.Interval, 1.f, 1.f / 0.70f) - Lead, Seconds(Blows.back())) >= Seconds(Blows.back()) + MinRestSeconds - 1e-3f;
+        }
+        Check(Breath, (S.first + ": a breath follows every combination, in phase two as well").c_str());
+        const float Two = CombinationCooldown(B.Interval, 1.f, 1.f / 0.70f);
+        Check(HasPhaseTwo(S.first.c_str()) ? Near(Two, B.Interval * 0.70f) : true,
+              (S.first + ": his phase two rests 0.70 of the time").c_str());
+        const float Was = Dps(Moves.at(S.first), B.RowInterval, nullptr), Now = Dps(Moves.at(S.first), B.RowInterval, &B);
+        std::printf("  %-6s damage a second, all landing, before power: %.1f -> %.1f (%+.0f%%)\n", S.first.c_str(), Was, Now, 100.f * (Now / Was - 1.f));
+        Check(Was > 0.f && std::fabs(Now / Was - 1.f) <= 0.10f,
+              (S.first + ": his damage a second is within 10% of what it was").c_str());
+    }
+    Check(!HasPhaseTwo("Zayos"), "ZAYOS has no phase two to rest less in");
+
+    // Distance: what the feet do after one.
+    Check(Wahsh.After == "Stay" && Saqr.After == "StepOut" && Zayos.After == "Plant",
+          "AL-WAHSH stays, AL-SAQR steps out, ZAYOS plants");
+    {
+        const float Wanted = AfterWanted(AfterOf(Wahsh.After), Wahsh.Preferred, Wahsh.Reset, 140.f);
+        Check(Wanted < Wahsh.Preferred && Wanted > 0.5f * Wahsh.Preferred && AfterMoves(AfterOf(Wahsh.After)),
+              "AL-WAHSH stays inside his own range after hitting");
+        Check(Near(AfterSeconds(AfterOf(Wahsh.After), 0.9f, 0.4f), 0.9f) && AfterSide(AfterOf(Wahsh.After), 1.f) == 1.f,
+              "...for the whole rest, on the side he was on");
+    }
+    {
+        const float Wanted = AfterWanted(AfterOf(Saqr.After), Saqr.Preferred, Saqr.Reset, 120.f);
+        Check(Near(Wanted, Saqr.Reset) && Wanted > Saqr.Preferred * 1.3f && AfterMoves(AfterOf(Saqr.After)),
+              "AL-SAQR steps out past his range after hitting");
+        Check(Wanted <= Saqr.Preferred * 1.85f && Wanted <= Attacks["Kick"].Reach + 60.f,
+              "...and is still at kicking range out there");
+        Check(AfterSide(AfterOf(Saqr.After), 1.f) == -1.f && AfterSide(AfterOf(Saqr.After), -1.f) == 1.f,
+              "...and changes side");
+        bool Out = true, Held = true;
+        for (const auto& Blows : Saqr.Blows)
+        {
+            const float Last = Seconds(Blows.back());
+            float Lead = 0.f;
+            for (size_t k = 0; k + 1 < Blows.size(); ++k) Lead += Seconds(Blows[k]) + 0.06f;
+            const float Rest = RestAfterLast(CombinationCooldown(Saqr.Interval, 1.f, 1.f) - Lead, Last);
+            Out = Out && AfterSeconds(EAfter::StepOut, Rest, Last) >= Last + MinRestSeconds - 1e-3f;
+        }
+        for (const auto& S : Styles) for (const auto& Blows : S.second.Blows) for (const std::string& M : Blows)
+            Held = Held && ComboHoldSeconds > Seconds(M) + 0.2f;
+        Check(Out, "...with time to do it once the kick is over");
+        Check(Held, "a combination is not let go while its own blow is still in the air");
+        Check(Near(AfterWanted(EAfter::StepOut, 130.f, 0.f, 100.f), 130.f), "a step out with nowhere to step to is his own range");
+    }
+    {
+        const EAfter A = AfterOf(Zayos.After);
+        Check(!AfterMoves(A) && Near(AfterWanted(A, Zayos.Preferred, Zayos.Reset, 97.f), 97.f),
+              "ZAYOS stands where he threw it");
+        Check(Near(AfterSeconds(A, 1.5f, 0.36f), 0.36f + PlantSeconds) && Near(AfterSeconds(A, 0.2f, 0.36f), 0.2f) && AfterSide(A, 1.f) == 1.f,
+              "...for the plant and no longer than the rest");
+    }
+    Check(Wahsh.Push < 0.7f && Zayos.Push < 0.7f && Saqr.Push > Wahsh.Push && Saqr.Push > Zayos.Push && Saqr.Push <= 1.2f,
+          "hits barely move AL-WAHSH and ZAYOS, and move AL-SAQR most");
+}
+
 int main()
 {
     LoadAttacks();
-    States(); Phases(); Reaction(); Defence(); Punish(); Other(); Roles(); Lines(); Tokens(); PhaseTwo();
+    States(); Phases(); Reaction(); Defence(); Punish(); Other(); Roles(); Lines(); Tokens(); PhaseTwo(); BossStyles();
     std::printf(Fails ? "\n%d FAILED\n" : "\nall brain checks passed\n", Fails);
     return Fails ? 1 : 0;
 }

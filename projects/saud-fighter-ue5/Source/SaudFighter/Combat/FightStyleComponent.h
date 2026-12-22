@@ -152,6 +152,19 @@ private:
 	float AttackCooldown = 0.f;
 	/** Strikes left in the combination currently being thrown. */
 	int32 ComboRemaining = 0;
+	/** The combination being thrown (an index into the style's), and the
+	    blow of it that comes next. -1: none. */
+	int32 ComboPick = -1;
+	int32 ComboIndex = 0;
+	/** How much longer it may be held up between blows before it is dropped. */
+	float ComboHold = 0.f;
+	/** What the feet are doing after a combination, for how much longer,
+	    and where he stood when a planted man threw it. */
+	float AfterRemaining = 0.f;
+	float AfterDistance = 0.f;
+	/** The combination is over, thrown out or cut short: the rest, and
+	    the style's footwork after it. */
+	void EndCombination(float Distance);
 	/** Backing off after committing, for ResetDistance. */
 	float ResetRemaining = 0.f;
 	float AcquireTimer = 0.f;
