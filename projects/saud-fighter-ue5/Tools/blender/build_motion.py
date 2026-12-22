@@ -209,6 +209,9 @@ SIGNATURE = {
 }
 
 
+KICK_LOWER = {"peekaboo": 0.24, "kickboxer": 0.17}
+
+
 def _strikes(base=None, stance=None):
     import build_saud as L
     G = dict(L.GUARD if base is None else base)
@@ -303,6 +306,12 @@ def _strikes(base=None, stance=None):
     if stance == "mma":
         kick["upperarm_r"] = (-0.30, 0.35, -0.89)
         kick["lowerarm_r"] = (-0.10, -0.20, -0.97)
+    # 2026-12-22 (the pairs): AL-WAHSH's and AL-SAQR's round kick at Saud's
+    # ribs, where its mark is; at the shared height it came in 20 and 14 cm
+    # over them, at his shoulder. The leg only: same frames, same support foot.
+    if stance in KICK_LOWER and "high_kick" not in SABOTAGE:
+        for b in ("thigh_r", "calf_r", "foot_r"):
+            x, y, z = kick[b]; kick[b] = (x, y, z - KICK_LOWER[stance])
     S["Kick"] = (kick, {"pelvis": 0.30, "spine_01": 0.26, "spine_02": 0.22})
 
     # ---- rear knee, straight up the middle, both hands pulling down
@@ -1678,7 +1687,19 @@ STEPS_SWAY = 0.04          # Fwd/Back: the hips 4 cm toward the planted foot at 
 STEPS_BOUND_RISE = 0.05    # Left/Right: the pelvis 5 cm up at mid-flight in place of the bob (the
                            # check wants 4 over the standing height, the centimetre is the margin;
                            # a 0.27 s flight is 8.7 ballistic)
-STEPS_HIP_TWIST = 0.05     # rad, +/- 2.9 degrees: the hips turn with the stride, the chest turns back
+STEPS_HIP_TWIST = 0.055    # rad, +/- 3.2 degrees: the hips turn with the stride, the chest turns back
+# How the rest of him goes with the stride (2026-12-22, "add more hip, shoulder
+# and arm movement"), Saud's alone, by tier. Until then the walk tier had no
+# more than a 1.2 cm bob, and in both his fists rode the chest as if nailed to
+# it. `sway` the hips over the planted foot (the run's is STEPS_SWAY), `hips`
+# their turn, `chest` the shoulders' turn the other way, `arm` each fist's
+# travel fore and aft with its own shoulder, `drop` how far the fists sink with
+# each step; the head stays on the man he faces. The feet, the headings and the
+# speeds are as they were.
+#                     sway   hips   chest  arm    drop   bob
+STRIDE = {"run":  dict(sway=0.040, hips=STEPS_HIP_TWIST, chest=0.050, arm=0.040, drop=0.016, bob=None),
+          "walk": dict(sway=0.026, hips=0.050, chest=0.040, arm=0.034, drop=0.014, bob=0.022)}
+STRIDE_LAG = 0.07          # of a cycle: the fists come after the shoulders
 STEPS_REACH_MARGIN = 0.010 # settle's cap sits this under MaxStretch; the check half as far under it
 STEPS_LATERAL_RAIL = 0.20  # Left/Right: a foot's rail no further than this from the pelvis along the
                            # heading (the rear's was 28.6: at 43.5 cm of ground excursion it landed 60
@@ -1808,6 +1829,28 @@ def walk_tier_gait(N, amp, dx, duty=None):
             best = (key, lag)
     assert best, "no walk-tier lag keeps a foot down and both down at each change of support on %d frames" % N
     return beta, {"l": 0.0, "r": best[1]}
+
+
+def swung(swing):
+    """Each fist its own way off where the chest carries it (STRIDE)."""
+    if not swing:
+        return None
+
+    def at(fk, s):
+        m = fk["hand_" + s].copy()
+        m.translation = m.translation + swing[s]
+        return m
+    return {s: (lambda fk, s=s: at(fk, s)) for s in SIDES}
+
+
+def shouldered(aims, turn):
+    """The collarbones and the arms turned with the chest: an aim is a world
+    direction, so a twist of the spine alone left the shoulders where they were."""
+    if not turn:
+        return aims
+    from mathutils import Vector, Matrix
+    R = Matrix.Rotation(turn, 3, "Z")
+    return {n: tuple(R @ Vector(v)) if n in ARM_CHAIN else v for n, v in aims.items()}
 
 
 def walk_plan(au, c, S):
@@ -1971,7 +2014,8 @@ def walk_plan(au, c, S):
         if walk:
             # the walk tier's: highest over each mid-stance, WALK_TIER_BOB
             # lower between them, where both feet are down
-            bob = -own.get("bob", WALK_TIER_BOB) * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0)))
+            dip = STRIDE["walk"]["bob"] if steps and "nailed" not in SABOTAGE else own.get("bob", WALK_TIER_BOB)
+            bob = -dip * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0)))
         if low:
             bob -= low
         hips, twist = (0.0, 0.0, bob), None
@@ -2003,14 +2047,33 @@ def walk_plan(au, c, S):
                 twist = {"pelvis": a, "spine_02": -a}
         elif explicit:
             hips = (0.0, 0.0, bob - crouch)
-        return dict(feet=feet, hips=hips, twist=twist, grounded=grounded)
+        swing, chest = None, 0.0
+        if steps and "nailed" not in SABOTAGE:
+            # --bite "nailed": the chest and the fists as they were, riding
+            # the hips. Sideways there is less of it: the legs do not swing
+            # fore and aft under him.
+            st, share = STRIDE[tier], abs(d.y)
+            some = 0.4 + 0.6 * share
+            wave = math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0))
+            late = math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0 - STRIDE_LAG))
+            if explicit and not walk:
+                share *= 0.4        # a run's diagonal: more, and the rear knee leaves its toes
+            if explicit:
+                hips = (st["sway"] * share * math.cos(2.0 * math.pi * (u - beta / 2.0)), 0.0, hips[2])
+            turn = twist["pelvis"] if twist else (-st["hips"] * share * wave if explicit else 0.0)
+            twist = {"pelvis": turn, "spine_02": -turn + 0.5 * st["chest"] * some * wave, "spine_03": 0.5 * st["chest"] * some * wave}
+            chest = st["chest"] * some * wave
+            sink = -st["drop"] * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0 - STRIDE_LAG)))
+            swing = {"r": Vector((0.0, -st["arm"] * some * late, sink)), "l": Vector((0.0, st["arm"] * some * late, sink))}
+        return dict(feet=feet, hips=hips, twist=twist, grounded=grounded, swing=swing, chest=chest)
 
     def strike(f, crouch=0.0, spin=None):
         """One frame; `crouch` lowers the hips by that much before the
         feet are placed (the second pass, below)."""
         a = args(f, crouch)
-        loc, world, _fk, drop = body_frame(au, g, aims, a["feet"], hips=a["hips"], settle=SIDES, twist=a["twist"],
-                                           max_reach=max_reach, ground_soles=a["grounded"], spin=spin)
+        loc, world, _fk, drop = body_frame(au, g, shouldered(aims, a["chest"]), a["feet"], hips=a["hips"], settle=SIDES, twist=a["twist"],
+                                           max_reach=max_reach, ground_soles=a["grounded"], spin=spin,
+                                           hands=swung(a["swing"]))
         return loc, world, drop, au.reach_drop, a["hips"][2]
 
     # the crouch spread (below) for Saud's loops, and for every set's walk
@@ -2297,7 +2360,9 @@ def author_pivot(au, c, S):
         if a0["twist"] or a1["twist"]:
             keys = set(a0["twist"] or {}) | set(a1["twist"] or {})
             tw = {n: (a0["twist"] or {}).get(n, 0.0) * (1.0 - u) + (a1["twist"] or {}).get(n, 0.0) * u for n in keys}
-        loc, world, _fk, _d = body_frame(au, g, aims, feet, hips=hips, twist=tw, settle=planted, max_reach=max_reach,
+        sw = {s: a0["swing"][s].lerp(a1["swing"][s], u) for s in SIDES} if a0["swing"] else None
+        ch = a0["chest"] * (1.0 - u) + a1["chest"] * u
+        loc, world, _fk, _d = body_frame(au, g, shouldered(aims, ch), feet, hips=hips, twist=tw, settle=planted, max_reach=max_reach, hands=swung(sw),
                                          spin=((0.0, 0.0), math.radians(th)))
         frames.append((loc, world))
     c["plant"] = plant
@@ -2469,9 +2534,22 @@ def author_hit(au, c, S):
     for f in range(c["frames"]):
         t = f / float(FPS)
         hk = min(1.0, max(0.0, (dur - t) / HIT_SPAN)) * ease(min(1.0, t / 0.05))
-        aims = aims_at(aims_g, HIT_AIMS, hk, 1.0)
+        # the arms after the body (motion_hits.arm_env, 2026-12-22), to the
+        # same throw: they used to be all the way out with it in 50 ms
+        T = (c["frames"] - 1) / float(FPS)
+        ka = hk if "arms_snap" in SABOTAGE else H.ARM_THROW * min(1.0, dur / HIT_SPAN) * H.arm_env(t, T)
+        kh = H.hang(t, T)
+        H.rest_hands(au, g, aims_g)
+        aims = aims_at(aims_g, {n: v for n, v in HIT_AIMS.items() if n not in H.THROWN}, hk, 1.0)
+        aims = aims_at(aims, {n: v for n, v in HIT_AIMS.items() if n in H.THROWN}, ka, 1.0)
+
+        def hand(fk, s, kh=kh):
+            m = fk["hand_" + s].copy()
+            m.translation = H.hung(g, s, kh, m.translation)
+            return m
         loc, world, _fk, _d = body_frame(au, g, aims, planted_feet(g), lean=-HIT_LEAN * hk,
-                                         hips=(0.0, 0.03 * hk, -HIT_HIP_PX * PX * hk), settle=SIDES)
+                                         hips=(0.0, 0.03 * hk, -HIT_HIP_PX * PX * hk),
+                                         hands={s: (lambda fk, s=s: hand(fk, s)) for s in SIDES}, settle=SIDES)
         frames.append((loc, world))
         for s in SIDES:
             plant[s][f] = (g["ball_" + s].copy(), 0.0)
@@ -3122,6 +3200,22 @@ def steps_check(c, rig, fails, ik):
                     break
             c["knee_off"][s] = span_off
         knee_toe_check(c, rig, fails)
+        if not lateral:
+            # ---- walk_carried (--bite "nailed"): he walks with all of him --
+            # the hips go 3.5 cm side to side, the shoulders turn 3 degrees
+            # and each fist goes 4 cm fore and aft over the hips
+            px, sh, hd = [], [], {s: [] for s in SIDES}
+            for f in range(1, N + 1):
+                go(f)
+                pel, a, b = P("pelvis"), P("upperarm_l"), P("upperarm_r")
+                px.append(pel.x * 100.0)
+                sh.append(math.degrees(math.atan2(a.y - b.y, a.x - b.x)))
+                for s in SIDES:
+                    hd[s].append((P("hand_" + s).y - pel.y) * 100.0)
+            c["carried"] = (max(px) - min(px), max(sh) - min(sh), min(max(v) - min(v) for v in hd.values()))
+            if c["carried"][0] < 3.5 or c["carried"][1] < 3.0 or c["carried"][2] < 4.0:
+                fails.append("%s: only his legs walk -- the hips go %.1f cm side to side, the shoulders turn %.1f deg, a fist goes %.1f cm (want 3.5, 3, 4)" % (
+                    (c["name"],) + c["carried"]))
         if not runner:
             pass
         elif not lateral:
@@ -3144,8 +3238,9 @@ def steps_check(c, rig, fails, ik):
                         fails.append("%s: the pelvis is %.1f cm from the %s foot at its mid-stance (frame %d)" % (
                             c["name"], near[0] * 100.0, s, near[1] + 1))
             # ---- walk_hips (--bite "still_hips"): the hips turn 4-10
-            # degrees with the stride while the shoulders and the face
-            # hold within 3
+            # degrees with the stride, the shoulders no more than 9 (they
+            # held within 3 until they turned against the hips, 2026-12-22)
+            # and the face holds within 3
             rng = {k: [] for k in ("hips_blade", "shoulders_blade", "head_yaw")}
             for f in range(1, N + 1):
                 go(f)
@@ -3156,8 +3251,8 @@ def steps_check(c, rig, fails, ik):
             c["hips_turn"] = span_of
             if not (4.0 <= span_of["hips_blade"] <= 10.0):
                 fails.append("%s: the hips turn only %.1f deg over the stride (want 4..10)" % (c["name"], span_of["hips_blade"]))
-            if span_of["shoulders_blade"] > 3.0 or span_of["head_yaw"] > 3.0:
-                fails.append("%s: the shoulders turn %.1f deg and the face %.1f with the stride (want under 3)" % (
+            if span_of["shoulders_blade"] > 9.0 or span_of["head_yaw"] > 3.0:
+                fails.append("%s: the shoulders turn %.1f deg and the face %.1f with the stride (want under 9 and 3)" % (
                     c["name"], span_of["shoulders_blade"], span_of["head_yaw"]))
         else:
             # ---- side_bound (--bite "dip_bound"): a bound rises -- the
@@ -4127,6 +4222,10 @@ def bite():
         ("covering hand",  "tuck",   ["A_Street_Cross"],               "not up in front of the face"),
         # the hits (motion_hits)
         ("reaction's way", "react_sign", ["A_Saud_Hit_Head_Side", "A_Saud_Hit_Body_Front"], "want 4"),
+        ("arms follow",    "arms_snap",  ["A_Saud_Hit_Head_Straight", "A_Boss_Hit_Heavy"], "a hand jumps"),
+        ("body leads",     "arms_snap",  ["A_Saud_Hit_Body_Front", "A_Street_Hit_Light"], "do not follow the body"),
+        ("win is alive",   "still_win",  ["A_Saud_Victory"],            "stands still"),
+        ("boss kick height", "high_kick", ["A_Boss_Kick", "A_Saqr_Kick", "A_Saud_Pair_Boss_Kick", "A_Saud_Pair_Saqr_Kick"], "above its mark"),
         ("fall ends as Down", "fall_end", ["A_Saud_Down", "A_Saud_Down_Side"], "does not end where Down ends"),
         ("combo lands",    "combo_short", ["A_Saud_Jab", "A_Saud_Cross", "A_Saud_Combo_Jab_Cross"], "alone it reaches"),
         ("pair lands",     "pair_far",  ["A_Street_Jab", "A_Saud_Pair_Street_Jab"], "misses its mark"),
@@ -4156,6 +4255,7 @@ def bite():
         ("dash lean",      "feet_down_dash",  ["A_Saud_Dash_Fwd"],      "lean added"),
         ("swing clears",   "low_swing",       ["A_Saud_Run_Fwd"],       "clears only"),
         ("hips turn",      "still_hips",      ["A_Saud_Run_Fwd"],       "hips turn only"),
+        ("all of him walks", "nailed",        ["A_Saud_Walk_Fwd", "A_Saud_Run_Fwd"], "only his legs walk"),
         # how a strike is thrown (2026-12-22): strike_curves, spin_angle,
         # quality_check
         ("thrown: hips lead",      "no_sequence", ["A_Saud_Cross", "A_Saud_Hook", "A_Saud_Kick"], "the hips do not lead the chest"),

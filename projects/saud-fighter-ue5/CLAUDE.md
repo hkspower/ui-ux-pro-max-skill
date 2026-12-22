@@ -6719,7 +6719,7 @@ out by height.
 
 ## How a strike is thrown -- 2026-12-22
 
-Asked as "make fighting hits and super hits full highest quality and motion and vfx"; this is the motion half (`Tools/blender/build_motion.py`, `motion_hits.author_combo`). Until now a strike was one number: `blend_k` took the guard to the strike's shape and back, and the feet, the hips, the chest, the lean and the fist all moved on it together. Measured on Saud's clips, the hips, chest and fist were half way to contact within 0.1 frame of each other, nothing turned away first, a kick made 3 % of its travel in its last frame, and nothing went past contact. `strike_curves()` gives the hips, the chest and the striking limb a curve each. Each is wound the other way first by the strike's own share (`FEEL`; the hips sink and go back onto the rear foot; a two-frame jab has none). The hips go first, the chest next, and the limb last on a curve still accelerating when it arrives. The body drives on past contact while the strike is active; a hook, a kick and a knee carry their limb on, and a straight punch stays on the chin. The limb is home before the body. On the contact frame every channel is exactly what `blend_k` was, so the contact pose, the chin, the reach and every pair's placement are the old clips', and no timing or `Content/Data` file moved. The finisher's turn (`spin_angle`) is no longer linear: 16 degrees the other way and a 6 cm crouch first, fastest into the same contact angle, then slowing to the whole turn (it ended at 339 degrees). A kick's own foot is planted through its load, and a wind-up is never a shape run backwards (the first version bent the kick's support leg 10 cm deeper). Saud, before to after: the cross's hips / chest / fist half way at frames 1.50 / 1.57 / 1.47 to 1.67 / 2.14 / 2.38; its last frame 21 % to 80 % of the travel; wind-up 0 to 7.4 degrees (hook 15.4, kick 10.4); drive-through 0 to 7.2 degrees (hook 13.1); the kick's foot 0 to 12.6 cm on from contact; the finisher 0 to 19.6 degrees of counter-turn, 339 to 360 degrees round, its fastest step 19 degrees ending frame 3 to 41 degrees ending the contact frame, and its tip's path 719 to 912 cm. **Checked:** `verify` holds each of these (`quality_check`; the numbers print as `Q <clip>` lines), and `--bite` breaks each with sixteen `thrown:` cases, 140 of 140 in all. The shapes are shared, so the Saud, Street and boss sets were all rebuilt (220 FBX, the three contact sheets), read back within 0.01 mm. **Known, not fixed:** run with all sets together, the tool fails on `A_Saud_Pair_Boss_Kick` (20 cm above its mark) and `A_Saud_Pair_Saqr_Kick` (14 cm), and did before this work, so the sets were rebuilt one `--who` at a time and the pair clips, `DT_Pairs.csv` and `pairs-motion.png` are the older ones. A hook's fist is carried with the chest rather than after it, and there is no recoil past the guard. **Not verified:** no engine has imported or played any of it.
+Asked as "make fighting hits and super hits full highest quality and motion and vfx"; this is the motion half (`Tools/blender/build_motion.py`, `motion_hits.author_combo`). Until now a strike was one number: `blend_k` took the guard to the strike's shape and back, and the feet, the hips, the chest, the lean and the fist all moved on it together. Measured on Saud's clips, the hips, chest and fist were half way to contact within 0.1 frame of each other, nothing turned away first, a kick made 3 % of its travel in its last frame, and nothing went past contact. `strike_curves()` gives the hips, the chest and the striking limb a curve each. Each is wound the other way first by the strike's own share (`FEEL`; the hips sink and go back onto the rear foot; a two-frame jab has none). The hips go first, the chest next, and the limb last on a curve still accelerating when it arrives. The body drives on past contact while the strike is active; a hook, a kick and a knee carry their limb on, and a straight punch stays on the chin. The limb is home before the body. On the contact frame every channel is exactly what `blend_k` was, so the contact pose, the chin, the reach and every pair's placement are the old clips', and no timing or `Content/Data` file moved. The finisher's turn (`spin_angle`) is no longer linear: 16 degrees the other way and a 6 cm crouch first, fastest into the same contact angle, then slowing to the whole turn (it ended at 339 degrees). A kick's own foot is planted through its load, and a wind-up is never a shape run backwards (the first version bent the kick's support leg 10 cm deeper). Saud, before to after: the cross's hips / chest / fist half way at frames 1.50 / 1.57 / 1.47 to 1.67 / 2.14 / 2.38; its last frame 21 % to 80 % of the travel; wind-up 0 to 7.4 degrees (hook 15.4, kick 10.4); drive-through 0 to 7.2 degrees (hook 13.1); the kick's foot 0 to 12.6 cm on from contact; the finisher 0 to 19.6 degrees of counter-turn, 339 to 360 degrees round, its fastest step 19 degrees ending frame 3 to 41 degrees ending the contact frame, and its tip's path 719 to 912 cm. **Checked:** `verify` holds each of these (`quality_check`; the numbers print as `Q <clip>` lines), and `--bite` breaks each with sixteen `thrown:` cases, 140 of 140 in all. The shapes are shared, so the Saud, Street and boss sets were all rebuilt (220 FBX, the three contact sheets), read back within 0.01 mm. **Known, not fixed:** run with all sets together, the tool fails on `A_Saud_Pair_Boss_Kick` (20 cm above its mark) and `A_Saud_Pair_Saqr_Kick` (14 cm), and did before this work, so the sets were rebuilt one `--who` at a time and the pair clips, `DT_Pairs.csv` and `pairs-motion.png` are the older ones. (Fixed the same day: "The motion, improved", at the end.) A hook's fist is carried with the chest rather than after it, and there is no recoil past the guard. **Not verified:** no engine has imported or played any of it.
 
 ## The full story, in the game -- 2026-12-22
 
@@ -6763,3 +6763,31 @@ kept because the old style is still there behind two switches.
 tool, which cannot run here), the prologue's and island's own lights, the
 men's models and textures. **Not verified:** nothing was compiled or built
 in Unreal; the day exposure (bias 0) is a first guess.
+
+## The motion, improved -- 2026-12-22
+
+Asked as "improve 3d motion", settled as four things in this build's clips.
+Lengths, contact frames, speeds and `Content/Data` did not move.
+
+- **Hit reactions** (`motion_hits.arm_env`, `hip_env`, `hang`; every man).
+  All of a man used to reach the peak of a reaction 40 ms after the blow, so
+  his fists went 45-82 cm in one frame. The part struck still goes first, his
+  hips give after it, and his arms come last, his fists hanging back
+  meanwhile. No hand passes 36 cm a frame (`HAND_STEP`). In `Hit_Light` and
+  `Hit_Heavy` the arms take 0.70 of the browser's throw (`ARM_THROW`): all of
+  it cannot go down and come back in six frames under that speed.
+- **Standing and winning** (`build_stand_clip.py`; `motion_hits.win_curves`,
+  Saud only). Two breaths a loop, his weight going side to side, the arms and
+  the head after it; the win sinks, throws the fist up past its place, pumps
+  it once and breathes hard.
+- **The bosses' round kicks** (`build_motion.KICK_LOWER`): AL-WAHSH's and
+  AL-SAQR's land on Saud's ribs, not 20 and 14 cm over them. All three sets
+  build together again, the pair clips and `DT_Pairs.csv` with them.
+- **Saud's walk and run** (`STRIDE`): the hips over the planted foot and
+  turning, the shoulders against them, each fist with its shoulder, a deeper
+  dip in the walk. His face stays on the man he fights. The check that held
+  his shoulders within 3 degrees in a run is 9 now, because they turn.
+
+**Checked:** five new `--bite` cases (`arms follow`, `body leads`, `win is
+alive`, `boss kick height`, `all of him walks`); the stand clip's own five
+still bite. **Not verified:** no engine has imported or played any of it.

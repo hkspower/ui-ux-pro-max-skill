@@ -266,6 +266,65 @@ def env(t, T):
     return rise * fall
 
 
+# A blow runs through a man, it does not move all of him at once (2026-12-22,
+# "improve 3d motion"). Until then every part followed env(): all the way out
+# 40 ms after the blow, so his hands went 45-80 cm in one frame -- as fast as
+# the fist that hit him. The part struck still goes first, on env(); his hips
+# give after it; his arms last, thrown by the body: they start ARM_LATE of the
+# clip after the blow and take ARM_RISE of it to get there, and until they do
+# his fists hang back ARM_HANG of the way toward where they were.
+ARM_KEYS = ("throw", "belly", "ribs")
+HIP_KEYS = ("hx", "hy", "hz")
+ARM_LATE, ARM_RISE, ARM_HOLD, ARM_HANG = 0.10, 0.42, 0.08, 0.55
+HIP_RISE = 0.05
+ARM_THROW = 0.70        # Hit_Light / Hit_Heavy: how much of the browser's thrown arms he takes; all of it is
+                        # 90 cm down and 90 back up in six frames
+HAND_STEP = 0.36        # m a frame: no hand of a man hit goes faster (a cross's fist makes 0.44)
+
+
+def swing(x):
+    """An arm's own curve, softer in the middle than the browser's ease."""
+    return 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, x)))
+
+
+def arm_rise(t, T):
+    return swing((t / T - ARM_LATE) / ARM_RISE)
+
+
+def arm_env(t, T):
+    """env() for the arms."""
+    if t < 0.0 or t > T:
+        return 0.0
+    if "arms_snap" in B.SABOTAGE:
+        return env(t, T)
+    held = ARM_LATE + ARM_RISE + ARM_HOLD
+    return arm_rise(t, T) * (1.0 - swing((t / T - held) / (1.0 - held)))
+
+
+def hip_env(t, T):
+    if t < 0.0 or t > T or "arms_snap" in B.SABOTAGE:
+        return env(t, T)
+    return ease(min(1.0, t / HIP_RISE)) * (1.0 - ease(max(0.0, (t - HIP_RISE) / (T - HIP_RISE))))
+
+
+def hang(t, T):
+    """How far his fists are still held back toward the guard's spot."""
+    return 0.0 if t < 0.0 or t > T or "arms_snap" in B.SABOTAGE else ARM_HANG * (1.0 - arm_rise(t, T))
+
+
+def rest_hands(au, g, aims_g):
+    """Where his fists are in the guard as these clips stand him in it."""
+    if "rest_hands" not in g:
+        fk = B.body_frame(au, g, aims_g, B.planted_feet(g), settle=B.SIDES)[2]
+        g["rest_hands"] = {s: fk["hand_" + s].translation.copy() for s in B.SIDES}
+    return g["rest_hands"]
+
+
+def hung(g, s, k, p):
+    """`p`, a hand's place, held `k` of the way back to where his guard has it."""
+    return p.lerp(g["rest_hands"][s], k) if k > 0.0 else p
+
+
 def react_len(blow, eng):
     return int(round((eng["hit_heavy"] if PEAK[blow][2] else eng["hit_light"]) * FPS()))
 
@@ -290,11 +349,13 @@ def weights(blows, t, eng, g=1.0):
     for f, blow in blows:
         shape, peak, _h = PEAK[blow]
         T = (react_len(blow, eng) - 1) / float(FPS())
-        w = peak * env(t - f / float(FPS()), T)
-        if w <= 0.0:
-            continue
+        t_ = t - f / float(FPS())
+        w = {k: peak * (arm_env if k in ARM_KEYS else hip_env if k in HIP_KEYS else env)(t_, T) for k in KEYS}
         for k, v in REACT[shape].items():
-            P[k] += v * w * (g if k in GIVE_KEYS else 1.0)
+            P[k] += v * w[k] * (g if k in GIVE_KEYS else 1.0)
+    if blows:
+        # the first blow finds him in his guard; a later one finds his arms already on their way
+        P["hang"] = hang(t - blows[0][0] / float(FPS()), (react_len(blows[0][1], eng) - 1) / float(FPS()))
     return P
 
 
@@ -344,7 +405,13 @@ def react_extra(aims_g, P):
 
 def stand_frame(au, g, aims_g, P):
     x = react_extra(aims_g, P)
-    hands = {s: (lambda fk, s=s: x["hands"][s](fk, fk["hand_" + s])) for s in B.SIDES}
+    rest_hands(au, g, aims_g)
+
+    def hand(fk, s):
+        m = x["hands"][s](fk, fk["hand_" + s])
+        m.translation = hung(g, s, P.get("hang", 0.0), m.translation)
+        return m
+    hands = {s: (lambda fk, s=s: hand(fk, s)) for s in B.SIDES}
     loc, world, _fk, _d = B.body_frame(au, g, x["aims"], B.planted_feet(g), lean=x["lean"],
                                        hips=(x["hx"], x["hy"], x["hz"]), side_tilt=x["side"],
                                        twist=x["twist"], head_turn=x["head_turn"],
@@ -441,6 +508,27 @@ def author_death(au, c, S):
     return frames
 
 
+# Saud's win is alive (2026-12-22): until then he was up in 0.45 s and then a
+# statue, 46 of 59 frames under 1.5 mm. He sinks before he rises, the fist goes
+# past its place and settles, drops and drives up once more, and he breathes
+# hard, his weight going from foot to foot, looking round. The others' wins are
+# as they were.
+WIN_UP = 0.55           # s to the top
+WIN_PUMP = (0.90, 1.10, 1.32)   # the fist starts down, is lowest, is back up
+
+
+def win_curves(t):
+    """rise (0..1, past 1 and back), sink, pump, breath, sway, look at t."""
+    u = min(1.0, t / WIN_UP)
+    rise = 0.0 if t < 0.12 else B.ease(min(1.0, (t - 0.12) / (WIN_UP - 0.12)))
+    past = B.bump(t, WIN_UP - 0.12, WIN_UP + 0.04, WIN_UP + 0.26)
+    a, m, b = WIN_PUMP
+    on = ease(max(0.0, min(1.0, (t - 0.45) / 0.4)))
+    return dict(rise=rise + 0.05 * past, sink=B.bump(t, 0.0, 0.14, 0.36), pump=B.bump(t, a, m, b),
+                breath=on * 0.5 * (1.0 - math.cos(2.0 * math.pi * (t - 0.45) / 0.80)),
+                sway=on * math.sin(2.0 * math.pi * (t - 0.45) / 1.55), look=on * math.sin(math.pi * (t - 0.45) / 1.55))
+
+
 def author_victory(au, c, S):
     """From the guard: up out of the stance, the chin up, the raised fist
     (or both) straight up over its shoulder, the other to the chest; in
@@ -465,15 +553,19 @@ def author_victory(au, c, S):
         t = f / float(FPS())
         w = ease(min(1.0, t / 0.45))
         breath = (math.cos(2.0 * math.pi * max(0.0, t - 0.45) / 1.2) - 1.0) * 0.004 * w
+        q = dict(sink=0.0, pump=0.0, breath=0.0, sway=0.0, look=0.0)
+        if c["boss"] == "Saud" and "still_win" not in B.SABOTAGE:
+            q = win_curves(t); w = q["rise"]
+            breath = -0.045 * q["sink"] - 0.030 * q["pump"] - 0.006 * (1.0 - q["breath"]) * w
         a = B.aims_at(aims, raise_aims, w, 1.0)
-        P = {k: 0.0 for k in KEYS}; P["pitch"] = 0.22 * w
+        P = {k: 0.0 for k in KEYS}; P["pitch"] = 0.22 * w - 0.10 * q["sink"] + 0.05 * q["breath"]
         x_ = react_extra(a, P)
 
-        def hand(s, w=w):
-            def at(fk, s=s, w=w):
+        def hand(s, w=w, q=q):
+            def at(fk, s=s, w=w, q=q):
                 m = fk["hand_" + s].copy()
                 if s in up:
-                    want = fk["sh_" + s] + Vector((0.07 * side[s], -0.04, lift))
+                    want = fk["sh_" + s] + Vector(((0.07 + 0.06 * q["pump"]) * side[s], -0.04 - 0.08 * q["pump"], lift - 0.24 * q["pump"]))
                 else:
                     want = fk["sh_" + s] + Vector((-0.12 * side[s], -0.20, -0.20))
                 m.translation = m.translation.lerp(want, w)
@@ -484,8 +576,10 @@ def author_victory(au, c, S):
             if s in up:
                 return lambda fk, s=s: fk["sh_" + s] + Vector((0.45 * side[s], 0.05, 0.15))
             return None
-        loc, world, _fk, _d = B.body_frame(au, g, x_["aims"], B.planted_feet(g), lean=-0.10 * w,
-                                           hips=(0.0, 0.0, breath), hands={s: hand(s) for s in B.SIDES},
+        loc, world, _fk, _d = B.body_frame(au, g, x_["aims"], B.planted_feet(g),
+                                           lean=-0.10 * w + 0.10 * q["sink"] + 0.05 * q["pump"] - 0.045 * q["breath"],
+                                           hips=(0.022 * q["sway"], 0.0, breath), side_tilt=0.03 * q["sway"],
+                                           head_turn=0.22 * q["look"], hands={s: hand(s) for s in B.SIDES},
                                            hand_poles={s: pole(s) for s in B.SIDES if pole(s)}, settle=B.SIDES)
         frames.append((loc, world))
         for s in B.SIDES:
@@ -749,6 +843,26 @@ def verify(rig, made, fails):
 
     by = {(c["boss"], c["move"]): (c, act) for c, act, _f in made}
     pairs = []
+    for c, act, _f in made:
+        if c["kind"] in ("react", "hit"):
+            # ---- the blow runs through him (--bite "arms_snap"): no hand
+            # goes HAND_STEP in a frame, and his head is out before his hands
+            path = [pose(act, f, ("head", "hand_l", "hand_r")) for f in range(1, c["frames"] + 1)]
+            c["hand_step"] = max((b[n] - a[n]).length for a, b in zip(path, path[1:]) for n in ("hand_l", "hand_r"))
+            out = {n: max(range(len(path)), key=lambda i: (path[i][n] - path[0][n]).length) for n in path[0]}
+            c["out"] = (out["head"], max(out["hand_l"], out["hand_r"]))
+            if c["hand_step"] > HAND_STEP:
+                fails.append("%s: a hand jumps %.0f cm in one frame, at most %.0f" % (c["name"], c["hand_step"] * 100, HAND_STEP * 100))
+            if c["out"][1] <= c["out"][0]:
+                fails.append("%s: his hands are out on frame %d, his head on %d -- the arms do not follow the body" % (
+                    c["name"], c["out"][1] + 1, c["out"][0] + 1))
+        if c["kind"] == "victory" and c["boss"] == "Saud":
+            # ---- the win is alive (--bite "still_win")
+            path = [pose(act, f, ("head", "hand_r", "hand_l", "pelvis")) for f in range(1, c["frames"] + 1)]
+            still = sum(max((b[n] - a[n]).length for n in a) < 0.0015 for a, b in zip(path, path[1:]))
+            c["still"] = still
+            if still > c["frames"] // 10:
+                fails.append("%s: he stands still for %d of %d frames of his win" % (c["name"], still, c["frames"]))
     for c, act, _frames in made:
         N = c["frames"]
         if c["kind"] == "react":
@@ -942,6 +1056,11 @@ def report(made):
     falls = [c for c, _a, _f in made if c.get("end_cm") is not None]
     if falls:
         print("        falls end on Down's last frame, worst %.2f cm off" % max(c["end_cm"] for c in falls))
+    hits = [c for c, _a, _f in made if c.get("hand_step")]
+    if hits:
+        w = max(hits, key=lambda c: c["hand_step"])
+        print("        hit reactions: the fastest hand %.0f cm a frame (%s); every head is out before the hands" % (
+            w["hand_step"] * 100, w["name"]))
     reacts = [c for c, _a, _f in made if c.get("react")]
     for c in reacts:
         r = c["react"]
