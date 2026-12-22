@@ -6798,9 +6798,9 @@ Asked from its renders, "yes" to brighter lamps over the cage, natural
 colours and walls that can be seen. L_Prologue had kept the night palette: a
 pink sun was 5.3 of the 7 lux on the mat, and the lamps lit nothing.
 
-- **The lamps light it now** (`build_prologue.py`): cage 39 -> 210 cd in a
-  tighter cone, aisles 90 -> 420, street 36 -> 170, warm white (`LAMP`,
-  `STREET_LAMP`). The sun is a soft cool fill, 5.4 -> 2.2 lux, and the haze
+- **The lamps light it now** (`build_prologue.py`): cage 39 -> 210 cd, aisles 90 -> 420, street 36 -> 170, warm white (`LAMP`,
+  `STREET_LAMP`). The sun is a soft cool fill, 5.4 -> 3.0 lux, the sky light 1.0 -> 1.6 for the
+  upper walls, and the haze
   is grey and thinner. The exposure did not move.
 - **Six lamps cast shadows** (a Spot row's `shadow`): the four over the cage
   and the two in the street. The aisles' four do not.

@@ -64,8 +64,8 @@ GAME_MODE_PATH = "/Script/SaudFighter.SaudPrologueGameMode"
 # walls and lamps that lit nothing: the sodium sun was 5.3 of the 7 lux on
 # the mat). The lamps light the place now, a warm white LAMP; the sun is the
 # night's soft fill over it all, and the haze is grey.
-RIG = dict(pitch=-78, yaw=-100, sun=(0.80, 0.88, 1.00), lux=2.2,
-           sky=1.0, fog=(0.56, 0.60, 0.66), fogd=0.004, expo=0.98)
+RIG = dict(pitch=-78, yaw=-100, sun=(0.80, 0.88, 1.00), lux=3.0,
+           sky=1.6, fog=(0.56, 0.60, 0.66), fogd=0.004, expo=0.98)
 LAMP = (1.00, 0.90, 0.76)                  # about 4500 K
 STREET_LAMP = (1.00, 0.80, 0.56)           # warmer, about 3500 K
 
@@ -140,8 +140,8 @@ STREET_X1 = 3060.0                         # the front that closes the street
 PIT_DEPTH = 950.0
 BUILDING_H = {"South": (900.0, 1220.0), "North": (1220.0, 900.0), "End": 1540.0}
 
-# The lamps, in candela, against the sun's 2.2 lux: the four over the cage
-# put about 4 lux on its middle and 5.5 under each, a street lamp about 7
+# The lamps, in candela, against the sun's 3.0 lux: the four over the cage
+# put about 8 lux on its middle and 6 under each, a street lamp about 7
 # under itself, the four over the aisles 11 under theirs.
 LAMP_OUT = 350.0
 LAMP_CD = 210.0
@@ -257,7 +257,7 @@ def plan():
     mesh("Gym_Truss", "SM_Prologue_Truss", cx, cy, z=TRUSS_Z, folder="Lighting", fades=True)
     for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
         add("Spot", "Gym_Lamp_%d" % i, x=cx + sx * LAMP_OUT, y=cy + sy * LAMP_OUT, z=TRUSS_Z - 22.0,
-            cd=LAMP_CD, color=LAMP, reach=1500.0, cone=50.0, shadow=True)
+            cd=LAMP_CD, color=LAMP, reach=1500.0, cone=62.0, shadow=True)
     # and four over the aisles, which are what lights the stands and the walls
     for i, (x, sy) in enumerate(((-300.0, -1), (900.0, -1), (900.0, 1), (-300.0, 1))):
         mesh("Hall_Lamp_%d_Mesh" % i, "SM_Prologue_HallLamp", x, sy * HALL_LAMP_Y, z=TRUSS_Z, folder="Lighting", fades=True)
