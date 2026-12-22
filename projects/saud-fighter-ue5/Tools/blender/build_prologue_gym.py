@@ -37,9 +37,9 @@ with contextlib.redirect_stdout(io.StringIO()):
     import build_prologue as BP  # noqa: E402  (prints its plan when it is imported)
 
 SETS = {
-    "M_Prologue_Mat":     ("cloth0", dict(hex=("#b9b1a4",))),
+    "M_Prologue_Mat":     ("cloth0", dict(hex=("#6c6964",))),
     "M_Prologue_Pad":     ("cloth0", dict(hex=("#c8102e",), chroma="blood_chroma")),
-    "M_Prologue_Asphalt": ("plaster", dict(hex=("#625a6a", "#4f4858"), soot=False)),
+    "M_Prologue_Asphalt": ("plaster", dict(hex=("#58585a", "#48484a"), soot=False)),
     "M_Prologue_Dark":    ("plaster", dict(hex=("#0b090c", "#060507"), soot=False)),
 }
 DARK_MAX = 0.0008          # the hole's dark: at most this bright (linear); over it the sun down the hole draws it lighter than the brick above

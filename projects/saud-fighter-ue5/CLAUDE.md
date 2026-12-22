@@ -6760,8 +6760,8 @@ kept because the old style is still there behind two switches.
   `DAY_RIG` (a low warm sun, thin pale haze, no night lights).
 
 **Unchanged:** the HUD and menus, the parked cars (baked by the Unity car
-tool, which cannot run here), the prologue's and island's own lights, the
-men's models and textures. **Not verified:** nothing was compiled or built
+tool, which cannot run here), the island's own lights (the prologue's
+followed the same day: "The first level's light"), the men's models and textures. **Not verified:** nothing was compiled or built
 in Unreal; the day exposure (bias 0) is a first guess.
 
 ## The motion, improved -- 2026-12-22
@@ -6791,3 +6791,23 @@ Lengths, contact frames, speeds and `Content/Data` did not move.
 **Checked:** five new `--bite` cases (`arms follow`, `body leads`, `win is
 alive`, `boss kick height`, `all of him walks`); the stand clip's own five
 still bite. **Not verified:** no engine has imported or played any of it.
+
+## The first level's light -- 2026-12-22
+
+Asked from its renders, "yes" to brighter lamps over the cage, natural
+colours and walls that can be seen. L_Prologue had kept the night palette: a
+pink sun was 5.3 of the 7 lux on the mat, and the lamps lit nothing.
+
+- **The lamps light it now** (`build_prologue.py`): cage 39 -> 210 cd in a
+  tighter cone, aisles 90 -> 420, street 36 -> 170, warm white (`LAMP`,
+  `STREET_LAMP`). The sun is a soft cool fill, 5.4 -> 2.2 lux, and the haze
+  is grey and thinner. The exposure did not move.
+- **Six lamps cast shadows** (a Spot row's `shadow`): the four over the cage
+  and the two in the street. The aisles' four do not.
+- **The mat and the road** were baked in the night's mauve; both are neutral
+  greys now (`build_prologue_gym.SETS`). The other surfaces, and every mesh,
+  are as they were.
+
+**Checked:** the plan's own rules, the scene against the plan, the gym's 8 of
+8 sabotages; previews in Blender. **Not verified:** no engine has lit it, and
+what six shadowed lamps cost a console is not measured.

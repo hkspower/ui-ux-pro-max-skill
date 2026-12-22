@@ -58,9 +58,16 @@ GAME_MODE_PATH = "/Script/SaudFighter.SaudPrologueGameMode"
 # palette's afterglow #D8A890 half way from grey, and the haze its plum
 # #3A2535 half way from grey, each at the old one's luminance (lux x luma
 # 4.5 x 0.938 = 4.22 -> 5.4 x 0.788 = 4.26: a colour over 1 is not a light's,
-# so the excess is in the lux). It is the same rig as RIGS["Gym"], as it was.
-RIG = dict(pitch=-78, yaw=-100, sun=(1.00, 0.74, 0.64), lux=5.4,
-           sky=0.7, fog=(0.78, 0.50, 0.70), fogd=0.008, expo=0.98)
+# so the excess is in the lux). It was the same rig as RIGS["Gym"].
+#
+# Realistic since 2026-12-22 (the renders showed a pink floor, near-black
+# walls and lamps that lit nothing: the sodium sun was 5.3 of the 7 lux on
+# the mat). The lamps light the place now, a warm white LAMP; the sun is the
+# night's soft fill over it all, and the haze is grey.
+RIG = dict(pitch=-78, yaw=-100, sun=(0.80, 0.88, 1.00), lux=2.2,
+           sky=1.0, fog=(0.56, 0.60, 0.66), fogd=0.004, expo=0.98)
+LAMP = (1.00, 0.90, 0.76)                  # about 4500 K
+STREET_LAMP = (1.00, 0.80, 0.56)           # warmer, about 3500 K
 
 FLOOR_TOP_Z = 0.0
 SPAWN_X = 300.0
@@ -133,18 +140,19 @@ STREET_X1 = 3060.0                         # the front that closes the street
 PIT_DEPTH = 950.0
 BUILDING_H = {"South": (900.0, 1220.0), "North": (1220.0, 900.0), "End": 1540.0}
 
-# The lamps, in candela, against the sun's 5.4 lux: the four over the cage
-# add about 2 lux at its middle, a street lamp about 1.5 under itself.
+# The lamps, in candela, against the sun's 2.2 lux: the four over the cage
+# put about 4 lux on its middle and 5.5 under each, a street lamp about 7
+# under itself, the four over the aisles 11 under theirs.
 LAMP_OUT = 350.0
-LAMP_CD = 39.0
-STREET_CD = 36.0
+LAMP_CD = 210.0
+STREET_CD = 170.0
 HALL_LAMP_Y = 1250.0
-HALL_CD = 90.0
+HALL_CD = 420.0
 STREET_LAMP_ARM = 130.0
 
 
-# What casts no shadow: the roof the sun comes through as the work lights, and
-# the lamps themselves.
+# What casts no shadow: the roof the sun's fill comes through, and the lamps
+# themselves, which stand in their own light.
 NO_SHADOW = ("SM_Prologue_Roof", "SM_Prologue_Truss", "SM_Prologue_HallLamp", "SM_Prologue_StreetLamp")
 
 
@@ -243,22 +251,22 @@ def plan():
     mesh("Gym_Roof", "SM_Prologue_Roof", mid, 0.0, z=GYM_WALL_H)
 
     # The lights: a truss hung over the cage with four lamps on it, and two
-    # street lamps. The sun is still the light the room is keyed by, as RIG
-    # says (the roof casts no shadow, for that, and nor does a lamp: a light
-    # does not lay its own shadow on the floor); these are the pools on it.
+    # street lamps. They are what lights the level (RIG), so the four over the
+    # cage and the two in the street cast the shadows men stand on; the four
+    # over the aisles do not, being only the walls' and the stands' light.
     mesh("Gym_Truss", "SM_Prologue_Truss", cx, cy, z=TRUSS_Z, folder="Lighting", fades=True)
     for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
         add("Spot", "Gym_Lamp_%d" % i, x=cx + sx * LAMP_OUT, y=cy + sy * LAMP_OUT, z=TRUSS_Z - 22.0,
-            cd=LAMP_CD, color=RIG["sun"], reach=1500.0, cone=62.0)
+            cd=LAMP_CD, color=LAMP, reach=1500.0, cone=50.0, shadow=True)
     # and four over the aisles, which are what lights the stands and the walls
     for i, (x, sy) in enumerate(((-300.0, -1), (900.0, -1), (900.0, 1), (-300.0, 1))):
         mesh("Hall_Lamp_%d_Mesh" % i, "SM_Prologue_HallLamp", x, sy * HALL_LAMP_Y, z=TRUSS_Z, folder="Lighting", fades=True)
-        add("Spot", "Hall_Lamp_%d" % i, x=x, y=sy * HALL_LAMP_Y, z=TRUSS_Z - 22.0, cd=HALL_CD, color=RIG["sun"], reach=2200.0, cone=80.0)
+        add("Spot", "Hall_Lamp_%d" % i, x=x, y=sy * HALL_LAMP_Y, z=TRUSS_Z - 22.0, cd=HALL_CD, color=LAMP, reach=2200.0, cone=80.0, shadow=False)
     for i, (x, sy) in enumerate(((1950.0, -1), (2380.0, 1))):
         y = sy * (STREET_WIDTH / 2 + 45.0)
         wall("StreetLamp_%d" % i, x, y, 0.0, 22.0, 22.0, 520.0, see=True)
         mesh("StreetLamp_%d_Mesh" % i, "SM_Prologue_StreetLamp", x, y, yaw=-90.0 * sy, folder="Street", fades=True)
-        add("Spot", "Street_Light_%d" % i, x=x, y=y - sy * STREET_LAMP_ARM, z=500.0, cd=STREET_CD, color=RIG["sun"], reach=1400.0, cone=68.0)
+        add("Spot", "Street_Light_%d" % i, x=x, y=y - sy * STREET_LAMP_ARM, z=500.0, cd=STREET_CD, color=STREET_LAMP, reach=1400.0, cone=68.0, shadow=True)
 
     # The street's own sides: two fronts a side and one across the end.
     fronts = (STREET_X1 - STREET_X0) / 2
@@ -517,7 +525,7 @@ def build(actors):
             else:
                 comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
             if a["props"]["mesh"] in NO_SHADOW:
-                comp.set_cast_shadow(False)      # the sun is the room's work lights: RIG
+                comp.set_cast_shadow(False)      # NO_SHADOW says why
             actor.set_folder_path(p["folder"])
         elif k == "Spot":
             actor = spawn(unreal.SpotLight, a)
@@ -529,7 +537,7 @@ def build(actors):
             light.set_light_color(unreal.LinearColor(*p["color"]))
             light.set_attenuation_radius(p["reach"])
             light.set_outer_cone_angle(p["cone"]); light.set_inner_cone_angle(p["cone"] * 0.6)
-            light.set_cast_shadows(False)        # the sun casts the room's shadows
+            light.set_cast_shadows(p["shadow"])
             actor.set_folder_path("Lighting")
         elif k == "PlayerStart":
             spawn(unreal.PlayerStart, a)

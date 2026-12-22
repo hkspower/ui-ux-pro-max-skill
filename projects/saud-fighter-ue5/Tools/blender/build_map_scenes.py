@@ -900,7 +900,7 @@ def build_prologue(out=None):
         L.energy = 4.0 * math.pi * p["cd"] * k
         L.color = p["color"]
         L.spot_size = math.radians(2.0 * p["cone"]); L.spot_blend = 0.4; L.shadow_soft_size = 0.2
-        L.use_shadow = False                                   # as the level sets it
+        L.use_shadow = p["shadow"]                             # as the level sets it
         _engine_falloff(L, p["reach"] / 100.0)
         o = bpy.data.objects.new(a["name"], L)
         o.location = (a["x"] / 100, a["y"] / 100, a["z"] / 100)
