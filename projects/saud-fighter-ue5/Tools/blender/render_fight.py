@@ -44,7 +44,7 @@ FPS = 30.0
 
 # (move, guard frames before it): the clips of DT_Pairs' Street_Pair_Saud_*
 MOVES = (("Jab", 8), ("Cross", 4), ("Combo_Jab_Cross_Hook", 4), ("Kick", 6), ("Special", 6))
-TIER = dict(Jab=1, Cross=2, Hook=2, Kick=2, Special=3)
+TIER = dict(Jab=1, Cross=2, Hook=2, Kick=2, Knee=2, Special=3)
 
 
 def rows():

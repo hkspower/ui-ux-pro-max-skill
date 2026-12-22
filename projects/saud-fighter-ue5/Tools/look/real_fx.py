@@ -150,6 +150,7 @@ def hlsl_shock():
 if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
 {
     float Ks = max(ShockScale, 1e-6);
+    float PxF = View.ViewSizeAndInvSize.w / Ks;                  // one screen pixel, in figure px
     float2 Sv = (VUV - float2(ShockX, ShockY)) * float2(Aspect, 1.0) / Ks;
     float2 Dir = float2(ShockDirX, ShockDirY);
     float Sb = D > ShockDepth - %(BEHIND_CM)s ? 1.0 : 0.0;
@@ -219,7 +220,7 @@ if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
                 float2 Bk = Go * (1.0 - exp(-%(DRAG)s * Tb)) / %(DRAG)s + float2(0.0, 0.5 * %(G)s * Tb * Tb);
                 float2 Sg = At - Bk;
                 float Hs = saturate(dot(Sv - Bk, Sg) / max(dot(Sg, Sg), 1e-6));
-                float Sq = length(Sv - Bk - Sg * Hs) / (%(W)s * (0.45 + 0.55 * Hs));
+                float Sq = length(Sv - Bk - Sg * Hs) / max(%(W)s * (0.45 + 0.55 * Hs), 1.2 * PxF);
                 float Heat = 1.0 - ShockAge / Sl;
                 float3 Sc = Heat > 0.5 ? lerp(%(MID)s, %(HOT)s, 2.0 * Heat - 1.0) : lerp(%(COLD)s, %(MID)s, 2.0 * Heat);
                 Add += Sc * (exp(-Sq * Sq) + %(GLOW_A)s * exp(-Sq * Sq / (%(GLOW_W)s * %(GLOW_W)s))) * (0.25 + 0.75 * Hs) * saturate(3.0 * Heat) * saturate(0.1 + ShockAge / %(LIGHT_S)s);
@@ -253,7 +254,7 @@ if (FireHeat > 0.0)
     float Fu = (Fp.x + %(FLAME_ROOT)s) / (%(FLAME_LEN)s * FireHeat + %(FLAME_ROOT)s);
     float Fw = %(FLAME_W)s * FireHeat * pow(saturate(1.0 - Fu), 0.6) * smoothstep(-0.25, 0.15, Fu);
     float Fy = abs(Fp.y + (Nq - 0.5) * 9.0 * saturate(Fu)) / max(Fw, 1e-6);
-    float Fi = saturate(saturate(1.0 - Fy * Fy) * 1.2 - saturate(Fu) * 1.5 * Nq) * (Fu > -0.25 && Fu < 1.0 ? 1.0 : 0.0);
+    float Fi = saturate(saturate(1.0 - Fy * Fy) * 1.2 - saturate(Fu) * 1.5 * Nq) * smoothstep(-0.25, -0.05, Fu) * (1.0 - smoothstep(0.9, 1.0, Fu));
     float3 Fc = Fi > 0.5 ? lerp(%(MID)s, %(HOT)s, 2.0 * Fi - 1.0) : lerp(%(COLD)s, %(MID)s, 2.0 * Fi);
     float3 Fa = Fc * smoothstep(0.0, 0.35, Fi) + %(MID)s * %(FLAME_GLOW_A)s * FireHeat * exp(-dot(Fv, Fv) / (%(FLAME_GLOW_R)s * %(FLAME_GLOW_R)s));
     Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Fa * smoothstep(%(FLAME_BEHIND_CM)s, %(FLAME_FULL_CM)s, D - FireDepth)));
@@ -419,7 +420,9 @@ def shock(out, D, sh):
         at, bk = where(t), where(max(t - FX["STREAK_S"], 0.0))
         gx, gy = at[0] - bk[0], at[1] - bk[1]
         hs = np.clip(((vx - bk[0]) * gx + (vy - bk[1]) * gy) / max(gx * gx + gy * gy, 1e-6), 0.0, 1.0)
-        q = np.hypot(vx - bk[0] - gx * hs, vy - bk[1] - gy * hs) / (FX["W"][i] * (0.45 + 0.55 * hs))
+        pxf = (1.0 / out.shape[0]) / max(sh["scale"], 1e-6)
+        wid = FX["W"][i] * (0.45 + 0.55 * hs) if "hard_edges" in _FLAGS else np.maximum(FX["W"][i] * (0.45 + 0.55 * hs), 1.2 * pxf)
+        q = np.hypot(vx - bk[0] - gx * hs, vy - bk[1] - gy * hs) / wid
         heat = 1.0 if "never_cools" in _FLAGS else 1.0 - age / sl
         glow = np.exp(-q * q) + FX["GLOW_A"] * np.exp(-q * q / FX["GLOW_W"] ** 2)
         add += _ramp(heat) * (glow * (0.25 + 0.75 * hs) * min(1.0, 3.0 * heat) * min(1.0, 0.1 + age / FX["LIGHT_S"]))[..., None]
@@ -439,7 +442,8 @@ def fire(out, D, fist=None, burn=None):
         w = FX["FLAME_W"] * heat * np.clip(1.0 - u, 0.0, 1.0) ** 0.6 * _smooth(-0.25, 0.15, u)
         us = np.clip(u, 0.0, 1.0)
         y = np.abs(py + (n - 0.5) * 9.0 * us) / np.maximum(w, 1e-6)
-        fi = np.clip(np.clip(1.0 - y * y, 0.0, 1.0) * 1.2 - us * 1.5 * n, 0.0, 1.0) * ((u > -0.25) & (u < 1.0))
+        ends = ((u > -0.25) & (u < 1.0)) if "hard_edges" in _FLAGS else (_smooth(-0.25, -0.05, u) * (1.0 - _smooth(0.9, 1.0, u)))
+        fi = np.clip(np.clip(1.0 - y * y, 0.0, 1.0) * 1.2 - us * 1.5 * n, 0.0, 1.0) * ends
         add = (_ramp(fi) * _smooth(0.0, 0.35, fi)[..., None]
                + np.array(FX["MID"]) * (FX["FLAME_GLOW_A"] * heat * np.exp(-(vx * vx + vy * vy) / FX["FLAME_GLOW_R"] ** 2))[..., None])
         on = _smooth(FX["FLAME_BEHIND_CM"], FX["FLAME_FULL_CM"], D - fist["depth"])
@@ -465,7 +469,7 @@ def effects(S, D, sh=None, fist=None, burn=None):
 
 # ------------------------------------------------------------------ checks
 BITES = ("no_air", "no_flash", "no_dust", "no_ground", "all_round", "still_sparks", "never_cools", "smooth_dust",
-         "glowing_dust", "through_men", "bends_men", "ghosts", "fire_on_hand")
+         "glowing_dust", "through_men", "bends_men", "ghosts", "hard_edges", "fire_on_hand")
 
 
 def check():
@@ -497,9 +501,14 @@ def check():
     man = np.where((rx > 30.0)[..., None], 1.0, lines)
     assert (air(man, half, sh(tier=3, age=0.10))[rx < 29.0].max()) < 0.5, "the bent air draws a man twice"
     # the flash: brightest at the contact, warm, gone in its time
-    f0 = shock(grey, far, sh(tier=2, age=0.0))
+    keep = FX["N"]
+    FX["N"] = (0, 0, 0)                  # the flash alone: the sparks brighten the contact too
+    try:
+        f0 = shock(grey, far, sh(tier=2, age=0.0))
+    finally:
+        FX["N"] = keep
     at = f0[int(0.45 * H), W // 2]
-    assert at.min() > 0.55 and at[0] > at[2], "no warm flash at the contact (%s)" % np.round(at, 2)
+    assert at.min() > 0.5 and at[0] > at[2], "no warm flash at the contact (%s)" % np.round(at, 2)
     # sparks: along a light blow, flying out, cooling
     hot = lambda f: (f[..., 0] - f[..., 2]) > 0.10
     l1, l2 = hot(shock(grey, far, sh(tier=1, age=0.03))), hot(shock(grey, far, sh(tier=1, age=0.11)))
@@ -543,6 +552,10 @@ def check():
     assert diff(fire(grey, near, fist), grey).max() == 0.0, "the flame is drawn over the hand"
     burn = lambda a: fire(grey, far, None, dict(age=a, x=0.5, y=0.5, depth=900.0, scale=0.0042, seed=3.0))
     assert diff(burn(0.08), grey).max() > 0.5 and diff(burn(FX["BURN_S"]), grey).max() == 0.0, "the burst does not flare and die"
+    # thin sparks: a light blow's sparks at this scale cover a few screen pixels each, not slivers that alias
+    sp = shock(np.zeros((H, W, 3)), far, sh(tier=1, age=0.06))[..., 0]
+    cover = (sp > 0.1 * sp.max()).sum()
+    assert cover >= 250, "a light blow's sparks are too thin to see (%d px at 6 %% of the way)" % cover
     code = hlsl_air() + hlsl_shock() + hlsl_fire()
     assert "%(" not in code and code.count("{") == code.count("}") and code.count("(") == code.count(")"), "the HLSL is malformed"
 
