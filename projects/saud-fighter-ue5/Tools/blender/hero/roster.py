@@ -162,8 +162,8 @@ def rgba_alpha(colour):
 # (finish.kit_colour).
 UNREAL_KIT = {
     ("saud", "top"):       "#A0A197",   # shows #F0E8DE cream
-    ("saud", "bottom"):    "#210C11",   # shows #6B2A3A madder wine
-    ("saud", "band"):      "#AB2949",   # shows #F42A63 cerise (was Kuwait red #ff1a3c)
+    ("saud", "bottom"):    "#270811",   # shows #6B2A3A madder wine (solved 2026-12-22: the look draws it 3.9 off; was #210C11, 11.8 off)
+    ("saud", "band"):      "#B12545",   # shows #F42A63 cerise (solved 2026-12-22, 1.1 off; was #AB2949, 14.1 off; Kuwait red was #ff1a3c)
     ("thug", "top"):       "#6C668C",   # shows #B7A7C9 ash-lilac
     ("thug", "bottom"):    "#40384D",   # the lilac, lifted (2026-11-20: was #100D15, which drew at the ground's own lightness; the graded rule wants the men 1.5x the world)
     ("thug", "band"):      "#5B5260",   # estimate: a muted lilac, the ash-lilac's hue
