@@ -3,6 +3,7 @@
 #include "Combat/SaudCharacter.h"
 #include "Game/SaudGameInstance.h"
 #include "Game/SaudLookSubsystem.h"
+#include "Game/SaudTitleCamera.h"
 
 #include "Camera/CameraComponent.h"
 #include "Curves/RichCurve.h"
@@ -105,7 +106,7 @@ void USaudFeelSubsystem::Tick(float DeltaTime)
 		ReleaseTime();
 	}
 
-	if (Feel.ShakePx > 0.f || Feel.Punch > 0.f)
+	if (Feel.ShakePx > 0.f || Feel.Punch > 0.f || ViewportAspect() > SaudFeel::AuthoredAspect + 1e-3f)
 	{
 		ApplyCamera();
 	}
@@ -149,6 +150,20 @@ void USaudFeelSubsystem::ReleaseTime()
 
 /* ----------------------------------------------------------------- camera */
 
+float USaudFeelSubsystem::ViewportAspect() const
+{
+	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+	{
+		int32 W = 0, H = 0;
+		PC->GetViewportSize(W, H);
+		if (W > 0 && H > 0)
+		{
+			return static_cast<float>(W) / static_cast<float>(H);
+		}
+	}
+	return SaudFeel::AuthoredAspect;
+}
+
 UCameraComponent* USaudFeelSubsystem::FindCamera() const
 {
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
@@ -172,20 +187,15 @@ void USaudFeelSubsystem::ApplyCamera()
 		return;
 	}
 
+	// FieldOfView is horizontal. A wider screen than 16:9 opens it (the
+	// title's camera sets its own for the screen, so it is left as it is).
+	const float Aspect = ViewportAspect();
+	const float Fov = Cam->GetOwner() && Cam->GetOwner()->IsA<ASaudTitleCamera>()
+		? BaseFov : SaudFeel::WideFov(BaseFov, Aspect);
+
 	// The shake is the browser's share of a 720-pixel picture, turned into
-	// degrees of this camera's vertical field of view. FieldOfView is
-	// horizontal; the aspect is the viewport's when there is one.
-	float Aspect = Cam->AspectRatio;
-	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-	{
-		int32 W = 0, H = 0;
-		PC->GetViewportSize(W, H);
-		if (W > 0 && H > 0)
-		{
-			Aspect = static_cast<float>(W) / static_cast<float>(H);
-		}
-	}
-	const float HalfH = FMath::DegreesToRadians(BaseFov * 0.5f);
+	// degrees of this camera's vertical field of view.
+	const float HalfH = FMath::DegreesToRadians(Fov * 0.5f);
 	const float VFov = FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(HalfH) / FMath::Max(0.1f, Aspect)));
 
 	// The browser moves the picture by up to shake/2 each way.
@@ -193,7 +203,7 @@ void USaudFeelSubsystem::ApplyCamera()
 	float P = 0.f, Y = 0.f;
 	SaudFeel::ShakeWave(RealClock, P, Y);
 	Cam->SetRelativeRotation(BaseRotation + FRotator(P * Amp, Y * Amp, 0.f));
-	Cam->SetFieldOfView(SaudFeel::PunchFov(BaseFov, Feel.Punch));
+	Cam->SetFieldOfView(SaudFeel::PunchFov(Fov, Feel.Punch));
 	bCameraMoved = true;
 }
 

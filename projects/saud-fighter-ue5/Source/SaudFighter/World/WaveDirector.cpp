@@ -200,6 +200,10 @@ void AWaveDirector::Tick(float DeltaSeconds)
 			}
 		}
 		bBossMusic = false;
+		if (Waves.IsValidIndex(WaveIndex))
+		{
+			USaudSystemSubsystem::WaveDown(this, Waves[WaveIndex].Fighters);
+		}
 		OnWaveCleared.Broadcast(WaveIndex);
 		++WaveIndex;
 
@@ -277,6 +281,7 @@ void AWaveDirector::BeginWave(const FWaveDef& Wave)
 			break;
 		}
 	}
+	USaudSystemSubsystem::WaveStarted(this, Wave.Fighters);
 	OnWaveStarted.Broadcast(WaveIndex);
 }
 

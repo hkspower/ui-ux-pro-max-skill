@@ -195,7 +195,7 @@ def colours(souq=None):
 
     def worn(h, chroma=None, cast=True):
         k = S.WEATHER[chroma] if isinstance(chroma, str) else chroma
-        c = S._worn(h, k, cast=cast)[:3]
+        c = S._worn(h, k, cast=cast, natural=False)[:3]
         y = S._luma(c)
         if y < hold:
             c = tuple(v * hold / max(y, 1e-9) for v in c) if y > 1e-9 else (hold, hold, hold)

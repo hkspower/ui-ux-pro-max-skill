@@ -10967,7 +10967,8 @@
     "GateType": "Wall",
     "RewardAbility": "None",
     "RewardExperience": 450,
-    "GateId": "SouqAlDawar_gate1"
+    "GateId": "SouqAlDawar_gate1",
+    "Portal": "SM_Portal_Wall"
    }
   },
   {
@@ -10982,7 +10983,9 @@
     "DestinationStage": "MukhayyamAlNiran",
     "RequiredAbility": "Vault",
     "AfterClearedStage": "MukhayyamAlNiran",
-    "ArriveAt": "East"
+    "ArriveAt": "East",
+    "ArenaDoor": false,
+    "Portal": ""
    }
   },
   {
@@ -10997,7 +11000,9 @@
     "DestinationStage": "BaytAlDarb",
     "RequiredAbility": "None",
     "AfterClearedStage": "",
-    "ArriveAt": "West"
+    "ArriveAt": "West",
+    "ArenaDoor": false,
+    "Portal": ""
    }
   },
   {
@@ -11012,7 +11017,9 @@
     "DestinationStage": "AlHalqa",
     "RequiredAbility": "HawkFist",
     "AfterClearedStage": "",
-    "ArriveAt": "West"
+    "ArriveAt": "West",
+    "ArenaDoor": true,
+    "Portal": "SM_Portal_ArenaDoor"
    }
   },
   {
@@ -11076,12 +11083,12 @@
   "MOON": {
    "energy": 1.2,
    "colour": [
-    0.6,
-    0.7,
-    0.96
+    0.854,
+    0.639,
+    0.817
    ],
    "angle": 0.55,
-   "sky": "#3a4656",
+   "sky": "#62384b",
    "sky_strength": 0.25
   },
   "moon_blender_w_m2": 0.48808397169096024,

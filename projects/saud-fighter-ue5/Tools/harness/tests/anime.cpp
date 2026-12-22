@@ -1001,10 +1001,122 @@ static void Palette()
     std::printf("  the live palette: %d slots; a danger set through it drawn, and each bar in its own\n", PaletteSlotCount);
 }
 
+// The shock (2026-12-22): what a clean blow throws off the contact, by
+// its tier -- sparks on a light hit, a ring on a heavy one, the full burst
+// on a super hit (the finisher, a burning punch). The numbers written here
+// are the spec's, not read back from the header.
+static void ShockFx()
+{
+    using namespace SaudAnime;
+    const FBlowLook Light = ForBlow(false, false, false, false);
+    const FBlowLook Heavy = ForBlow(true, false, false, false);
+    const FBlowLook Down = ForBlow(false, false, false, true);
+    const FBlowLook Block = ForBlow(true, true, false, false);
+    const FBlowLook Parry = ForBlow(false, false, true, false);
+    const FBlowLook Super = ForBlow(true, false, false, false, false, true);
+    Check(Light.ShockTier == 1 && Heavy.ShockTier == 2 && Down.ShockTier == 2 && Super.ShockTier == 3,
+          "every clean blow throws a shock: light 1, heavy and knockdown 2, super 3");
+    Check(Block.ShockTier == 0 && Parry.ShockTier == 0
+              && ForBlow(true, true, false, false, false, true).ShockTier == 0
+              && ForBlow(true, false, true, false, false, true).ShockTier == 0,
+          "a block and a parry throw no shock, a finisher's included");
+    Check(Light.Impact.Seconds == 0.f && Light.SpeedSeconds == 0.f && Light.MarkLife == 0.f,
+          "a light hit's shock is all it gets: no frame, no lines, no mark");
+    Check(Near(Super.Impact.Seconds, 2.f / 24.f) && Super.Impact.bInvertSecond && !Super.Impact.bInvertFirst
+              && Super.Impact.Tone == ETone::System && Super.MarkLife > 0.f
+              && Super.SpeedSeconds > Down.SpeedSeconds,
+          "a super hit is a knockdown's cut with a mark and longer speed lines");
+    Check(Near(Shock::Seconds(1), 0.25f) && Near(Shock::Seconds(2), 0.42f) && Near(Shock::Seconds(3), 0.75f)
+              && Shock::Seconds(0) == 0.f,
+          "the shock lasts 0.25, 0.42 and 0.75 s by tier");
+
+    // In real time, from 0, gone at its tier's length; a new seed each.
+    FState S;
+    const bool bNone = S.ShockAge() < 0.f && S.ShockTierValue() == 0.f;
+    S.Add(Heavy);
+    const bool bStarts = S.ShockAge() == 0.f && S.ShockTierValue() == 2.f && S.ShockEmberValue() == 0.f;
+    const float Seed1 = S.ShockSeed();
+    S.Tick(0.20f);
+    const bool bRuns = Near(S.ShockAge(), 0.20f, 1e-5f);
+    S.Tick(0.215f);
+    const bool bLasts = S.ShockAge() > 0.f;
+    S.Tick(0.01f);
+    const bool bGone = S.ShockAge() < 0.f && S.ShockTierValue() == 0.f;
+    Check(bNone && bStarts && bRuns && bLasts && bGone, "the shock runs in real time and is gone at its tier's length");
+    S.Add(Light);
+    Check(S.ShockAge() == 0.f && S.ShockTierValue() == 1.f && S.ShockSeed() != Seed1,
+          "a new shock starts again, with a new seed");
+
+    // A smaller shock never cuts a bigger one off; an equal or bigger one does.
+    FState B;
+    B.Add(Super);
+    B.Tick(0.10f);
+    const float SeedB = B.ShockSeed();
+    B.Add(Light);
+    B.Add(Heavy);
+    const bool bKept = Near(B.ShockAge(), 0.10f, 1e-5f) && B.ShockTierValue() == 3.f && B.ShockSeed() == SeedB;
+    B.Add(Super);
+    Check(bKept && B.ShockAge() == 0.f && B.ShockSeed() != SeedB,
+          "a smaller shock never cuts a bigger one off; an equal one restarts it");
+    FState B2;
+    B2.Add(Light);
+    B2.Tick(0.30f);                                      // the light one is over
+    B2.Add(Super);
+    B2.Tick(0.74f);
+    const bool bStill = B2.ShockAge() > 0.f;
+    B2.Tick(0.02f);
+    B2.Add(Light);
+    Check(bStill && B2.ShockAge() == 0.f && B2.ShockTierValue() == 1.f, "once a shock is over, any blow throws the next");
+
+    // A burning punch: the shock the same blow just threw is a super hit's,
+    // in the fire's colours; one already running is left alone, and a
+    // blocked burning punch has none to turn.
+    FState F;
+    F.Add(Light);
+    F.MarkBurning();
+    const bool bLit = F.ShockTierValue() == 3.f && F.ShockEmberValue() == 1.f && F.ShockAge() == 0.f;
+    F.Tick(0.74f);
+    const bool bFull = F.ShockAge() > 0.f;               // a super hit's length, not a light one's
+    FState F2;
+    F2.Add(Heavy);
+    F2.Tick(0.05f);
+    F2.MarkBurning();
+    FState F3;
+    F3.Add(Block);
+    F3.MarkBurning();
+    Check(bLit && bFull, "a burning punch's shock is a super hit's, in the fire's colours");
+    Check(F2.ShockTierValue() == 2.f && F2.ShockEmberValue() == 0.f && F3.ShockAge() < 0.f,
+          "a shock already running is not turned to fire, and a blocked burning punch throws none");
+    FState F4;
+    F4.Add(Light);
+    F4.MarkBurning();
+    F4.Tick(0.10f);
+    F4.Add(Super);
+    Check(F4.ShockEmberValue() == 0.f && F4.ShockTierValue() == 3.f, "the next shock is not the fire's unless it burns too");
+
+    // The names the material reads.
+    using namespace SaudAnime::Param;
+    const SaudChar* Names[] = {ShockAge, ShockTier, ShockEmber, ShockX, ShockY, ShockDirX, ShockDirY,
+                               ShockDepth, ShockScale, ShockSeed, ShockFootX, ShockFootY};
+    const SaudChar* Want[] = {SAUD_TEXT("ShockAge"), SAUD_TEXT("ShockTier"), SAUD_TEXT("ShockEmber"), SAUD_TEXT("ShockX"),
+                              SAUD_TEXT("ShockY"), SAUD_TEXT("ShockDirX"), SAUD_TEXT("ShockDirY"), SAUD_TEXT("ShockDepth"),
+                              SAUD_TEXT("ShockScale"), SAUD_TEXT("ShockSeed"), SAUD_TEXT("ShockFootX"), SAUD_TEXT("ShockFootY")};
+    bool bNames = true;
+    for (int i = 0; i < 12; ++i)
+    {
+        const SaudChar* A = Names[i];
+        const SaudChar* W = Want[i];
+        while (*A && *W && *A == *W) { ++A; ++W; }
+        if (*A || *W) bNames = false;
+    }
+    Check(bNames, "the shock's twelve scalars are written under their own names");
+}
+
 int main()
 {
     Blows();
     State();
+    ShockFx();
     PowerUp();
     SystemEvents();
     Trail();

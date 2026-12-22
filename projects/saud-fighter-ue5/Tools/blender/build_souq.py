@@ -384,6 +384,10 @@ def _world_rig():
 WEATHER = dict(lo=ink_floor(), y_lo=0.015, gamma=0.29, hi=0.17,
                chroma=0.28, cast=(1.05, 0.86, 1.06),
                cloth_chroma=0.42, blood_chroma=0.85)
+# 2026-12-22, "remove graphics style and create full improve" (realistic 3D):
+# True keeps every colour as painted -- no weathering -- and stands down the
+# rules that hold the night palette. False is the dark anime, unchanged.
+REALISTIC = True
 CRACK = "#140e0a"      # a hole, not a surface: kept as dark as the browser paints it, never weathered
 RUST = "#6b3a1f"       # Unreal-only: the browser's barrel hoops have no rust
 
@@ -1333,6 +1337,8 @@ def check_palette():
     (purity at most 0.55) and the red stays the look's accent. Until
     2026-11-19 stone was "grey" -- R/B at most 1.50 -- which the palette's
     own stone (the ground #63494D is R/B 1.69, the brick #6F484C 2.2) is not."""
+    if REALISTIC:
+        return          # the night palette's rules: nothing is weathered
     floor = ink_floor(); names = {v: k for k, v in BROWSER_ART.items() if isinstance(v, str)}
     # a power keeps the order of what it weathers only while it rises
     assert WEATHER["gamma"] > 0.0, "the weathering does not keep the browser's order (gamma %.2f)" % WEATHER["gamma"]
@@ -1802,7 +1808,7 @@ def _lin(rgba):
 # luminance a power of the browser's from the ink floor up (the cast was a
 # colder one until 2026-11-19, an aubergine-warm one since). The lantern is
 # not weathered: what burns keeps its colour.
-def _worn(h, chroma=None, cast=True):
+def _worn(h, chroma=None, cast=True, natural=None):
     """A browser colour, weathered: linear RGBA (see WEATHER). `cast` says
     whether the stone's aubergine cast goes on it. It is an argument, not a
     guess from the chroma (it was `chroma == WEATHER["chroma"]` until the
@@ -1812,6 +1818,8 @@ def _worn(h, chroma=None, cast=True):
     a lamp's red -- which keeps the hue it was painted, because the look's
     CLOTH_DIR grade pulls dyes to the palette at run time and the cast would
     take the island's grass out of green (island_surfaces: a* under -1)."""
+    if REALISTIC if natural is None else natural:
+        return _lin(_hex(h))
     c = _lin(_hex(h))[:3]
     y = _luma(c)
     k = WEATHER["chroma"] if chroma is None else chroma
@@ -2169,6 +2177,8 @@ class Souq:
         baked albedo is at the ink floor or over it (tol: one 8-bit sRGB step
         near 0.06 linear is 0.002). The crack is a hole and the ember and the
         lantern's glass burn: exempt."""
+        if REALISTIC:
+            return {k: round(v, 4) for k, v in self.baked_floor.items()}
         floor = ink_floor()
         for name, y in sorted(self.baked_floor.items()):
             if name in self.BAKE_EXEMPT:

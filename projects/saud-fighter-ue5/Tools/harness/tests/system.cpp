@@ -318,6 +318,24 @@ static void Words()
               "AL-SAQR's line: a window titled with his name, short, no reward");
     }
 
+    // the story's other lines (2026-12-22): every one the game asks for, and
+    // the open quest losing words
+    bool Told = true;
+    for (const char* K : {"TitleNight", "SaqrBeaten", "ZayosBefore", "ZayosBeaten", "Contender",
+                          "SilverbackBefore", "WahshBefore", "WahshBeaten", "SouqBelt", "SouqBelt_2",
+                          "Vault", "DashLeap", "PowerKick", "Haymaker"})
+    {
+        const FJson* R = Row(std::string("Story_") + K);
+        Told = Told && R && !R->Str("Title").empty() && !R->Str("Head").empty() && !R->Str("StoryArabic").empty();
+    }
+    Check(Told, "every story line the game asks for has its row, in English and Arabic");
+    const FJson* Q1 = Row("OpenQuest_AlHilal");
+    const FJson* Q2 = Row("OpenQuest_AlTariqAlMasdud");
+    Check(Q1 && Q2 && Q1->Str("Head") == "FIND THE WAY" && Q2->Str("Head") == "FIND",
+          "the open quest loses words: FIND THE WAY, then FIND");
+    Check(RuleOf(EKind::Story).Lane == ELane::Window && RuleOf(EKind::Story).Hold < 0.f,
+          "a story line is held long enough to read");
+
     // the spec's fixed lines, word for word
     Check(Says(FormatLines(Ev(EKind::QuestGiven).Tpl, FArgs()), "QUEST", "FIND THE WAY UP.", "", "Reward: --."),
           "fixed: QUEST  FIND THE WAY UP.  Reward: --.");

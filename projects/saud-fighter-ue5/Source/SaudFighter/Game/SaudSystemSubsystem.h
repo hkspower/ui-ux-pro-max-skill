@@ -80,6 +80,11 @@ public:
 	static void DirectorTick(const AWaveDirector* Director);
 	/** AWaveDirector::BeginWave, for a boss's wave: Row is his fighter row. */
 	static void BossWave(const AWaveDirector* Director, FName Row);
+	/** AWaveDirector::BeginWave, every wave: the story's line by the fires. */
+	static void WaveStarted(const AWaveDirector* Director, const TArray<FName>& Rows);
+	/** AWaveDirector, a wave beaten: what a beaten man says, and the open
+	    quest losing words. */
+	static void WaveDown(const AWaveDirector* Director, const TArray<FName>& Rows);
 	/** ASaudGameMode::CompleteStage: the stage and all it paid. */
 	static void StageCleared(const UObject* WorldContext, FName StageRow, int32 Experience);
 	/** ASaudGameMode::FailStage: he went down. */
@@ -101,6 +106,11 @@ private:
 	void HandleGateOpened(FName GateId, AAbilityGate* Gate);
 
 	void PlayerIn(FName Stage);
+	/** A story line, once a session. */
+	void SayOnce(FName Key);
+	/** The open quest's line, for how far he has come. */
+	void SetQuestWords();
+	bool ZayosDown() const { return Told.Contains(FName(TEXT("ZayosBeaten"))); }
 	void LoadLines();
 	const FSaudSystemLine* Line(SaudSystem::EKind Kind, FName Key) const;
 	void Say(SaudSystem::EKind Kind, FName Key, const SaudSystem::FArgs& Args = SaudSystem::FArgs());
@@ -127,6 +137,8 @@ private:
 	bool bQuestGiven = false;
 	bool bRingClosed = false;
 	bool bSaqrSpoken = false;
+	/** The story lines already said this session. */
+	TSet<FName> Told;
 
 	int32 LastLevel = 0;
 	TWeakObjectPtr<UWorld> LastWorld;

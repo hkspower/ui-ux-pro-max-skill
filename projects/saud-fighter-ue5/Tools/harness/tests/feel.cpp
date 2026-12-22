@@ -138,6 +138,19 @@ static void Camera()
     Check(Ease(0.f) == 0.f && Near(Ease(1.f), 1.f) && Near(Ease(0.5f), 0.5f), "ease 0, 0.5, 1");
     Check(Ease(-3.f) == 0.f && Near(Ease(7.f), 1.f), "ease clamps");
     // Punch-in: a full one narrows the FOV by 1.045, none leaves it alone.
+    // Screen shape: what 16:9 shows is never cut; wider opens sideways with
+    // the same top and bottom (the vertical tangent is the 16:9 one).
+    Check(Near(WideFov(90.f, 16.f / 9.f), 90.f) && Near(WideFov(90.f, 16.f / 10.f), 90.f)
+              && Near(WideFov(90.f, 4.f / 3.f), 90.f),
+          "16:9 and narrower keep the camera's own field of view");
+    bool bSameHeight = true;
+    for (float A : {21.f / 9.f, 64.f / 27.f, 32.f / 9.f})
+    {
+        const float H = WideFov(90.f, A);
+        const float Vert = std::tan(H * 0.5f * 3.14159265f / 180.f) / A;
+        if (!(H > 90.f) || !Near(Vert, 9.f / 16.f, 1e-3f)) bSameHeight = false;
+    }
+    Check(bSameHeight, "a wider screen sees more at the sides and the same top and bottom");
     Check(Near(PunchFov(90.f, 0.f), 90.f), "no punch, no zoom");
     Check(Near(PunchFov(90.f, 1.f), 90.f / 1.045f), "full punch narrows by 1.045");
     Check(PunchFov(90.f, 0.45f) < 90.f && PunchFov(90.f, 0.45f) > PunchFov(90.f, 1.f),

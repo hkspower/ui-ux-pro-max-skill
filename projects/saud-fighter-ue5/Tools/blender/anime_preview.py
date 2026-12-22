@@ -9,7 +9,7 @@ mirror of M_Anime_Post's and M_Anime_Frame's HLSL, over them.
 
     python3 Tools/blender/anime_preview.py scenes/SouqAlDawar_fight.blend \
         --out ../../Docs/renders/souq-fight-anime.png [--camera Cam_souq-fight]
-        [--height 1080] [--samples 48] [--blow X Y] [--fire] [--rage] [--pair] [--street] [--sky]
+        [--height 1080] [--samples 48] [--blow X Y] [--fire] [--shock] [--rage] [--pair] [--street] [--sky]
     python3 Tools/blender/anime_preview.py --men Saud Thug Brawler \
         --out ../../Docs/renders/anime-men.png
     python3 Tools/blender/anime_preview.py scenes/SouqAlDawar_fight.blend \
@@ -441,6 +441,29 @@ def mark_of(victim, age=1.0 / 24.0, seed=3.0):
     at = victim.matrix_world @ victim.pose.bones["head"].head - Vector((0.0, 0.0, CHIN_UNDER_HEAD_M))
     x, y, depth, scale = project(at)
     return dict(age=age, x=x, y=y, depth=depth, scale=scale, seed=seed)
+
+
+def shock_of(victim, attacker, tier, age, ember=0.0, seed=4.0):
+    """The shock's parameters on a rig object (2026-12-22), as
+    USaudLookSubsystem::WriteShock makes them: the contact (his chin), the
+    blow's direction on the screen (from the attacker to him, on the
+    ground, half a metre projected), and the ground under him."""
+    from mathutils import Vector
+    at = victim.matrix_world @ victim.pose.bones["head"].head - Vector((0.0, 0.0, CHIN_UNDER_HEAD_M))
+    x, y, depth, scale = project(at)
+    way = victim.matrix_world.translation - attacker.matrix_world.translation
+    way.z = 0.0
+    way = way.normalized() if way.length > 1e-6 else Vector((1.0, 0.0, 0.0))
+    ax, ay, _d, _s = project(at + way * 0.5)
+    scene = bpy.context.scene
+    aspect = scene.render.resolution_x / scene.render.resolution_y
+    dx, dy = (ax - x) * aspect, ay - y
+    n = math.hypot(dx, dy)
+    direction = (dx / n, dy / n) if n > 1e-4 else (1.0, 0.0)
+    foot = victim.matrix_world.translation.copy()
+    fx, fy, _d, _s = project(foot)
+    return dict(age=age, tier=tier, ember=ember, x=x, y=y, dir=direction, depth=depth, scale=scale, seed=seed,
+                foot=(fx, fy))
 
 
 EYE_FORWARD_M = 0.09     # SaudAnime::Power::EyeForwardCm
@@ -1341,6 +1364,27 @@ def main():
         print("  HAWK FIST: %s-fire.png (lit, %s's lead fist at %.2f %.2f, %.0f cm, a figure px %.4f of the height) "
               "and %s-fire-hit.png (burning, burst on %s)"
               % (stem, saud.name, standing["x"], standing["y"], standing["depth"], standing["scale"], stem, nearest.name))
+    # --shock: what a clean blow throws on the man nearest Saud, by tier
+    # (2026-12-22): a light hit's sparks, a heavy hit's ring, a super hit's
+    # full burst, and a burning punch's in the fire's colours.
+    if "--shock" in sys.argv and saud is not None and others:
+        nearest = others[0]
+        S3 = AL.LOOK["SHOCK_S"]
+        shots = (("light", dict(tier=1, age=0.40 * S3[0])),
+                 ("heavy", dict(tier=2, age=0.30 * S3[1])),
+                 ("super", dict(tier=3, age=0.26 * S3[2])),
+                 ("super-late", dict(tier=3, age=0.55 * S3[2])),
+                 ("burning", dict(tier=3, age=0.26 * S3[2], ember=1.0)))
+        for name, kw in shots:
+            sh = shock_of(nearest, saud, **kw)
+            extra = dict(mark=mark_of(nearest, age=0.5 / 24.0)) if kw["tier"] >= 2 and kw["age"] < 6.0 / 24.0 else {}
+            if name == "burning":
+                extra.update(fist=fire_of(saud, heat=1.25, time=0.42), burn=burn_of(nearest, age=kw["age"]))
+            img, _ = look_from(got, exposure, shock=sh, speed=0.0 if kw["tier"] < 2 else 0.6,
+                               centre=(sh["x"], sh["y"]), seed=3.0, **extra)
+            Image.fromarray(img).save("%s-shock-%s.png" % (stem, name))
+        print("  the shock: %s-shock-{%s}.png, on %s at %.2f %.2f, a figure px %.4f of the height, the blow %+.2f %+.2f"
+              % (stem, ",".join(n for n, _ in shots), nearest.name, sh["x"], sh["y"], sh["scale"], sh["dir"][0], sh["dir"][1]))
     if "--pair" in sys.argv:
         pic = np.hstack([plain_from(got, exposure), pic])
     Image.fromarray(pic).save(out)

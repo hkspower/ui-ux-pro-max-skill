@@ -2219,6 +2219,7 @@ var THEME = {
         ctx.fillStyle = 'rgba(255,220,140,.9)';
         circle(x+133, FLOOR_TOP-196, 7); ctx.fill();
       });
+      gloveStall(760 - camX*0.42);
     },
     fore:function(camX){
       repeatX(420, 1.0, camX, function(x,i){
@@ -3286,6 +3287,32 @@ function skyClouds(camX, c){
   ctx.restore();
 }
 
+/* The one stall that hangs the gloves of the men who asked before him: three
+   pairs, and an empty hook. */
+function gloveStall(x){
+  if(x < -200 || x > W + 40) return;
+  var y = FLOOR_TOP - 150;
+  ctx.fillStyle = '#5a3820';
+  ctx.fillRect(x, y-24, 8, 174); ctx.fillRect(x+172, y-24, 8, 174);
+  ctx.fillStyle = '#7d2a24';                               // awning
+  ctx.fillRect(x-10, y-42, 200, 20);
+  ctx.fillStyle = '#3a2413';                               // rail and counter
+  ctx.fillRect(x+4, y, 172, 6);
+  ctx.fillRect(x+2, FLOOR_TOP-52, 176, 52);
+  var cols = ['#c8102e','#e8dcc4','#26221f'];
+  for(var i=0;i<4;i++){
+    var hx = x + 28 + i*41;
+    ctx.strokeStyle = '#e0b34a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hx, y+10, 4, -1.6, 2.4); ctx.stroke();
+    if(i === 3) continue;                                  // the empty hook
+    ctx.strokeStyle = '#d8c3a0'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(hx-9, y+36); ctx.lineTo(hx, y+13); ctx.lineTo(hx+9, y+40); ctx.stroke();
+    ctx.fillStyle = cols[i];
+    roundRect(hx-18, y+34, 17, 27, 8); ctx.fill();
+    roundRect(hx+1, y+38, 17, 27, 8); ctx.fill();
+  }
+}
+
 function drawStageBg(theme, camX){
   var T = THEME[theme] || THEME.souq;
   useRig(T.rig);
@@ -4276,7 +4303,8 @@ function updateFight(dt){
     checkAchievements();
     if(F.idx === CAMPAIGN - 1){
       F.done = true;
-      G.state = 'victory'; G.endT = 0;
+      closeSaud = closeMan = null;
+      G.state = 'closing'; G.endT = 0;
       Music.stop(); Sfx.power();
     } else if(first){
       toast('AREA CLEAR · RANK ' + F.rank, st.ar, st.name);
@@ -5560,6 +5588,34 @@ function drawGameOver(dt){
           ['MAP', 'الخريطة', function(){ G.state = 'map'; }]]);
 }
 
+/* After the belt, in the souq: a new man asks about the hole, nobody looks
+   up, and Saud does. Then the champion's screen. */
+var closeSaud = null, closeMan = null;
+function drawClosing(dt){
+  G.endT += dt;
+  if(!closeSaud){
+    closeSaud = makePlayer();
+    closeSaud.x = 470; closeSaud.z = 0.55; closeSaud.facing = 1;
+    closeMan = makeEnemy('brawler', 820, 0.55, 0);
+    closeMan.facing = -1;
+  }
+  closeSaud.anim += dt; closeMan.anim += dt;
+  drawStageBg('souq', 0);
+  drawFighter(closeMan, 0);
+  drawFighter(closeSaud, 0);
+  var lines = ['A man is asking about a hole.','Nobody looks up.','Saud looks up.'];
+  panel(UI.pad, 96, W - UI.pad*2, 170, { r:UI.r.md });
+  for(var i=0;i<lines.length;i++){
+    txt(lines[i], W/2, 126 + i*34, UI.t.sub, C.sand, 'center', 700,
+        clamp((G.endT - 0.3 - i*1.1) * 2.2, 0, 1));
+  }
+  ctx.save(); ctx.direction = 'rtl';
+  txt('رجل يسأل عن حفرة. لا أحد يرفع رأسه. سعود يرفع رأسه.', W/2, 238, UI.t.sub, C.white, 'center', 700,
+      clamp((G.endT - 3.4) * 2, 0, 1));
+  ctx.restore();
+  navRow([['NEXT', 'التالي', function(){ G.state = 'victory'; G.endT = 0; }, 'primary']]);
+}
+
 function drawVictory(dt){
   G.endT += dt;
   screenBg('#1d1730');
@@ -5620,6 +5676,7 @@ function render(dt){
     case 'fight':    drawFight(); if(G.paused) drawPause(); break;
     case 'clear':    drawClear(dt); break;
     case 'gameover': drawGameOver(dt); break;
+    case 'closing':  drawClosing(dt); break;
     case 'victory':  drawVictory(dt); break;
   }
   flushUI();

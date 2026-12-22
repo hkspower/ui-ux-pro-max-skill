@@ -30,6 +30,9 @@ namespace
 	const TCHAR* const Arena = TEXT("AlHalqa");             // AL-WAHSH: the victory
 	const TCHAR* const SaqrStage = TEXT("AlHilal");         // the neon crescent
 	const TCHAR* const Saqr = TEXT("Saqr");                 // AL-SAQR's fighter row (DT_Fighters)
+	const TCHAR* const ZayosStage = TEXT("AlTariqAlMasdud"); // the dead road
+	const TCHAR* const Zayos = TEXT("Zayos");
+	const TCHAR* const Wahsh = TEXT("Boss");                // AL-WAHSH's fighter row
 	const TCHAR* const Experience = TEXT("Experience");     // a gate that pays XP: GateCleared_Experience
 
 	const TCHAR* LinesTable = TEXT("/Game/Data/DT_SystemLines.DT_SystemLines");
@@ -234,6 +237,7 @@ void USaudSystemSubsystem::HandleExperienceChanged(int32 /*NewTotal*/)
 		// a new game (ResetProgress): a new landing, its quest not given
 		System.SetQuestOpen(false);
 		bQuestGiven = bRingClosed = bSaqrSpoken = false;
+		Told.Reset();
 		Announced.Reset();
 		CurrentStage = LastStage = NAME_None;
 	}
@@ -269,6 +273,11 @@ void USaudSystemSubsystem::HandleAbilityGranted(EAbility Ability)
 	FArgs A;
 	Put(A.Skill, 24, TCHAR_TO_UTF8(*Key.ToUpper()));   // for a talent with no line of its own
 	Say(EKind::SkillAcquired, FName(*Key), A);
+	// the story's line about whose it was, after its window
+	if (Lines.Contains(FName(*(FString(TEXT("Story_")) + Key))))
+	{
+		SayOnce(FName(*Key));
+	}
 }
 
 void USaudSystemSubsystem::HandleGateOpened(FName /*GateId*/, AAbilityGate* Gate)
@@ -302,6 +311,92 @@ void USaudSystemSubsystem::DirectorTick(const AWaveDirector* Director)
 	}
 }
 
+void USaudSystemSubsystem::SayOnce(FName Key)
+{
+	if (!Told.Contains(Key))
+	{
+		Told.Add(Key);
+		Say(EKind::Story, Key);
+		// a line too long for one window goes on in a second
+		const FName More(*(Key.ToString() + TEXT("_2")));
+		if (Lines.Contains(FName(*(FString(TEXT("Story_")) + More.ToString()))))
+		{
+			Say(EKind::Story, More);
+		}
+	}
+}
+
+void USaudSystemSubsystem::SetQuestWords()
+{
+	// the open quest loses words as he wins: AL-SAQR's, then ZAYOS's
+	const USaudGameInstance* GI = Game();
+	FName Row(TEXT("OpenQuest"));
+	if (GI && GI->GetProgress().ClearedStages.Contains(FName(SaqrStage)))
+	{
+		Row = FName(TEXT("OpenQuest_AlHilal"));
+	}
+	if (ZayosDown() || (GI && GI->GetProgress().ClearedStages.Contains(FName(ZayosStage))))
+	{
+		Row = FName(TEXT("OpenQuest_AlTariqAlMasdud"));
+	}
+	if (const FSaudSystemLine* Q = Lines.Find(Row))
+	{
+		System.Quest = Words(*Q);
+	}
+}
+
+void USaudSystemSubsystem::WaveStarted(const AWaveDirector* Director, const TArray<FName>& Rows)
+{
+	USaudSystemSubsystem* Self = Director ? Get(Director) : nullptr;
+	const USaudGameInstance* GI = Self ? Self->Game() : nullptr;
+	if (GI && Director->StageRow == FName(Desert) && Rows.Contains(FName(TEXT("Champ")))
+		&& !GI->GetProgress().ClearedStages.Contains(Director->StageRow))
+	{
+		Self->SayOnce(FName(TEXT("Contender")));
+	}
+}
+
+void USaudSystemSubsystem::WaveDown(const AWaveDirector* Director, const TArray<FName>& Rows)
+{
+	USaudSystemSubsystem* Self = Director ? Get(Director) : nullptr;
+	const USaudGameInstance* GI = Self ? Self->Game() : nullptr;
+	if (!GI)
+	{
+		return;
+	}
+	if (Director->StageRow == FName(TEXT("Prologue")))
+	{
+		Self->SayOnce(FName(TEXT("TitleNight")));   // the duel is won: the street opens
+		return;
+	}
+	if (GI->GetProgress().ClearedStages.Contains(Director->StageRow))
+	{
+		return;   // beaten before: nothing left to say
+	}
+	if (Rows.Contains(FName(Saqr)))
+	{
+		Self->SayOnce(FName(TEXT("SaqrBeaten")));
+		Self->Say(EKind::QuestUpdated, FName(SaqrStage));
+		if (const FSaudSystemLine* Q = Self->Lines.Find(FName(TEXT("OpenQuest_AlHilal"))))
+		{
+			Self->System.Quest = Words(*Q);
+		}
+	}
+	if (Rows.Contains(FName(Zayos)))
+	{
+		Self->SayOnce(FName(TEXT("ZayosBeaten")));
+		Self->Say(EKind::QuestUpdated, FName(ZayosStage));
+		if (const FSaudSystemLine* Q = Self->Lines.Find(FName(TEXT("OpenQuest_AlTariqAlMasdud"))))
+		{
+			Self->System.Quest = Words(*Q);
+		}
+	}
+	if (Rows.Contains(FName(Wahsh)))
+	{
+		Self->SayOnce(FName(TEXT("WahshBeaten")));
+	}
+}
+
 void USaudSystemSubsystem::PlayerIn(FName Stage)
 {
 	if (Stage == CurrentStage || !Lines.Contains(FName(*(FString(TEXT("StageEntered_")) + Stage.ToString()))))
@@ -318,6 +413,11 @@ void USaudSystemSubsystem::PlayerIn(FName Stage)
 	CurrentStage = Stage;
 	const FSaudProgress& P = GI->GetProgress();
 	const bool bWon = GI->HasWonTheTitle();   // AL-HALQA cleared: the quest is gone
+	SetQuestWords();
+	if (bWon && Stage == FName(Souq))
+	{
+		SayOnce(FName(TEXT("SouqBelt")));   // after the belt, a man asks about a hole
+	}
 
 	// FIND THE WAY UP: given at the first landing, open the whole game
 	if (bWon)
@@ -366,6 +466,19 @@ void USaudSystemSubsystem::BossWave(const AWaveDirector* Director, FName Row)
 		Self->bSaqrSpoken = true;
 		Self->Say(EKind::Speaker, FName(Saqr));
 	}
+	// the others who speak before their fight
+	if (Row == FName(Zayos))
+	{
+		Self->SayOnce(FName(TEXT("ZayosBefore")));
+	}
+	else if (Row == FName(Wahsh))
+	{
+		Self->SayOnce(FName(TEXT("WahshBefore")));
+	}
+	else if (Row == FName(TEXT("Gorilla")))
+	{
+		Self->SayOnce(FName(TEXT("SilverbackBefore")));
+	}
 }
 
 void USaudSystemSubsystem::StageCleared(const UObject* WorldContext, FName StageRow, int32 Earned)
@@ -390,7 +503,14 @@ void USaudSystemSubsystem::StageCleared(const UObject* WorldContext, FName Stage
 	FArgs A;
 	A.Xp = Earned;
 	PutT(A.Quest, HeadMax, Quest->Head);
-	Self->Say(EKind::QuestComplete, StageRow, A);
+	// the quest shown beneath is the one that is left of it
+	Self->SetQuestWords();
+	if (const FSaudSystemLine* Done = Self->Line(EKind::QuestComplete, StageRow))
+	{
+		FLines Shown = Words(*Done);
+		Put(Shown.Beneath, BeneathMax, Self->System.Quest.Head);
+		Self->System.Push(MakeEvent(EKind::QuestComplete, TCHAR_TO_UTF8(*StageRow.ToString()), Shown, A));
+	}
 }
 
 void USaudSystemSubsystem::WentDown(const UObject* WorldContext)

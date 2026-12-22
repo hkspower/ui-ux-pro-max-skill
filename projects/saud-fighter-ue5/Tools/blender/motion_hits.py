@@ -593,8 +593,20 @@ def author_combo(au, c, S):
         tucks[cs] = (hm0.inverted() @ g["fk"]["hand_" + cs].translation,
                      Vector(((1.0 if cs == "l" else -1.0) * 0.09, -0.07, 0.15)))
 
+    # each strike on its own three curves (B.strike_curves, 2026-12-22):
+    # hips, chest, then the limb, arriving on the combo's own contact frame
+    tcs = [f / float(FPS()) - m["start"] for m, f in zip(seq, c["contacts"])]
+
+    def curves(t):
+        out = []
+        for m, tc in zip(seq, tcs):
+            cv = B.strike_curves(t - m["start"], m["su"], m["ac"], m["rc"], tc, m["move"]) if t >= m["start"] else \
+                dict(hips=0.0, chest=0.0, limb=0.0, load=0.0)
+            out.append({n: cv[n] * (amp if n != "load" else 1.0) for n in cv})
+        return out
+
     def ks(t):
-        return [B.blend_k(t - m["start"], m["su"], m["ac"], m["rc"]) * amp for m in seq]
+        return [cv["limb"] for cv in curves(t)]
 
     def kick_w(t, k):
         """How far the rear foot belongs to a kick or a knee: 0 on the
@@ -606,16 +618,20 @@ def author_combo(au, c, S):
         return ease(w)
 
     def frame(t, hand_fn=None):
-        k = ks(t)
+        cvs = curves(t)
+        k = [cv["limb"] for cv in cvs]
         aims = dict(G)
-        lean, twist = 0.0, {}
-        for sh, kk in zip(shapes, k):
-            if kk <= 0.0:
+        lean, twist, sink, back = 0.0, {}, 0.0, 0.0
+        for m, sh, cv in zip(seq, shapes, cvs):
+            if not (cv["hips"] or cv["chest"] or cv["limb"]):
                 continue
-            aims = B.aims_at(aims, sh["delta"], kk, 1.0)
-            lean += sh["tip"] * kk
-            for nm, a in sh["twist"].items():
-                twist[nm] = twist.get(nm, 0.0) + a * kk
+            aims = B.channel_aims(aims, sh["delta"], cv, sh["limb"], 1.0)
+            lean += sh["tip"] * cv["chest"]
+            for nm, a in B.channel_twist(sh["twist"], cv).items():
+                twist[nm] = twist.get(nm, 0.0) + a
+            feel = B.FEEL.get(m["move"], (0, 0, 0, 0.0, 0.0))
+            sink += feel[3] * cv["load"]
+            back += feel[4] * cv["load"]
         aims = B.aims_at(aims, {}, 0.0, c["stance"])
         w = kick_w(t, k)
         au.begin()
@@ -625,7 +641,7 @@ def author_combo(au, c, S):
         # takes the other -- blended, so the body does not hop when it does
         zb = min(fk["ball_l"].z, fk["ball_r"].z)
         dz = g["ground"] - (zb + (fk["ball_l"].z - zb) * w)
-        au.move_hips((0.0, 0.0, dz))
+        au.move_hips((0.0, back, dz - sink))
         fk = au.read()
         if w > 0.0:
             move = g["ball_l"] - fk["ball_l"]
@@ -665,11 +681,11 @@ def author_combo(au, c, S):
         if m["move"] in B.LINE:
             s = {"lead_arm": "l", "rear_arm": "r"}[sh["limb"]]
             a = frame(m["start"])[4]["hand_" + s].translation.copy()
-            full = frame(m["start"] + m["su"])[4]
+            full = frame(m["start"] + tcs[i])[4]
             b = full["hand_" + s].translation + B.landing(au, g, m["move"], full, s, c["boss"])
             lines[i] = (s, a, b)
         elif m["move"] in B.LAND_X:
-            bends[i] = ("r", B.landing(au, g, m["move"], frame(m["start"] + m["su"])[4], "r", c["boss"]))
+            bends[i] = ("r", B.landing(au, g, m["move"], frame(m["start"] + tcs[i])[4], "r", c["boss"]))
 
     def hands(t, k, fk):
         out = {}
@@ -683,9 +699,9 @@ def author_combo(au, c, S):
         for i, (s, a, b) in lines.items():
             m = seq[i]
             kk = k[i] / amp
-            if kk <= 0.0:
-                continue
-            pt = a.lerp(b, min(1.0, kk))
+            if kk <= 0.0 and not (0.0 <= t - m["start"] < tcs[i]):
+                continue                # (a fist waiting on its hips is already on its line)
+            pt = a.lerp(b, max(0.0, min(1.0, kk)))
             base = out.get(s, fk["hand_" + s].translation)
             out_stroke = (t - m["start"]) <= m["su"] + m["ac"]
             out[s] = pt if out_stroke else base.lerp(pt, kk)

@@ -41,6 +41,12 @@
 
 namespace SaudAnime
 {
+	// 2026-12-22, "remove graphics style and create full improve" (realistic
+	// 3D). False: the engine's own picture -- no tones pass, no film pins, no
+	// impact frame and no speed lines. The hit shock, HAWK FIST's fire and
+	// the System's effects stay. True: the dark anime, as before.
+	constexpr bool bAnimeStyle = false;
+
 #if defined(SAUD_HARNESS)
 	using SaudChar = char;
 #else
@@ -122,6 +128,24 @@ namespace SaudAnime
 		constexpr const SaudChar* MarkDepth = SAUD_TEXT("MarkDepth");
 		constexpr const SaudChar* MarkScale = SAUD_TEXT("MarkScale");
 		constexpr const SaudChar* MarkSeed = SAUD_TEXT("MarkSeed");
+		/** The shock (2026-12-22): what a clean blow throws -- its age in
+		    real seconds (< 0: none), its tier (SaudAnime::Shock), whether it
+		    is a burning punch's, where the contact is on the screen (0..1 of
+		    the viewport, Y down), the blow's direction there (unit, aspect
+		    applied), how deep and how big a figure pixel is, its seed, and
+		    the ground under the man hit. */
+		constexpr const SaudChar* ShockAge = SAUD_TEXT("ShockAge");
+		constexpr const SaudChar* ShockTier = SAUD_TEXT("ShockTier");
+		constexpr const SaudChar* ShockEmber = SAUD_TEXT("ShockEmber");
+		constexpr const SaudChar* ShockX = SAUD_TEXT("ShockX");
+		constexpr const SaudChar* ShockY = SAUD_TEXT("ShockY");
+		constexpr const SaudChar* ShockDirX = SAUD_TEXT("ShockDirX");
+		constexpr const SaudChar* ShockDirY = SAUD_TEXT("ShockDirY");
+		constexpr const SaudChar* ShockDepth = SAUD_TEXT("ShockDepth");
+		constexpr const SaudChar* ShockScale = SAUD_TEXT("ShockScale");
+		constexpr const SaudChar* ShockSeed = SAUD_TEXT("ShockSeed");
+		constexpr const SaudChar* ShockFootX = SAUD_TEXT("ShockFootX");
+		constexpr const SaudChar* ShockFootY = SAUD_TEXT("ShockFootY");
 		/** Saud's power-up (2026-10-03, the System's style): the aura's
 		    strength (FPower::Level, 0 none), where his middle is on the
 		    screen (viewport fraction, Y down), how deep (cm) and one figure
@@ -218,6 +242,32 @@ namespace SaudAnime
 	constexpr float WoundSeconds = 0.30f;
 	constexpr float WoundHold = Frame;
 
+	/** The shock (2026-12-22, "make fighting hits and super hits full highest
+	    quality and motion and vfx"): what a clean blow throws off the point
+	    of contact, by its tier. Light: a fan of sparks along the blow.
+	    Heavy (a heavy hit or a knockdown): more of them and a ring. Super
+	    (the rage finisher, or a burning HAWK FIST punch): sparks all round,
+	    two rings, and a ring and dust on the ground under the man hit.
+	    Blocks and parries throw nothing: nothing landed. Its lengths are
+	    the look's (Tools/look/anime_look.py, SHOCK_S, checked). */
+	namespace Shock
+	{
+		constexpr int None = 0;
+		constexpr int Light = 1;
+		constexpr int Heavy = 2;
+		constexpr int Super = 3;
+		constexpr float LightSeconds = 0.25f;
+		constexpr float HeavySeconds = 0.42f;
+		constexpr float SuperSeconds = 0.75f;
+		/** How long a super hit's speed lines stay: longer than a knockdown's. */
+		constexpr float SuperSpeedSeconds = 0.60f;
+
+		inline float Seconds(int Tier)
+		{
+			return Tier >= Super ? SuperSeconds : (Tier == Heavy ? HeavySeconds : (Tier == Light ? LightSeconds : 0.f));
+		}
+	}
+
 	/** What one blow asks of the picture. */
 	struct FBlowLook
 	{
@@ -225,6 +275,7 @@ namespace SaudAnime
 		float SpeedSeconds = 0.f;   // how long the speed lines stay
 		float MarkLife = 0.f;       // MarkSeconds, or 0: no mark
 		float WoundAmp = 0.f;       // 1 when the player is the one hit, or 0
+		int ShockTier = Shock::None;   // what it throws off the contact
 	};
 
 	/** Heavy clean hit: one frame of ink and the System's cerise, a mark where
@@ -234,9 +285,11 @@ namespace SaudAnime
 	    is the reversal; no mark (nothing landed). Light hits and blocks:
 	    nothing, so the big ones stay big. The wound only when the man hit is
 	    the player (bVictimIsPlayer; defaulted so a caller that does not say
-	    never wounds). */
+	    never wounds). Every clean blow throws a shock by its tier; a super
+	    hit (bSuper: the rage finisher landing clean) is a knockdown's cut
+	    whatever it does to him, with longer speed lines and the full shock. */
 	inline FBlowLook ForBlow(bool bHeavy, bool bBlocked, bool bParried, bool bKnockdown,
-	                         bool bVictimIsPlayer = false)
+	                         bool bVictimIsPlayer = false, bool bSuper = false)
 	{
 		FBlowLook L;
 		if (bParried)
@@ -249,18 +302,27 @@ namespace SaudAnime
 		{
 			return L;
 		}
-		if (bKnockdown)
+		if (bSuper)
+		{
+			L.Impact = {2.f * Frame, false, true, ETone::System};
+			L.SpeedSeconds = Shock::SuperSpeedSeconds;
+			L.ShockTier = Shock::Super;
+		}
+		else if (bKnockdown)
 		{
 			L.Impact = {2.f * Frame, false, true, ETone::System};
 			L.SpeedSeconds = 0.45f;
+			L.ShockTier = Shock::Heavy;
 		}
 		else if (bHeavy)
 		{
 			L.Impact = {Frame, false, false, ETone::System};
 			L.SpeedSeconds = 0.30f;
+			L.ShockTier = Shock::Heavy;
 		}
 		else
 		{
+			L.ShockTier = Shock::Light;
 			return L;   // a light hit
 		}
 		L.MarkLife = MarkSeconds;
@@ -290,10 +352,23 @@ namespace SaudAnime
 		int MarkSerial = 0;          // one more for every mark: its seed
 		float WoundAmp = 0.f;
 		float WoundElapsed = 0.f;
+		int ShockTier = Shock::None;
+		float ShockElapsed = 0.f;
+		bool bShockEmber = false;
+		int ShockSerial = 0;         // one more for every shock: its seed
 		float Clock = 0.f;
 
 		void Add(const FBlowLook& L)
 		{
+			// a smaller shock never replaces a bigger one still running: a
+			// jab after the finisher does not cut the finisher's rings off
+			if (L.ShockTier > Shock::None && (ShockAge() < 0.f || L.ShockTier >= ShockTier))
+			{
+				ShockTier = L.ShockTier;
+				ShockElapsed = 0.f;
+				bShockEmber = false;
+				ShockSerial = (ShockSerial + 1) % 997;
+			}
 			const float Left = Impact.Seconds - ImpactElapsed;
 			if (L.Impact.Seconds > 0.f && L.Impact.Seconds >= Left)
 			{
@@ -325,6 +400,7 @@ namespace SaudAnime
 			SpeedElapsed = FMath::Min(SpeedElapsed + RealSeconds, SpeedTotal);
 			MarkElapsed = FMath::Min(MarkElapsed + RealSeconds, MarkTotal);
 			WoundElapsed = FMath::Min(WoundElapsed + RealSeconds, WoundSeconds);
+			ShockElapsed = FMath::Min(ShockElapsed + RealSeconds, Shock::Seconds(ShockTier));
 		}
 
 		/** A burning HAWK FIST punch: the impact frame this same blow just
@@ -339,6 +415,37 @@ namespace SaudAnime
 			{
 				Impact.Tone = ETone::Ember;
 			}
+			// ... and the shock the same blow just threw is a super hit's, in
+			// the fire's colours. A blocked burning punch threw none.
+			if (ShockTier > Shock::None && ShockElapsed <= 0.f)
+			{
+				ShockTier = Shock::Super;
+				bShockEmber = true;
+			}
+		}
+
+		/** Seconds since the shock was thrown, in real time; -1 when there
+		    is none. */
+		float ShockAge() const
+		{
+			return ShockTier > Shock::None && ShockElapsed < Shock::Seconds(ShockTier) ? ShockElapsed : -1.f;
+		}
+
+		/** Its tier, as MPC_Anime.ShockTier: 0 when none. */
+		float ShockTierValue() const
+		{
+			return ShockAge() >= 0.f ? static_cast<float>(ShockTier) : 0.f;
+		}
+
+		float ShockEmberValue() const
+		{
+			return ShockAge() >= 0.f && bShockEmber ? 1.f : 0.f;
+		}
+
+		/** New sparks for every shock. */
+		float ShockSeed() const
+		{
+			return static_cast<float>(ShockSerial);
 		}
 
 		/** 1 while the impact frame is up, 0 otherwise: it is a cut, not a

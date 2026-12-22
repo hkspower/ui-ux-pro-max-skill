@@ -962,6 +962,173 @@ def blend_k(t, su, ac, rc):
     return 1.0 - ease(min(1.0, max(0.0, (t - su - ac) / rc))) if rc > 0 else 0.0
 
 
+# ------------------------------------------------ how a strike is thrown
+# 2026-12-22 ("make fighting hits and super hits full highest quality").
+# Until then a strike was ONE number: blend_k() took the guard to the
+# strike's shape and back, and the feet, the hips, the chest, the lean and
+# the fist all moved on it together -- measured on Saud's clips, the hips,
+# the chest and the fist were half way to contact within 0.1 frame of each
+# other, nothing turned away first, the kick made 3 % of its travel in its
+# last frame (the ease's own slow end) and nothing went past contact.
+#
+# The timing and the contact pose are still the browser's: every channel is
+# 0 at the start, 1 at the contact frame and 0 at the end, so the frame the
+# hitbox opens on is the frame the old clips had. What is new is between:
+#
+#   hips    the legs' aims and the pelvis's twist -- first
+#   chest   the spine's aims, twist and lean, the hand that covers -- next
+#   limb    the fist or the foot -- last, on a curve that is still
+#           accelerating when it arrives (the snap)
+#
+# each wound the other way first by the strike's own share (FEEL's wind;
+# the hips go back and down with it), the body carried a little PAST its
+# contact while the strike is active and into the recovery (drive; an arc
+# -- a hook, a kick -- carries its limb on too, `through`; a straight punch
+# stays on the chin), and the limb home before the body is.
+#
+# A startup is 2-5 frames at 30 a second, so the wind-up is sized by it: a
+# jab has none, and the finisher's is the deepest. FEEL's numbers are this
+# build's judgement, not the browser's.
+#           wind   drive  through  sink(m)  back(m)
+FEEL = {
+    "Jab":     (0.00, 0.04, 0.00, 0.000, 0.000),
+    "Cross":   (0.16, 0.08, 0.00, 0.006, 0.014),
+    "Hook":    (0.24, 0.12, 0.10, 0.010, 0.024),
+    "Kick":    (0.26, 0.10, 0.08, 0.022, 0.012),
+    "Knee":    (0.18, 0.06, 0.05, 0.022, 0.012),
+    "Special": (0.34, 0.10, 0.00, 0.060, 0.000),
+}
+# the limb's curve into contact, u ** WHIP: a fist's is sharper than a leg's
+# (at 1.8 a round kick's foot made 81 cm in its last frame, 24 m/s)
+WHIP = {"lead_arm": 1.8, "rear_arm": 1.8, "rear_leg": 1.5}
+# the finisher's turn: this far the other way first, then round
+SPIN_WIND = math.radians(16.0)
+SPIN_SLOW = 2.2         # how hard the turn slows after its contact (1 is linear)
+HIPS_CHAIN = ("thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "twist:pelvis")
+LIMB_BONES = {"lead_arm": ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "palm_l"),
+              "rear_arm": ("clavicle_r", "upperarm_r", "lowerarm_r", "hand_r", "palm_r"),
+              "rear_leg": ("thigh_r", "calf_r", "foot_r")}
+TWIST_CHANNEL = {"pelvis": (1.0, 0.0), "spine_01": (0.5, 0.5)}      # (hips, chest) shares; the rest are the chest's
+
+
+def _wind_until(tc):
+    """The share of the startup the wind-up takes: its peak on the first
+    frame after the guard, whatever the startup's length."""
+    n = max(1.0, tc * FPS)
+    return min(0.60, 1.8 / n)
+
+
+def strike_curves(t, su, ac, rc, tc, move):
+    """Where each part of the body is at t seconds into a strike: a dict of
+    hips, chest and limb (0 the guard, 1 the contact pose; under 0 wound
+    back, over 1 carried through) and load (0-1, the wind-up alone, for the
+    hips' sink and shift). `tc` is the contact FRAME's time -- the frame
+    DT_Attacks' startup rounds to -- and on it every channel is exactly
+    what blend_k was there (1, or 0.989-0.995 where the frame falls a hair
+    before the startup ends): the contact pose is the old clips' to the
+    bone, so every pair still lands where it did.
+
+    --bite: "no_sequence" (all three on the limb's curve), "no_windup",
+    "slow_snap" (the limb on the old ease), "let_go" (a punch falls off the
+    chin while it is active), "no_drive", "slow_hand" (the limb comes home
+    with the hips), and "one_curve": blend_k for everything, the clips as
+    they were before 2026-12-22."""
+    if "one_curve" in SABOTAGE:
+        k = blend_k(t, su, ac, rc)
+        return dict(hips=k, chest=k, limb=k, load=0.0)
+    wind, drive, through, _sink, _back = FEEL.get(move, (0.0, 0.0, 0.0, 0.0, 0.0))
+    if "no_windup" in SABOTAGE:
+        wind = 0.0
+    if "no_drive" in SABOTAGE:
+        drive = through = 0.0
+    end = max(tc, su + ac)
+    arrive = blend_k(tc, su, ac, rc)
+    if t < tc:
+        out = _startup_curves(t / tc, tc, wind, move)
+        return {n: (v * arrive if n != "load" else v) for n, v in out.items()}
+    if t < end:
+        w = (t - tc) / (end - tc)
+        push = math.sin(0.5 * math.pi * w)
+        limb = arrive + (1.0 + through - arrive) * push
+        if "let_go" in SABOTAGE:
+            limb = arrive * (1.0 - 0.5 * w)
+        body = arrive + (1.0 + drive - arrive) * push
+        return dict(hips=body, chest=body, limb=limb, load=0.0)
+    v = min(1.0, max(0.0, (t - end) / rc)) if rc > 0 else 1.0
+    back = 0.72 if "slow_hand" not in SABOTAGE else 1.0
+    return dict(hips=(1.0 + drive) * (1.0 - ease(v)),
+                chest=(1.0 + drive) * (1.0 - ease((v - 0.08) / 0.92)),
+                limb=(1.0 + through) * (1.0 - ease(v / back)), load=0.0)
+
+
+def _startup_curves(u, tc, wind, move):
+    """strike_curves' startup, u from 0 at the guard to 1 at the contact
+    frame."""
+    uw = _wind_until(tc) if wind else 0.0
+    load = math.sin(math.pi * u / uw) if (uw and u < uw) else 0.0
+    h0 = 0.5 * uw                       # the hips start for the target as the wind-up peaks
+    l0 = h0 + 0.15
+    limb = max(0.0, (u - l0) / (1.0 - l0)) ** WHIP.get(MOVES.get(move, (0, 0, 0, 0, None))[4], 1.8)
+    if "slow_snap" in SABOTAGE:
+        limb = ease(u)
+    if "no_sequence" in SABOTAGE:
+        return dict(hips=limb - wind * load, chest=limb - wind * load, limb=limb, load=load)
+    hips = ease((u - h0) / (0.82 - h0)) - wind * load
+    # the chest is still turning when the blow lands (half the ease,
+    # half a curve that arrives at speed): on the ease alone the last
+    # frame before contact was its slowest
+    pc = max(0.0, min(1.0, (u - h0 - 0.10) / (1.0 - h0 - 0.10)))
+    chest = 0.5 * ease(pc) + 0.5 * pc * pc - 0.7 * wind * load
+    return dict(hips=hips, chest=chest, limb=limb, load=load)
+
+
+def channel_aims(base, strike, cv, limb, stance):
+    """aims_at(), a channel at a time: the striking limb's bones on cv's
+    limb, the legs and the stance's blade on its hips, the rest on its
+    chest."""
+    # the wind-up is the twist, the lean and the hips' load, never a shape
+    # run backwards: a kick's support leg aimed at -0.26 of the way to its
+    # kicking pose bent 10 cm deeper and put the other foot under the floor
+    a_h = aims_at(base, strike, max(0.0, cv["hips"]), stance)
+    a_c = aims_at(base, strike, max(0.0, cv["chest"]), stance)
+    a_l = aims_at(base, strike, max(0.0, cv["limb"]), stance)
+    mine = LIMB_BONES.get(limb, ())
+    return {n: (a_l if n in mine else a_h if n in HIPS_CHAIN else a_c)[n] for n in base}
+
+
+def channel_twist(twist, cv):
+    out = {}
+    for nm, amt in twist.items():
+        wh, wc = TWIST_CHANNEL.get(nm, (0.0, 1.0))
+        out[nm] = amt * (wh * cv["hips"] + wc * cv["chest"])
+    return out
+
+
+def spin_angle(c, t):
+    """How far a spinning strike has turned at t seconds. The browser's one
+    turn over the clip, and at the contact frame exactly where the browser's
+    linear turn has it -- but wound the other way first (SPIN_WIND), fastest
+    into the contact, and slowing after it to the whole turn, landed.
+    --bite "spin_linear": the turn linear, as before 2026-12-22;
+    "spin_none": no turn at all."""
+    turns = MOVES.get(c["move"], (0, 0, 0, 0.0, None))[3]
+    if not turns or "spin_none" in SABOTAGE:
+        return 0.0
+    T = c["seconds"]
+    whole = turns * 2.0 * math.pi
+    if "spin_linear" in SABOTAGE or "one_curve" in SABOTAGE or c.get("contact", -1) <= 0:
+        return whole * (t / T)
+    tc = c["contact"] / float(FPS)
+    at_contact = whole * tc / T
+    if t < tc:
+        u, uw = t / tc, _wind_until(tc)
+        if u < uw:
+            return -SPIN_WIND * math.sin(math.pi * u / uw) * (0.0 if "no_windup" in SABOTAGE else 1.0)
+        return at_contact * ((u - uw) / (1.0 - uw)) ** 2
+    w = min(1.0, (t - tc) / (T - tc))
+    return at_contact + (whole - at_contact) * (1.0 - (1.0 - w) ** SPIN_SLOW)
+
+
 def slerp_aim(a, b, k):
     """Between two directions, along the sphere. A straight lerp would drag
     the limb through the middle and slow it at the ends -- visible on a hook,
@@ -1140,7 +1307,14 @@ def strike_frame(au, g, aims, lean, twist, planted, lift=(0.0, 0.0, 0.0), hand_a
             au.leg(s, au.planted(s, yaw, g), pole, roll)
             rolls[s] = roll
         else:
-            au.leg(s, fk["foot_" + s], pole)
+            m = fk["foot_" + s]
+            under = g["ball_" + s].z - fk["ball_" + s].z
+            if under > 0.0 and "plant" not in SABOTAGE:
+                # a foot that is not planted is still not under the floor:
+                # as the hips load down before a spin, the leg bends
+                from mathutils import Matrix
+                m = Matrix.Translation((0.0, 0.0, under)) @ m
+            au.leg(s, m, pole)
             rolls[s] = 0.0
     drop = au.settle(list(planted))
     fk = au.read()
@@ -1184,9 +1358,13 @@ def author_strike(au, c, S):
         tuck_local = Vector(((1.0 if cs == "l" else -1.0) * 0.09, -0.07, 0.15))
         tuck = (cs, g_local, tuck_local)
 
-    def pose(k, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None):
-        return strike_frame(au, g, aims_at(guard, strike, k, c["stance"]), tip * k,
-                            {nm: amt * k for nm, amt in twist.items()}, planted, lift, hand_at, spin,
+    def pose(k, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None, planted=planted):
+        """One frame at k -- a number moves every part together (the guard
+        at 0, the contact pose at the fighter's amp), a dict of hips, chest
+        and limb moves each on its own (strike_curves)."""
+        cv = k if isinstance(k, dict) else dict(hips=k, chest=k, limb=k)
+        return strike_frame(au, g, channel_aims(guard, strike, cv, limb, c["stance"]), tip * cv["chest"],
+                            channel_twist(twist, cv), planted, lift, hand_at, spin,
                             carry=cover)
 
     ends, bend = None, None
@@ -1218,22 +1396,36 @@ def author_strike(au, c, S):
             k = 0.0
             ph = 2.0 * math.pi * t / c["seconds"]
             lift = (math.sin(ph) * 0.9 * PX, 0.0, (math.cos(ph) - 1.0) * IDLE_PX * PX)
+            cv = dict(hips=0.0, chest=0.0, limb=0.0, load=0.0)
         else:
-            k = blend_k(t, c["su"], c["ac"], c["rc"]) * c["amp"]
-        hand_at = {striker: ends[0].lerp(ends[1], k / c["amp"])} if ends else {}
+            cv = strike_curves(t, c["su"], c["ac"], c["rc"], c["contact"] / float(FPS), c["move"])
+            # the load: the hips down, and back onto the rear foot (a leg
+            # strike's are put over its support foot by strike_frame, so
+            # its load is the sink alone)
+            _w, _d, _th, sink, back = FEEL.get(c["move"], (0, 0, 0, 0.0, 0.0))
+            lift = (0.0, back * cv["load"], -sink * cv["load"])
+        k = {n: cv[n] * c["amp"] for n in ("hips", "chest", "limb")}
+        # a straight punch's fist never leaves its line, nor goes past the
+        # chin on it: the body drives through behind a fist that stays
+        hand_at = {striker: ends[0].lerp(ends[1], max(0.0, min(1.0, cv["limb"])))} if ends else {}
         if bend is not None:
-            hand_at[striker] = (lambda fk, w=k / c["amp"]: fk["hand_r"].translation + bend * w)
+            hand_at[striker] = (lambda fk, w=cv["limb"]: fk["hand_r"].translation + bend * w)
         if tuck:
             cs_, gl, tl = tuck
-            w = min(1.0, k / c["amp"])
+            w = max(0.0, min(1.0, cv["chest"]))
             hand_at[cs_] = (lambda fk, w=w: fk["head_m"] @ gl.lerp(tl, w))
         hand_at = hand_at or None
-        spin = (g["ball_l"], turns * 2.0 * math.pi * (t / c["seconds"])) if turns else None
-        loc, world, rolls, drop, _fk = pose(k, lift, hand_at, spin)
+        spin = (g["ball_l"], spin_angle(c, t)) if turns else None
+        # a kick's own foot is on the floor until it leaves it: through the
+        # load both feet are planted (a spin's is not -- the turn takes it)
+        now = planted
+        if limb == "rear_leg" and not turns and c["kind"] == "strike" and cv["limb"] <= 0.0 and f < c["contact"]:
+            now = list(SIDES)
+        loc, world, rolls, drop, _fk = pose(k, lift, hand_at, spin, planted=now)
         frames.append((loc, world))
         drops.append(drop)
-        for s in planted:
-            plant[s][f] = (g["ball_" + s].copy(), rolls[s])
+        for s in now:
+            plant.setdefault(s, {})[f] = (g["ball_" + s].copy(), rolls[s])
     c["plant"] = plant
     c["drop_cm"] = max(drops) * 100.0
     c["line"] = (striker, ends) if ends else None
@@ -3117,6 +3309,179 @@ def turn_check(c, rig, act, by_name, fails):
                 c["name"], c["pivot_ends_cm"][1], k1 + 1))
 
 
+# ------------------------------------------------- how a strike is thrown
+# 2026-12-22, "make fighting hits and super hits full highest quality":
+# what a strike does between its guard and its contact, measured on the
+# baked bones. strike_quality() fills c["q"]; quality_check() holds it.
+def chest_yaw(rig, f):
+    """Which way the chest faces on frame f: spine_03's own forward (its
+    rest pose's -Y), flattened, degrees from -Y, + toward +X (his left)."""
+    import bpy
+    from mathutils import Vector
+    bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+    b = rig.pose.bones["spine_03"]
+    local_fwd = b.bone.matrix_local.to_3x3().inverted() @ Vector((0.0, -1.0, 0.0))
+    fwd = (rig.matrix_world.to_3x3() @ b.matrix.to_3x3()) @ local_fwd
+    return math.degrees(math.atan2(fwd.x, -fwd.y))
+
+
+def _half_time(p, upto):
+    """The (fractional, 0-based) frame a progress curve last crosses a half
+    on its way to 1 at index `upto`."""
+    for i in range(upto - 1, -1, -1):
+        if p[i] < 0.5 <= p[i + 1]:
+            return i + (0.5 - p[i]) / (p[i + 1] - p[i])
+    return 0.0
+
+
+def strike_quality(rig, c):
+    """The numbers quality_check() holds, read off the current action:
+
+      seq          the frame the hips, the chest and the striking limb are
+                   each half way to their contact (None where the strike
+                   does not turn that part)
+      windup_deg   how far the chest turns AWAY from the blow before it
+      sink_cm      how far the hips sink in the startup (the load)
+      back_cm      how far the hips go back onto the rear foot in it
+      snap         the share of the limb's travel made in the last frame
+                   before contact
+      hold_mm      a straight punch: how far the fist leaves its contact
+                   spot while the strike is active
+      drive_deg    how far the chest turns on PAST its contact angle
+      through_cm   an arc (hook, kick, knee): how far the limb carries on
+                   from its contact spot while the strike is active (it
+                   does not start home until the recovery)
+      retract      half way through the recovery: the limb's share of the
+                   way back, less the chest's
+      travel_cm    the length of the path the limb's tip draws, whole clip
+      spin_*       the finisher: the counter-turn before it, the turn by
+                   the last frame, and the frame its fastest step ends on
+    """
+    import bpy
+    N, cf = c["frames"], c["contact"]
+    tip = TIP[c["limb"]]
+
+    def at(f, bone):
+        bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+        return (rig.matrix_world @ rig.pose.bones[bone].matrix).translation.copy()
+
+    def unwrapped(fn):
+        out, prev = [0.0], fn(rig, 1)
+        for f in range(2, N + 1):
+            cur = fn(rig, f)
+            out.append(out[-1] + wrap180(cur - prev))
+            prev = cur
+        return out
+
+    spin = [math.degrees(spin_angle(c, f / float(FPS))) for f in range(N)]
+    hips = [a - b for a, b in zip(unwrapped(body_yaw), spin)]
+    chest = [a - b for a, b in zip(unwrapped(chest_yaw), spin)]
+    tips = [at(f, tip) for f in range(1, N + 1)]
+    pel = [at(f, "pelvis") for f in range(1, N + 1)]
+    q = {}
+    last_active = min(N - 1, max(cf, int(math.ceil((c["su"] + c["ac"]) * FPS - 1e-6)) - 1))
+    turning = MOVES[c["move"]][3] != 0.0
+    d = tips[cf] - tips[0]
+    tp = [(p - tips[0]).dot(d) / max(d.length_squared, 1e-12) for p in tips]
+    hp = [h / hips[cf] for h in hips] if abs(hips[cf]) > 3.0 else None
+    cp = [h / chest[cf] for h in chest] if abs(chest[cf]) > 3.0 else None
+    if not turning:
+        q["seq"] = (_half_time(hp, cf) if hp else None, _half_time(cp, cf) if cp else None, _half_time(tp, cf))
+        q["snap"] = tp[cf] - tp[cf - 1]
+        if cp:
+            q["windup_deg"] = max(0.0, -min(cp[:cf + 1])) * abs(chest[cf])
+            q["drive_deg"] = (max(cp[cf:min(N, last_active + 4)]) - 1.0) * abs(chest[cf])
+        q["back_cm"] = (max(p.y for p in pel[:cf + 1]) - pel[0].y) * 100.0
+        if c["move"] in LINE:
+            q["hold_mm"] = max((tips[f] - tips[cf]).length for f in range(cf, last_active + 1)) * 1000.0
+        else:
+            q["through_cm"] = max((tips[f] - tips[cf]).length for f in range(cf, last_active + 1)) * 100.0
+        fr = min(N - 1, last_active + max(1, int(round(0.5 * c["rc"] * FPS))))
+        q["retract"] = ((1.0 - tp[fr]) - (1.0 - cp[fr])) if cp else None
+    q["sink_cm"] = (pel[0].z - min(p.z for p in pel[:cf + 1])) * 100.0
+    q["travel_cm"] = sum((tips[i + 1] - tips[i]).length for i in range(N - 1)) * 100.0
+    if turning:
+        whole = unwrapped(body_yaw)
+        way = 1.0 if spin[cf] >= 0 else -1.0
+        q["spin_wind_deg"] = max(0.0, -min(way * a for a in whole[:cf + 1]))
+        q["spin_end_deg"] = way * whole[-1]
+        steps = [way * (whole[i + 1] - whole[i]) for i in range(N - 1)]
+        q["spin_peak"] = (steps.index(max(steps)) + 1, max(steps), sum(steps) / len(steps))
+    return q
+
+
+# What quality_check() wants, and from which strikes: a move's startup in
+# frames decides what it has room for (a jab is two frames; it snaps and
+# nothing else).
+# (beside each: Saud's clips as they were / as they are, 2026-12-22)
+Q_SEQ_HIPS = 0.25       # frames the hips are half way before the chest is (0.07, 0.08, 0.01 / 0.47, 0.54, 0.45)
+Q_SEQ_HIPS_OF = ("Cross", "Hook", "Kick")
+Q_SEQ_LIMB = 0.12       # frames the chest is half way before the limb is (-0.10, -0.11 / 0.24, 0.50)
+Q_SEQ_LIMB_OF = ("Cross", "Kick")       # a hook's fist is carried by the chest, a jab is two frames
+# the share of the limb's travel in its last frame before contact
+# (52, 21, 1, 3, 7 % / 78, 80, 31, 30, 36 %)
+# -- every set: the old clips 51-52, 21, -3..4, 3, 7; the new 78-79, 80, 11-31, 28-30, 35-36
+Q_SNAP = {"Jab": 0.65, "Cross": 0.50, "Hook": 0.08, "Kick": 0.20, "Knee": 0.20}
+Q_WINDUP = {"Cross": 3.0, "Hook": 6.0, "Kick": 5.0}             # degrees the chest turns away first
+Q_SINK = {"Knee": 0.4, "Kick": 0.4, "Special": 3.0}             # cm the hips load down first (the old clips 0.0-0.1;
+                                                                # the new 0.6 on the boxer's straight legs to 2.2, the finisher 5.9)
+Q_BACK = {"Cross": 0.8, "Hook": 1.5}                            # cm the hips go back onto the rear foot first
+Q_HOLD_MM = 6.0         # a straight punch stays on the chin while it is active
+Q_DRIVE = {"Cross": 2.0, "Hook": 3.0, "Kick": 2.0}              # degrees the chest turns on past contact
+Q_THROUGH = {"Hook": 2.0, "Kick": 3.0}                          # cm the limb carries on past contact
+Q_RETRACT = 0.10        # a straight punch's fist is this much further home than the chest, half way
+                        # through the recovery (-0.03..-0.08 / +0.21..+0.37; a hook's is not held to it:
+                        # its fist is measured along a chord its arc leaves, -0.15..+0.07)
+Q_SPIN_WIND = 8.0       # degrees the finisher turns the other way first
+Q_SPIN_END = 350.0      # degrees it has turned by its last frame (a whole turn, landed)
+
+
+def quality_check(c, q, fails):
+    name, mv = c["name"], c["move"]
+    if "seq" in q:
+        h, ch, t = q["seq"]
+        if mv in Q_SEQ_HIPS_OF and h is not None and ch is not None and ch - h < Q_SEQ_HIPS:
+            fails.append("%s: the hips do not lead the chest -- half way at frame %.2f against %.2f, want %.2f sooner" % (
+                name, h, ch, Q_SEQ_HIPS))
+        if mv in Q_SEQ_LIMB_OF and ch is not None and t - ch < Q_SEQ_LIMB:
+            fails.append("%s: the chest does not lead the %s -- half way at frame %.2f against %.2f, want %.2f sooner" % (
+                name, "fist" if c["limb"] != "rear_leg" else "leg", ch, t, Q_SEQ_LIMB))
+        if mv in Q_SNAP and q["snap"] < Q_SNAP[mv]:
+            fails.append("%s: no snap into contact -- %.0f %% of the travel in the last frame, want %.0f" % (
+                name, q["snap"] * 100, Q_SNAP[mv] * 100))
+    if mv in Q_WINDUP and q.get("windup_deg", 0.0) < Q_WINDUP[mv]:
+        fails.append("%s: no wind-up -- the chest turns %.1f deg away before the blow, want %.1f" % (
+            name, q.get("windup_deg", 0.0), Q_WINDUP[mv]))
+    if mv in Q_SINK and q["sink_cm"] < Q_SINK[mv]:
+        fails.append("%s: no load -- the hips sink %.1f cm before the blow, want %.1f" % (name, q["sink_cm"], Q_SINK[mv]))
+    if mv in Q_BACK and q.get("back_cm", 0.0) < Q_BACK[mv]:
+        fails.append("%s: no weight on the rear foot -- the hips go back %.1f cm before the blow, want %.1f" % (
+            name, q.get("back_cm", 0.0), Q_BACK[mv]))
+    if "hold_mm" in q and q["hold_mm"] > Q_HOLD_MM:
+        fails.append("%s: the fist lets go of the chin -- %.1f mm off its contact while the strike is active" % (
+            name, q["hold_mm"]))
+    if mv in Q_DRIVE and q.get("drive_deg", 0.0) < Q_DRIVE[mv]:
+        fails.append("%s: no drive through -- the chest turns %.1f deg past its contact, want %.1f" % (
+            name, q.get("drive_deg", 0.0), Q_DRIVE[mv]))
+    if mv in Q_THROUGH and q.get("through_cm", 0.0) < Q_THROUGH[mv]:
+        fails.append("%s: no follow-through -- the limb carries %.1f cm past its contact, want %.1f" % (
+            name, q.get("through_cm", 0.0), Q_THROUGH[mv]))
+    if q.get("retract") is not None and mv in LINE and q["retract"] < Q_RETRACT:
+        fails.append("%s: the hand comes back no sooner than the body -- %+.2f ahead of the chest half way home, want %.2f" % (
+            name, q["retract"], Q_RETRACT))
+    if "spin_wind_deg" in q:
+        if q["spin_wind_deg"] < Q_SPIN_WIND:
+            fails.append("%s: the finisher does not load -- it turns %.1f deg the other way first, want %.0f" % (
+                name, q["spin_wind_deg"], Q_SPIN_WIND))
+        if q["spin_end_deg"] < Q_SPIN_END:
+            fails.append("%s: the finisher does not come round -- %.0f deg turned by its last frame, want %.0f" % (
+                name, q["spin_end_deg"], Q_SPIN_END))
+        if abs(q["spin_peak"][0] - c["contact"]) > 1 or q["spin_peak"][1] < 1.5 * q["spin_peak"][2]:
+            fails.append("%s: the finisher is not fastest into its contact -- its fastest step (%.0f deg, the mean %.0f) "
+                         "ends on frame %d, contact is %d" % (name, q["spin_peak"][1], q["spin_peak"][2],
+                                                             q["spin_peak"][0], c["contact"]))
+
+
 def verify(rig, made):
     """Does the motion do what it says, measured on what ships -- the baked
     62 bones, not the rig that posed them.
@@ -3137,6 +3502,17 @@ def verify(rig, made):
     back to the guard; a block puts the fists at the forehead; a hit sends
     the head back, the heavy one further; Down ends on the floor and never
     goes through it; GetUp starts where Down ended and ends in the guard.
+
+    Added 2026-12-22, how a strike is thrown (strike_quality, quality_check,
+    each bitten by a "thrown:" case of --bite): the hips are half way to
+    contact before the chest and the chest before the fist or foot; the
+    chest turns away first and the hips load down and back; the limb snaps
+    into contact; a straight punch stays on the chin while it is active; the
+    body drives on past contact and an arc carries through; the fist is home
+    before the body; and the finisher turns the other way first, is fastest
+    into its contact, comes the whole way round and draws the longest path
+    of any strike its man has. The numbers print as "Q <clip>" lines, before
+    the assertion, so a failing build still shows them.
 
     Added 2026-09-28 with Saud's stance, each bitten the same way: the
     guard IS the stance meant (build_saud.MMA_SPEC through measure_stance,
@@ -3324,8 +3700,7 @@ def verify(rig, made):
             lean = inclination(c["move"])
             if abs(lean) > 0.04:
                 import mathutils
-                turns = MOVES[c["move"]][3]
-                ang = turns * 2.0 * math.pi * (c["contact"] / float(FPS)) / c["seconds"]
+                ang = spin_angle(c, c["contact"] / float(FPS))
                 rel_g = at(1, "head") - at(1, "pelvis")
                 rel_c = mathutils.Matrix.Rotation(-ang, 3, "Z") @ (at(c["contact"] + 1, "head") - at(c["contact"] + 1, "pelvis"))
                 went = (rel_g.y - rel_c.y) * 100.0          # + is forward
@@ -3368,6 +3743,10 @@ def verify(rig, made):
                 c["line_mm"] = off * 1000.0
                 if off > 0.005:
                     fails.append("%s: the fist runs %.1f cm off the straight line to its target" % (c["name"], off * 100))
+            # ---- how it is thrown (2026-12-22): sequenced from the floor,
+            # wound up, snapped, driven through and brought back
+            c["q"] = strike_quality(rig, c)
+            quality_check(c, c["q"], fails)
         elif c["kind"] == "walk":
             ground = min(at(1, "ball_l").z, at(1, "ball_r").z)
             for s in SIDES:
@@ -3450,8 +3829,33 @@ def verify(rig, made):
     rig.animation_data.action = None
     H.verify(rig, made, fails)
     H.give_check(made, fails)
-    assert not fails, "the motion does not move:\n  " + "\n  ".join(fails)
     strikes = [c for c, _a, _f in made if c["kind"] == "strike"]
+    # the finisher is the biggest move a man has: its tip draws a longer
+    # path than any other strike of his
+    for c in strikes:
+        if c["move"] == "Special" and "q" in c:
+            for o in strikes:
+                if o["boss"] == c["boss"] and o is not c and "q" in o and o["q"]["travel_cm"] * 1.5 > c["q"]["travel_cm"]:
+                    fails.append("%s: the finisher is not his biggest move -- its tip travels %.0f cm, %s's %.0f (want half again)" % (
+                        c["name"], c["q"]["travel_cm"], o["name"], o["q"]["travel_cm"]))
+    for c in strikes:
+        q = c.get("q")
+        if not q:
+            continue
+        bits = []
+        if "seq" in q:
+            bits.append("half way hips/chest/limb at frames %s" % "/".join("-" if v is None else "%.2f" % v for v in q["seq"]))
+            bits.append("snap %.0f %%" % (q["snap"] * 100))
+        for key, fmt in (("windup_deg", "wind-up %.1f deg"), ("sink_cm", "sink %.1f cm"), ("back_cm", "back %.1f cm"),
+                         ("hold_mm", "hold %.1f mm"), ("drive_deg", "drive %+.1f deg"), ("through_cm", "through %+.1f cm"),
+                         ("retract", "retract %+.2f"), ("travel_cm", "travel %.0f cm"), ("spin_wind_deg", "counter-turn %.1f deg"),
+                         ("spin_end_deg", "turned %.0f deg")):
+            if q.get(key) is not None:
+                bits.append(fmt % q[key])
+        if "spin_peak" in q:
+            bits.append("fastest step %.0f deg ending frame %d" % (q["spin_peak"][1], q["spin_peak"][0]))
+        print("        Q %s: %s" % (c["name"], "; ".join(bits)))
+    assert not fails, "the motion does not move:\n  " + "\n  ".join(fails)
     if strikes:
         print("        every strike travels; the shortest reaches %.0f cm" % min(c["reach_cm"] for c in strikes))
     print("        planted feet: worst slide past the roll's own arc %.1f mm over %d clips" % (
@@ -3708,6 +4112,24 @@ def bite():
         ("dash lean",      "feet_down_dash",  ["A_Saud_Dash_Fwd"],      "lean added"),
         ("swing clears",   "low_swing",       ["A_Saud_Run_Fwd"],       "clears only"),
         ("hips turn",      "still_hips",      ["A_Saud_Run_Fwd"],       "hips turn only"),
+        # how a strike is thrown (2026-12-22): strike_curves, spin_angle,
+        # quality_check
+        ("thrown: hips lead",      "no_sequence", ["A_Saud_Cross", "A_Saud_Hook", "A_Saud_Kick"], "the hips do not lead the chest"),
+        ("thrown: chest leads",    "no_sequence", ["A_Saud_Cross", "A_Saud_Kick"],  "the chest does not lead the"),
+        ("thrown: wind-up",        "no_windup",   ["A_Saud_Cross", "A_Saud_Hook", "A_Saud_Kick"], "no wind-up"),
+        ("thrown: load",           "no_windup",   ["A_Saud_Knee", "A_Saud_Kick"],   "no load"),
+        ("thrown: rear foot",      "no_windup",   ["A_Saud_Cross", "A_Saud_Hook"],  "no weight on the rear foot"),
+        ("thrown: snap",           "slow_snap",   ["A_Saud_Jab", "A_Saud_Cross", "A_Saud_Kick"], "no snap into contact"),
+        ("thrown: held",           "let_go",      ["A_Saud_Jab", "A_Saud_Cross"],   "lets go of the chin"),
+        ("thrown: drive",          "no_drive",    ["A_Saud_Cross", "A_Saud_Hook"],  "no drive through"),
+        ("thrown: follow-through", "no_drive",    ["A_Saud_Hook", "A_Saud_Kick"],   "no follow-through"),
+        ("thrown: hand home",      "slow_hand",   ["A_Saud_Jab", "A_Saud_Cross"],   "comes back no sooner"),
+        ("thrown: finisher loads", "no_windup",   ["A_Saud_Special"],               "the finisher does not load"),
+        ("thrown: finisher sinks", "no_windup",   ["A_Saud_Special"],               "no load"),
+        ("thrown: finisher round", "spin_linear", ["A_Saud_Special"],               "does not come round"),
+        ("thrown: finisher fast",  "spin_linear", ["A_Saud_Special"],               "not fastest into its contact"),
+        ("thrown: finisher big",   "spin_none",   ["A_Saud_Kick", "A_Saud_Special"], "not his biggest move"),
+        ("thrown: as it was",      "one_curve",   ["A_Street_Cross", "A_Boss_Hook", "A_Saqr_Kick"], "do not lead"),
         # the bosses (2026-10-03): a heavier man is moved less by a blow
         ("boss knees",     "knee_fwd_pole", ["A_Boss_Guard", "A_Zayos_Run_Fwd", "A_Saqr_Run_Left"], "its toes"),
         ("boss signature", "no_signature", ["A_Boss_Hook", "A_Saqr_Kick", "A_Zayos_Cross"], "his own strike"),
@@ -3789,7 +4211,7 @@ def bite():
     M.SABOTAGE_HANDS.clear(); M.SABOTAGE_GROUND.clear(); CR.SABOTAGE.clear()
     print("\n%-26s %s" % ("check", "when its mechanism is broken -- and when it is not"))
     for label, ok, msg in results:
-        print("  %-24s %s  %s" % (label, "OK     " if ok else "WRONG  ", msg[:96]))
+        print("  %-30s %s  %s" % (label, "OK     " if ok else "WRONG  ", msg[:96]))
     n = sum(1 for _, ok, _ in results if ok)
     print("  %d of %d as they should be" % (n, len(results)))
     if waiting:

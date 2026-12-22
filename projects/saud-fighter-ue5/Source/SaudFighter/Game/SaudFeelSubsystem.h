@@ -83,6 +83,8 @@ private:
 	void Buzz(const SaudFeel::FBlowFeel& F);
 	/** The profile's vibration switch, and the local player. */
 	APlayerController* PadOwner() const;
+	/** The viewport's width over its height; 16:9 with no viewport. */
+	float ViewportAspect() const;
 	UCameraComponent* FindCamera() const;
 
 	/** The test buzz's effect, made once at runtime (no asset) and

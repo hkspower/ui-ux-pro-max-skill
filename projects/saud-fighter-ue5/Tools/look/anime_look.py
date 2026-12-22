@@ -998,6 +998,58 @@ LOOK = {
     "MARK_HOLD_F": 2,
     "MARK_SPARK_F": 4,
     "MARK_F": 6,
+    # 7e. the shock (2026-12-22, "make fighting hits and super hits full
+    # highest quality and motion and vfx"; SaudAnime::Shock, whose tiers and
+    # lengths are these, checked). Every clean blow throws something now, by
+    # its TIER -- 1 a light hit, 2 a heavy hit or a knockdown, 3 a super hit
+    # (the rage finisher, a burning HAWK FIST punch) -- each a column below:
+    #  - sparks: SHOCK_SPARKS streaks flung from the contact in a fan
+    #    SHOCK_FAN of a turn either side of the blow's own direction on the
+    #    screen (a super's go all round), at SHOCK_SPEED figure px a second
+    #    (each SHOCK_SPEED_MIN..1 of it), dragged SHOCK_DRAG a second and
+    #    falling SHOCK_G; a streak runs from where the spark is back to where
+    #    it was SHOCK_STREAK_S before, SHOCK_W px either side thinning to
+    #    SHOCK_W_END of that as it dies; each lives SHOCK_LIFE of the tier's
+    #    SHOCK_S; SHOCK_ICE of them the System's cream, the rest its cerise;
+    #  - a ring (heavy and super): from SHOCK_RING_R[0] to [1] figure px
+    #    (eased out) over SHOCK_RING_S, its band SHOCK_RING_W px thinning,
+    #    the inner SHOCK_RING_CORE of it cream; a super throws a second one
+    #    SHOCK_RING2_DELAY later, SHOCK_RING2 as wide;
+    #  - the ground (super only): a ring on the floor under the man hit,
+    #    squashed SHOCK_GROUND_SQUASH, to SHOCK_GROUND_R px over
+    #    SHOCK_GROUND_S, and SHOCK_DUST puffs of BONE kicked up off it,
+    #    rising SHOCK_DUST_RISE px and shrinking to nothing.
+    # A burning punch's are the fire's own colours (FIRE's ring and sparks).
+    # Flat, no ink, drawn at SHOCK_A; depth-tested as the mark is
+    # (BURST_BEHIND_CM); before the mark and the cut, so the star stands on
+    # the sparks and an impact frame cuts them with the rest. Real time.
+    "SHOCK_S": (0.25, 0.42, 0.75),
+    "SHOCK_SPARKS": (7, 13, 24),
+    "SHOCK_FAN": (0.16, 0.22, 0.50),
+    "SHOCK_SPEED": (210.0, 250.0, 330.0),
+    "SHOCK_SPEED_MIN": 0.45,
+    "SHOCK_DRAG": 3.4,
+    "SHOCK_G": 300.0,
+    "SHOCK_W": (1.5, 1.9, 2.5),
+    "SHOCK_W_END": 0.35,
+    "SHOCK_STREAK_S": 0.060,
+    "SHOCK_LIFE": (0.55, 1.0),
+    "SHOCK_ICE": 0.40,
+    "SHOCK_A": 0.92,
+    "SHOCK_RING_S": (0.30, 0.48),                  # heavy, super
+    "SHOCK_RING_R": ((9.0, 58.0), (12.0, 118.0)),
+    "SHOCK_RING_W": (8.0, 1.5),
+    "SHOCK_RING_CORE": 0.40,
+    "SHOCK_RING2_DELAY": 0.09,
+    "SHOCK_RING2": 0.62,
+    "SHOCK_GROUND_S": 0.62,
+    "SHOCK_GROUND_R": (14.0, 140.0),
+    "SHOCK_GROUND_SQUASH": 0.28,
+    "SHOCK_GROUND_W": (9.0, 2.0),
+    "SHOCK_DUST": 10,
+    "SHOCK_DUST_R": (5.0, 11.0),
+    "SHOCK_DUST_RISE": 30.0,
+    "SHOCK_DUST_A": 0.55,
     # 8. HAWK FIST's fire: what the look adds to the browser's drawing
     # (the drawing itself is FIRE, below). The flame is drawn only on
     # pixels this far BEHIND the fist's centre, so the hand itself covers
@@ -1120,6 +1172,17 @@ MPC_SCALARS = (
     ("MarkDepth", 0.0),     # scene depth there, cm
     ("MarkScale", 0.0),     # one figure pixel there, as a share of the viewport's height
     ("MarkSeed", 0.0),      # a new star and new drops every mark
+    # the shock (2026-12-22, SaudAnime::Param): every clean blow's sparks, a
+    # heavy one's ring, a super hit's second ring and ground shock
+    ("ShockAge", -1.0),     # real seconds since the blow landed; < 0: none
+    ("ShockTier", 0.0),     # 1 light, 2 heavy or a knockdown, 3 a super hit
+    ("ShockEmber", 0.0),    # 1: a burning punch's, in the fire's colours
+    ("ShockX", 0.5), ("ShockY", 0.5),          # the contact, 0..1 of the viewport, Y down
+    ("ShockDirX", 1.0), ("ShockDirY", 0.0),    # the blow's direction on the screen, unit, aspect applied
+    ("ShockDepth", 0.0),    # scene depth there, cm
+    ("ShockScale", 0.0),    # one figure pixel there, as a share of the viewport's height
+    ("ShockSeed", 0.0),     # new sparks every blow
+    ("ShockFootX", 0.5), ("ShockFootY", 0.5),  # the ground under the man hit
     # Saud's power-up (2026-10-03, SaudAnime::Param)
     ("Aura", 0.0),          # 0 none, 0.55 rage full, 1 the finisher
     ("AuraX", 0.5), ("AuraY", 0.5),          # his middle, 0..1 of the viewport, Y down
@@ -1162,6 +1225,8 @@ FIRE_PARAMS = ("FireHeat", "FireX", "FireY", "FireDirX", "FireDirY", "FireDepth"
                "BurnAge", "BurnX", "BurnY", "BurnDepth", "BurnScale", "BurnSeed")
 IKVIEW_PARAMS = ("IKView", "IKScale", "IKX0", "IKY0", "IKState0", "IKX1", "IKY1", "IKState1")
 HIT_PARAMS = ("ImpactTone", "Wound", "MarkAge", "MarkX", "MarkY", "MarkDepth", "MarkScale", "MarkSeed")
+SHOCK_PARAMS = ("ShockAge", "ShockTier", "ShockEmber", "ShockX", "ShockY", "ShockDirX", "ShockDirY",
+                "ShockDepth", "ShockScale", "ShockSeed", "ShockFootX", "ShockFootY")
 POWER_PARAMS = ("Aura", "AuraX", "AuraY", "AuraDepth", "AuraScale", "AuraTime",
                 "EyeX0", "EyeY0", "EyeX1", "EyeY1", "EyeDepth", "EyeScale")
 SYS_PARAMS = ("SysPillarAge", "SysBurstAge", "SysBurstHawk", "SysRankAge", "SysQuestAge", "SysFlashAge",
@@ -1182,6 +1247,15 @@ def _f3(v):
 
 
 # --------------------------------------------------------------------- HLSL
+def _realistic():
+    """SaudAnime::bAnimeStyle false (realistic 3D): the built frame material
+    darkens no corners, lifts no levels, has no paper, and draws the hits
+    and the fire of real_fx.py in place of the flat ones. Read from the header, the one switch the game obeys."""
+    h = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Source", "SaudFighter", "Combat", "SaudAnime.h")
+    with open(h, encoding="utf-8") as f:
+        return "bAnimeStyle = false;" in f.read()
+
+
 def _sub(code):
     """LOOK's numbers into a shader body, longest names first so no name is
     eaten by a shorter one it starts with."""
@@ -1205,7 +1279,7 @@ def _sub(code):
         "INK_LIT": _f(L["INK_LIT"]), "INK_SHADOW": _f(L["INK_SHADOW"]),
         "INK_TAPER_LO": _f(L["INK_TAPER_LO"]), "INK_TAPER_HI": _f(L["INK_TAPER_HI"]),
         "BRUSH_PX": _f(L["BRUSH_PX"]), "BRUSH_VAR": _f(L["BRUSH_VAR"]),
-        "GRAIN": _f(L["GRAIN"]), "PAPER": _f(L["PAPER"]), "PAPER_PX": _f(L["PAPER_PX"]),
+        "GRAIN": _f(L["GRAIN"]), "PAPER": _f(0.0 if _realistic() else L["PAPER"]), "PAPER_PX": _f(L["PAPER_PX"]),
         "BONE_D": "BoneD",
         "SPEED_W0": _f(L["SPEED_W0"]), "SPEED_W1": _f(L["SPEED_W1"]), "SPEED_TAPER": _f(L["SPEED_TAPER"]),
         "SPEED_LIGHT_BELOW": _f(L["SPEED_LIGHT_BELOW"]), "SPEED_A_LIGHT": _f(L["SPEED_ALPHA_LIGHT"]),
@@ -1231,8 +1305,9 @@ def _sub(code):
         "CLOUD_DARK": _f3(L["CLOUD_DARK"]), "CLOUD_LIT_DEG": _f(L["CLOUD_LIT_DEG"]), "CLOUD_LIT": _f3(L["CLOUD_LIT"]),
         "CLOUD_EDGE": _f(L["CLOUD_EDGE"]), "CLOUD_RIM": _f(L["CLOUD_RIM"]),
         "CLOUD_FROM_SIN": _f(math.sin(math.radians(L["CLOUD_FROM_DEG"]))), "CLOUD_DRIFT": _f(L["CLOUD_DRIFT"]),
-        "LV_BLACK": _f(L["LV_BLACK"]), "LV_WHITE": _f(L["LV_WHITE"]), "LV_GAMMA": _f(L["LV_GAMMA"]), "LV_RED_KEEP": _f(L["LV_RED_KEEP"]),
-        "VIGNETTE_FROM": _f(L["VIGNETTE_FROM"]), "VIGNETTE_TO": _f(L["VIGNETTE_TO"]), "VIGNETTE": _f(L["VIGNETTE"]),
+        "LV_BLACK": _f(L["LV_BLACK"]), "LV_WHITE": _f(1.0 if _realistic() else L["LV_WHITE"]),
+        "LV_GAMMA": _f(1.0 if _realistic() else L["LV_GAMMA"]), "LV_RED_KEEP": _f(L["LV_RED_KEEP"]),
+        "VIGNETTE_FROM": _f(L["VIGNETTE_FROM"]), "VIGNETTE_TO": _f(L["VIGNETTE_TO"]), "VIGNETTE": _f(0.0 if _realistic() else L["VIGNETTE"]),
         "LINE_FIGHTER": _f(L["LINE_FIGHTER_PX"]), "LINE_WORLD": _f(L["LINE_WORLD_PX"]),
         "DEPTH_EDGE": _f(L["DEPTH_EDGE"]), "NORMAL_EDGE": _f(L["NORMAL_EDGE"]),
         "FIGHTER_EDGE": _f(L["FIGHTER_EDGE_CM"]), "FOLD_MIN": _f(L["FOLD_MIN"]), "FOLD_MAX": _f(L["FOLD_MAX"]),
@@ -1624,6 +1699,9 @@ def hlsl_frame():
        rim, a rank's ring, a gate's flash, the trail; before the mark and
        the cut. A quest's edge glow is drawn after the wound, never on an
        impact frame.
+    7e. The shock (2026-12-22, hlsl_shock()): every clean blow's sparks, a
+       heavy one's ring, a super hit's second ring and ground shock; before
+       the mark and the cut.
     7d. The mark where a heavy blow landed (2026-09-28): an ice needle
        star and the System's cerise drops, before the cut.
     7b. The impact frame cut to exactly two colours: whatever TSR's
@@ -1643,7 +1721,7 @@ def hlsl_frame():
     9. The wound (2026-09-28): a flat, torn blood border when the player
        is hit hard; not on an impact frame.
     8b. Film grain and the page's tooth, not on an impact frame."""
-    return _sub(r"""
+    code = _sub(r"""
 // ---- anime look (frame), generated by Tools/look/anime_look.py -- do not hand-edit
 const float3 LUMA = float3(0.2126, 0.7152, 0.0722);
 // the palette this material draws with, from MPC_Anime (the game fills it
@@ -1687,7 +1765,7 @@ float3 Out = lerp(Lv, S, Imp);
 // (2026-10-07) its darkening tinted per channel: the corners lean
 // plum, the tint's luminance 1 so they are no darker than before
 Out *= 1.0 - VIGNETTE * smoothstep(VIGNETTE_FROM, VIGNETTE_TO, Vr) * (1.0 - Imp) * VIGNETTE_TINT;
-""") + hlsl_fire() + hlsl_power() + hlsl_system() + hlsl_ikview() + _sub(r"""
+""") + hlsl_fire() + hlsl_power() + hlsl_system() + hlsl_ikview() + hlsl_shock() + _sub(r"""
 // 7d. the mark where a heavy blow landed, in units of its radius (MARK_PX
 // figure px, scaled to the man's distance): an ice needle star, full for MARK_HOLD s and shrinking to nothing at MARK_SPARK s, and
 // the System's cerise drops flung out of it and falling, gone at MARK_S s; on the man hit
@@ -1828,6 +1906,22 @@ float Pn = lerp(lerp(Pa, Pb, Pf.x), lerp(Pc, Pd, Pf.x), Pf.y);
 Out = lerp(Out, saturate(Out * (1.0 - PAPER * Pn) + GRAIN * 2.0 * Gn * 4.0 * Lg * (1.0 - Lg)), 1.0 - Imp);
 return Out;
 """)
+    return _real_frame(code) if _realistic() else code
+
+
+def _real_frame(code):
+    """The frame material's code with real_fx.py's effects in place of the
+    flat fire (8), shock (7e) and mark (7d), and the scene read through the
+    blow's air (2026-12-22)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import real_fx
+    read = "float3 S = SceneTextureLookup(GetDefaultSceneTextureUV(Parameters, 14), 14, false).rgb;\n"
+    a, b = code.index("// 7d. the mark"), code.index("// 7b. the cut")
+    code = code[:a] + code[b:]
+    for old, new in ((read, real_fx.hlsl_air()), (hlsl_fire(), real_fx.hlsl_fire()), (hlsl_shock(), real_fx.hlsl_shock())):
+        assert code.count(old) == 1, "the frame material no longer has the piece real_fx.py replaces"
+        code = code.replace(old, new)
+    return code
 
 
 def hlsl_power():
@@ -2064,6 +2158,124 @@ if (IKView > 0.5)
             float RingOn = ((Dk > Ri && Dk < Ro) || (IsHeld > 0.5 && Dk <= DotR)) ? 1.0 : 0.0;
             Out = lerp(Out, InkD, InkOn);
             Out = lerp(Out, IsHeld > 0.5 ? %(HELD)s : %(FREE)s, RingOn);
+        }
+    }
+}
+""" % d
+
+
+def _shock_tier(L):
+    """The shock's per-tier numbers as three columns (light, heavy, super)."""
+    return dict(life=L["SHOCK_S"], n=L["SHOCK_SPARKS"], fan=L["SHOCK_FAN"], speed=L["SHOCK_SPEED"], w=L["SHOCK_W"])
+
+
+def hlsl_shock():
+    """Step 7e of M_Anime_Frame: the shock, in display values, after the IK
+    view and before the mark and the cut. Inputs: the SHOCK_PARAMS, plus D,
+    VUV and Aspect already in scope. In figure pixels about the contact (and
+    the ground under the man hit), scaled by ShockScale; shock_step() is
+    this, line for line."""
+    L = LOOK
+    F = FIRE
+    pick = lambda t: "(ShockTier < 1.5 ? %s : (ShockTier < 2.5 ? %s : %s))" % tuple(_f(v) for v in t)
+    d = {
+        "LIFE": pick(L["SHOCK_S"]), "COUNT": pick(L["SHOCK_SPARKS"]), "FAN": pick(L["SHOCK_FAN"]),
+        "SPEED": pick(L["SHOCK_SPEED"]), "W": pick(L["SHOCK_W"]), "MAXN": str(int(max(L["SHOCK_SPARKS"]))),
+        "SPEED_MIN": _f(L["SHOCK_SPEED_MIN"]), "DRAG": _f(L["SHOCK_DRAG"]), "G": _f(L["SHOCK_G"]),
+        "W_END": _f(L["SHOCK_W_END"]), "STREAK": _f(L["SHOCK_STREAK_S"]),
+        "LIFE0": _f(L["SHOCK_LIFE"][0]), "LIFE1": _f(L["SHOCK_LIFE"][1]), "ICE": _f(L["SHOCK_ICE"]),
+        "A": _f(L["SHOCK_A"]), "BEHIND": _f(L["BURST_BEHIND_CM"]),
+        "RING_S": "(ShockTier < 2.5 ? %s : %s)" % (_f(L["SHOCK_RING_S"][0]), _f(L["SHOCK_RING_S"][1])),
+        "RING_R0": "(ShockTier < 2.5 ? %s : %s)" % (_f(L["SHOCK_RING_R"][0][0]), _f(L["SHOCK_RING_R"][1][0])),
+        "RING_R1": "(ShockTier < 2.5 ? %s : %s)" % (_f(L["SHOCK_RING_R"][0][1]), _f(L["SHOCK_RING_R"][1][1])),
+        "RING_W0": _f(L["SHOCK_RING_W"][0]), "RING_W1": _f(L["SHOCK_RING_W"][1]), "RING_CORE": _f(L["SHOCK_RING_CORE"]),
+        "RING2_DELAY": _f(L["SHOCK_RING2_DELAY"]), "RING2": _f(L["SHOCK_RING2"]),
+        "GROUND_S": _f(L["SHOCK_GROUND_S"]), "GROUND_R0": _f(L["SHOCK_GROUND_R"][0]),
+        "GROUND_R1": _f(L["SHOCK_GROUND_R"][1]), "GROUND_SQ": _f(L["SHOCK_GROUND_SQUASH"]),
+        "GROUND_W0": _f(L["SHOCK_GROUND_W"][0]), "GROUND_W1": _f(L["SHOCK_GROUND_W"][1]),
+        "DUST": str(int(L["SHOCK_DUST"])), "DUST_R0": _f(L["SHOCK_DUST_R"][0]), "DUST_R1": _f(L["SHOCK_DUST_R"][1]),
+        "DUST_RISE": _f(L["SHOCK_DUST_RISE"]), "DUST_A": _f(L["SHOCK_DUST_A"]),
+        "EMBER_HOT": _f3(_rgb(F["SPARK_COL"][0])), "EMBER_PALE": _f3(_rgb(F["SPARK_COL"][1])),
+        "EMBER_RING": _f3(_rgb(F["RING_COL"])),
+    }
+    return r"""
+// 7e. the shock (2026-12-22): what a clean blow throws, by its tier -- 1 a
+// light hit's sparks, 2 a heavy hit's sparks and ring, 3 a super hit's
+// (the finisher, a burning punch) sparks all round, two rings and the
+// ground's shock under the man hit. In figure px about the contact, scaled
+// to his distance; flat, no ink; never on a man well nearer than the one hit.
+if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
+{
+    float Ks = max(ShockScale, 1e-6);
+    float2 Sv = (VUV - float2(ShockX, ShockY)) * float2(Aspect, 1.0) / Ks;       // figure px, y down
+    float Sb = D > ShockDepth - %(BEHIND)s ? 1.0 : 0.0;
+    float3 ShockHot = ShockEmber > 0.5 ? %(EMBER_HOT)s : SystemD;
+    float3 ShockPale = ShockEmber > 0.5 ? %(EMBER_PALE)s : IceD;
+    float3 ShockRing = ShockEmber > 0.5 ? %(EMBER_RING)s : SystemD;
+    // the ground's shock, first (a super hit's): a squashed ring on the floor
+    // under him, and dust kicked up off it
+    if (ShockTier > 2.5 && ShockAge < %(GROUND_S)s)
+    {
+        float2 Gv = (VUV - float2(ShockFootX, ShockFootY)) * float2(Aspect, 1.0) / Ks;
+        float Kg = ShockAge / %(GROUND_S)s;
+        float Rg = lerp(%(GROUND_R0)s, %(GROUND_R1)s, 1.0 - (1.0 - Kg) * (1.0 - Kg));
+        float Wg = lerp(%(GROUND_W0)s, %(GROUND_W1)s, Kg);
+        float Eg = length(Gv * float2(1.0, 1.0 / %(GROUND_SQ)s));
+        Out = lerp(Out, ShockRing, (abs(Eg - Rg) <= 0.5 * Wg ? 1.0 : 0.0) * %(A)s * Sb);
+        for (int g = 0; g < %(DUST)s; g++)
+        {
+            float G1 = frac(sin(g * 12.9898 + ShockSeed * 78.233 + 11.0 * 37.719) * 43758.5453);
+            float G2 = frac(sin(g * 12.9898 + ShockSeed * 78.233 + 12.0 * 37.719) * 43758.5453);
+            float Ga = 6.2831853 * (g + G1) / %(DUST)s;
+            float2 Gp = float2(cos(Ga) * Rg, sin(Ga) * Rg * %(GROUND_SQ)s - %(DUST_RISE)s * Kg * (0.4 + 0.6 * G2));
+            float Gr = lerp(%(DUST_R0)s, %(DUST_R1)s, G2) * (1.0 - Kg);
+            Out = lerp(Out, BoneD, (length(Gv - Gp) < Gr ? 1.0 : 0.0) * %(DUST_A)s * Sb);
+        }
+    }
+    // the ring off the contact (heavy and super), eased out, its band
+    // thinning, its inner part the pale tone; a super's second, later
+    if (ShockTier > 1.5)
+    {
+        float Sr = length(Sv);
+        for (int r = 0; r < 2; r++)
+        {
+            float Ta = ShockAge - (r == 1 ? %(RING2_DELAY)s : 0.0);
+            float Kr = Ta / %(RING_S)s;
+            if (Ta >= 0.0 && Kr < 1.0 && (r == 0 || ShockTier > 2.5))
+            {
+                float Rr = lerp(%(RING_R0)s, %(RING_R1)s, 1.0 - (1.0 - Kr) * (1.0 - Kr)) * (r == 1 ? %(RING2)s : 1.0);
+                float Wr = lerp(%(RING_W0)s, %(RING_W1)s, Kr);
+                float Ur = (Sr - (Rr - 0.5 * Wr)) / Wr;
+                Out = lerp(Out, Ur < %(RING_CORE)s ? ShockPale : ShockRing, (Ur >= 0.0 && Ur <= 1.0 ? 1.0 : 0.0) * %(A)s * Sb);
+            }
+        }
+    }
+    // the sparks: flung in a fan about the blow's direction, dragged and
+    // falling; each a streak back to where it was, thinning as it dies
+    float Sd = atan2(ShockDirY, ShockDirX);
+    for (int s = 0; s < %(MAXN)s; s++)
+    {
+        if (s < %(COUNT)s)
+        {
+            float H1 = frac(sin(s * 12.9898 + ShockSeed * 78.233 + 1.0 * 37.719) * 43758.5453);
+            float H2 = frac(sin(s * 12.9898 + ShockSeed * 78.233 + 2.0 * 37.719) * 43758.5453);
+            float H3 = frac(sin(s * 12.9898 + ShockSeed * 78.233 + 3.0 * 37.719) * 43758.5453);
+            float H4 = frac(sin(s * 12.9898 + ShockSeed * 78.233 + 4.0 * 37.719) * 43758.5453);
+            float Sa = Sd + (2.0 * H1 - 1.0) * %(FAN)s * 6.2831853;
+            float Sp = %(SPEED)s * lerp(%(SPEED_MIN)s, 1.0, H2);
+            float Sl = %(LIFE)s * lerp(%(LIFE0)s, %(LIFE1)s, H3);
+            if (ShockAge < Sl)
+            {
+                float Tb = max(ShockAge - %(STREAK)s, 0.0);
+                float Ea = (1.0 - exp(-%(DRAG)s * ShockAge)) / %(DRAG)s;
+                float Eb = (1.0 - exp(-%(DRAG)s * Tb)) / %(DRAG)s;
+                float2 At = float2(cos(Sa), sin(Sa)) * Sp * Ea + float2(0.0, 0.5 * %(G)s * ShockAge * ShockAge);
+                float2 Bk = float2(cos(Sa), sin(Sa)) * Sp * Eb + float2(0.0, 0.5 * %(G)s * Tb * Tb);
+                float2 Sg = At - Bk;
+                float Hs = saturate(dot(Sv - Bk, Sg) / max(dot(Sg, Sg), 1e-6));
+                float Sw = %(W)s * lerp(1.0, %(W_END)s, ShockAge / Sl) * (0.4 + 0.6 * Hs);
+                Out = lerp(Out, H4 < %(ICE)s ? ShockPale : ShockHot, (length(Sv - Bk - Sg * Hs) <= Sw ? 1.0 : 0.0) * %(A)s * Sb);
+            }
         }
     }
 }
@@ -2715,6 +2927,99 @@ def fire(out, D, fire=None, burn=None):
     return out
 
 
+def shock_step(out, D, shock):
+    """Step 7e on a display-valued picture: the shock a clean blow throws.
+    `shock` is age (s), tier (1 light, 2 heavy, 3 super), ember (0/1), x, y
+    (viewport, y down), dir (unit, on the screen), depth (cm), scale (a
+    figure px as a share of the height), seed, foot (x, y). hlsl_shock()
+    line for line."""
+    import numpy as np
+    L, F = LOOK, FIRE
+    age, tier = shock["age"], int(round(shock.get("tier", 0)))
+    if age < 0.0 or tier < 1:
+        return out
+    ti = min(tier, 3) - 1
+    life = L["SHOCK_S"][ti]
+    if age >= life:
+        return out
+    H, W = out.shape[:2]
+    lerp = lambda a, b, t: a + (b - a) * t
+    fr = lambda v: v - math.floor(v)
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    ks = max(shock["scale"], 1e-6)
+    svx = ((xx + 0.5) / W - shock["x"]) * (W / H) / ks
+    svy = ((yy + 0.5) / H - shock["y"]) / ks
+    sb = np.ones((H, W), bool) if "shock_through_men" in _FLAGS else D > shock["depth"] - L["BURST_BEHIND_CM"]
+    ember = shock.get("ember", 0.0) > 0.5 and "cold_super" not in _FLAGS
+    hot = np.array(_rgb(F["SPARK_COL"][0])) if ember else np.array(display(L["HUD_SYSTEM"]))
+    pale = np.array(_rgb(F["SPARK_COL"][1])) if ember else np.array(display(L["HUD_ICE"]))
+    ringc = np.array(_rgb(F["RING_COL"])) if ember else np.array(display(L["HUD_SYSTEM"]))
+    a = L["SHOCK_A"]
+    seed = shock["seed"]
+    hsh = lambda i, k: fr(math.sin(i * 12.9898 + seed * 78.233 + k * 37.719) * 43758.5453)
+    # the ground's shock (a super hit's)
+    if tier >= 3 and age < L["SHOCK_GROUND_S"] and "no_ground" not in _FLAGS:
+        fx, fy = shock.get("foot", (shock["x"], shock["y"]))
+        gvx = ((xx + 0.5) / W - fx) * (W / H) / ks
+        gvy = ((yy + 0.5) / H - fy) / ks
+        kg = age / L["SHOCK_GROUND_S"]
+        rg = lerp(L["SHOCK_GROUND_R"][0], L["SHOCK_GROUND_R"][1], 1.0 - (1.0 - kg) ** 2)
+        wg = lerp(L["SHOCK_GROUND_W"][0], L["SHOCK_GROUND_W"][1], kg)
+        sq = L["SHOCK_GROUND_SQUASH"]
+        eg = np.hypot(gvx, gvy / sq)
+        out = lerp(out, ringc, ((np.abs(eg - rg) <= 0.5 * wg) & sb)[..., None] * a)
+        nd = int(L["SHOCK_DUST"])
+        for g in range(nd):
+            g1, g2 = hsh(g, 11.0), hsh(g, 12.0)
+            ga = 2 * math.pi * (g + g1) / nd
+            gpx, gpy = math.cos(ga) * rg, math.sin(ga) * rg * sq - L["SHOCK_DUST_RISE"] * kg * (0.4 + 0.6 * g2)
+            gr = lerp(L["SHOCK_DUST_R"][0], L["SHOCK_DUST_R"][1], g2) * (1.0 - kg)
+            out = lerp(out, np.array(display(L["BONE"])),
+                       ((np.hypot(gvx - gpx, gvy - gpy) < gr) & sb)[..., None] * L["SHOCK_DUST_A"])
+    # the ring off the contact (heavy and super); a super's second, later
+    if tier >= 2 and "no_ring" not in _FLAGS:
+        ri = 0 if tier < 3 else 1
+        sr = np.hypot(svx, svy)
+        for r in range(2):
+            ta = age - (L["SHOCK_RING2_DELAY"] if r == 1 else 0.0)
+            kr = ta / L["SHOCK_RING_S"][ri]
+            if ta >= 0.0 and kr < 1.0 and (r == 0 or (tier >= 3 and "one_ring" not in _FLAGS)):
+                e = kr if "linear_ring" in _FLAGS else 1.0 - (1.0 - kr) ** 2
+                rr = lerp(L["SHOCK_RING_R"][ri][0], L["SHOCK_RING_R"][ri][1], e) * (L["SHOCK_RING2"] if r == 1 else 1.0)
+                wr = lerp(L["SHOCK_RING_W"][0], L["SHOCK_RING_W"][1], kr)
+                ur = (sr - (rr - 0.5 * wr)) / wr
+                col = np.where((ur < L["SHOCK_RING_CORE"])[..., None], pale, ringc)
+                if "soft_shock" in _FLAGS:
+                    col = 0.5 * (col + out)
+                out = np.where(((ur >= 0.0) & (ur <= 1.0) & sb)[..., None], lerp(out, col, a), out)
+    # the sparks
+    dx, dy = shock.get("dir", (1.0, 0.0))
+    sd = math.atan2(dy, dx)
+    n = int(L["SHOCK_SPARKS"][ti])
+    fan = 0.5 if "sparks_all_round" in _FLAGS else L["SHOCK_FAN"][ti]
+    drag, grav = L["SHOCK_DRAG"], (0.0 if "still_shock" in _FLAGS else L["SHOCK_G"])
+    for i in range(n):
+        h1, h2, h3, h4 = (hsh(i, k) for k in (1.0, 2.0, 3.0, 4.0))
+        sa = sd + (2.0 * h1 - 1.0) * fan * 2 * math.pi
+        sp = L["SHOCK_SPEED"][ti] * lerp(L["SHOCK_SPEED_MIN"], 1.0, h2)
+        sl = life * lerp(L["SHOCK_LIFE"][0], L["SHOCK_LIFE"][1], h3)
+        if age >= sl:
+            continue
+        tb = max(age - L["SHOCK_STREAK_S"], 0.0)
+        if "still_shock" in _FLAGS:
+            ea = eb = 0.02
+        else:
+            ea, eb = (1.0 - math.exp(-drag * age)) / drag, (1.0 - math.exp(-drag * tb)) / drag
+        at = (math.cos(sa) * sp * ea, math.sin(sa) * sp * ea + 0.5 * grav * age * age)
+        bk = (math.cos(sa) * sp * eb, math.sin(sa) * sp * eb + 0.5 * grav * tb * tb)
+        sg = (at[0] - bk[0], at[1] - bk[1])
+        hs = np.clip(((svx - bk[0]) * sg[0] + (svy - bk[1]) * sg[1]) / max(sg[0] * sg[0] + sg[1] * sg[1], 1e-6), 0.0, 1.0)
+        sw = L["SHOCK_W"][ti] * lerp(1.0, L["SHOCK_W_END"], age / sl) * (0.4 + 0.6 * hs)
+        hit = (np.hypot(svx - bk[0] - sg[0] * hs, svy - bk[1] - sg[1] * hs) <= sw) & sb
+        out = lerp(out, pale if h4 < L["SHOCK_ICE"] else hot, hit[..., None] * a)
+    return out
+
+
 def mark_step(out, D, mark):
     """Step 7d on a display-valued picture: the mark where a heavy blow
     landed. `mark` is age (s), x, y (viewport, y down), depth (cm), scale
@@ -3012,7 +3317,8 @@ def wound_step(out, wound):
 
 
 def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None, fist=None, burn=None,
-          boil=0.0, tone=0.0, mark=None, wound=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None):
+          boil=0.0, tone=0.0, mark=None, wound=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None,
+          shock=None):
     """M_Anime_Frame's steps on a display-valued picture S (H,W,3, 0..1),
     in its order: the levels, the vignette, the fire (needs D, the depth), the mark
     (needs D), the impact frame's cut and 7c, the speed lines, the wound,
@@ -3055,6 +3361,8 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
         out = system_step(out, D, saud, sysfx, fighter)
     if ik is not None:
         out = ikview(out, ik)      # 9. the IK view (a tool's overlay: before the mark and the cut)
+    if shock is not None and D is not None and "no_shock" not in _FLAGS:
+        out = shock_step(out, D, shock)      # 7e. the shock (a dict for shock_step())
     if mark is not None and D is not None:
         out = mark_step(out, D, mark)
     dark_d = np.array(display(L["INK"] if "ink_impact" in _FLAGS else L["IMPACT_DARK"]))
@@ -3277,7 +3585,7 @@ def to_display(lin):
 
 def look(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, speed=0.0,
          centre=(0.5, 0.5), seed=0.0, fist=None, burn=None, boil=0.0, tone=0.0, mark=None, wound=0.0,
-         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None):
+         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None, shock=None):
     """Both materials, in the engine's order: M_Anime_Post, the
     tonemapper's stand-in, M_Anime_Frame. Returns display values (0..1)
     and M_Anime_Post's masks. `fist` and `burn` are HAWK FIST's (fire());
@@ -3287,7 +3595,7 @@ def look(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, speed=0.0,
                      V=V, moon=moon, sky_time=sky_time)
     return frame(to_display(out), fighter, impact=impact, speed=speed, centre=centre, seed=seed,
                  D=D, fist=fist, burn=burn, boil=boil, tone=tone, mark=mark, wound=wound,
-                 aura=aura, saud=saud, sysfx=sysfx, quest=quest, ik=ik), m
+                 aura=aura, saud=saud, sysfx=sysfx, quest=quest, ik=ik, shock=shock), m
 
 
 def to_8bit(disp):
@@ -3486,7 +3794,107 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          # 2026-12-16, the IK view
          "ik_always", "ik_oval", "ik_one_colour",
          # 2026-12-22: ink put back, and a man read as a lamp
-         "mark_inked", "ik_inked", "men_are_lamps")
+         "mark_inked", "ik_inked", "men_are_lamps",
+         # 2026-12-22, the shock: what every clean blow throws
+         "no_shock", "sparks_all_round", "still_shock", "no_ring", "linear_ring", "one_ring", "no_ground",
+         "cold_super", "soft_shock", "shock_through_men", "shock_timing", "shock_light_none", "shock_downgrade")
+
+
+def shock_checks(C, A, N, D, on, base, look):
+    """7e, the shock: on a flat dark picture through shock_step() (what it
+    draws, by tier), and through the whole look on the sphere (that the
+    frame draws it, hides it behind a nearer man and cuts it on an impact
+    frame)."""
+    import numpy as np
+    L, F = LOOK, FIRE
+    H, W = 240, 320
+    bg = np.zeros((H, W, 3)) + np.array([0.10, 0.08, 0.11])
+    Df = np.full((H, W), 900.0)
+    sc = 0.0042                                   # one figure px: about 1 px here
+    px = sc * H
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    cx, cy = 0.5, 0.45
+    rx, ry = ((xx + 0.5) / W - cx) * (W / H) / sc, ((yy + 0.5) / H - cy) / sc      # figure px about the contact
+    rad = np.hypot(rx, ry)
+    base_sh = dict(x=cx, y=cy, dir=(1.0, 0.0), depth=900.0, scale=sc, seed=4.0, foot=(0.5, 0.86), ember=0.0)
+    draw = lambda **kw: shock_step(bg.copy(), Df, dict(base_sh, **kw))
+    changed = lambda f: np.abs(f - bg).sum(axis=2) > 1e-6
+    sys_d, ice_d = np.array(display(L["HUD_SYSTEM"])), np.array(display(L["HUD_ICE"]))
+    s1, s2, s3 = L["SHOCK_S"]
+    # every tier draws, and is gone at its own length; none at tier 0 or a negative age
+    for tier, life in ((1, s1), (2, s2), (3, s3)):
+        n = changed(draw(tier=tier, age=0.3 * life)).sum()
+        assert n > 12 * tier, "a tier %d shock draws nothing to speak of (%d px)" % (tier, n)
+        assert not changed(draw(tier=tier, age=life)).any(), "a tier %d shock is still there at %.2f s" % (tier, life)
+    assert not changed(draw(tier=0, age=0.05)).any() and not changed(draw(tier=2, age=-1.0)).any(), \
+        "no shock is drawn without a tier or at a negative age"
+    # a light hit's sparks are thrown along the blow, not all round, and no ring
+    lt = changed(draw(tier=1, age=0.45 * s1))
+    ang = np.degrees(np.abs(np.arctan2(ry[lt], rx[lt])))
+    far = rad[lt] > 6.0
+    assert far.sum() > 6, "a light hit's sparks do not leave the contact"
+    lim = 360.0 * L["SHOCK_FAN"][0] + 22.0        # the fan, and what gravity bends in that time
+    assert ang[far].max() <= lim, "a light hit's sparks fly all round, not along the blow (%.0f deg, fan %.0f)" % (
+        ang[far].max(), lim)
+    ring_r = lambda ri, k: L["SHOCK_RING_R"][ri][0] + (L["SHOCK_RING_R"][ri][1] - L["SHOCK_RING_R"][ri][0]) * (1 - (1 - k) ** 2)
+    # the sparks fly out
+    e0, e1 = changed(draw(tier=1, age=0.15 * s1)), changed(draw(tier=1, age=0.50 * s1))
+    fly = np.median(rad[e1]) / max(np.median(rad[e0]), 1e-6)
+    assert fly > 1.6, "the sparks do not fly out (%.2fx as far at half their life)" % fly
+    # a heavy hit's ring: whole, at its radius for its age, eased out
+    kk = 0.5
+    hv = changed(draw(tier=2, age=kk * L["SHOCK_RING_S"][0]))
+    want = ring_r(0, kk)
+    def ring_at(mask, r, tol=2.5):
+        band = mask & (np.abs(rad - r) <= tol)
+        a = np.degrees(np.arctan2(ry[band], rx[band]))
+        return len(np.unique(np.floor(a / 10.0))) / 36.0
+    whole = ring_at(hv, want)
+    lin = L["SHOCK_RING_R"][0][0] + (L["SHOCK_RING_R"][0][1] - L["SHOCK_RING_R"][0][0]) * kk
+    assert whole >= 0.95, "a heavy hit's ring is not at its eased radius %.0f px half way through (%.0f %% of the " \
+                          "way round; a straight line puts it at %.0f)" % (want, 100 * whole, lin)
+    assert ring_at(lt, ring_r(0, 0.45 * s1 / L["SHOCK_RING_S"][0])) < 0.5, "a light hit has a ring"
+    # flat: at full strength every pixel of a heavy shock is one of its two colours
+    keep_a, LOOK["SHOCK_A"] = L["SHOCK_A"], 1.0
+    try:
+        fl = draw(tier=2, age=kk * L["SHOCK_RING_S"][0])
+    finally:
+        LOOK["SHOCK_A"] = keep_a
+    m = changed(fl)
+    two = (np.abs(fl[m] - sys_d).max(axis=1) < 1e-6) | (np.abs(fl[m] - ice_d).max(axis=1) < 1e-6)
+    assert two.all(), "the shock is not flat: %d of %d px are neither the System's cerise nor its cream" % (
+        (~two).sum(), m.sum())
+    # a super hit: two rings, and the ground's under his feet
+    t2 = L["SHOCK_RING2_DELAY"] + 0.5 * L["SHOCK_RING_S"][1]
+    sp = changed(draw(tier=3, age=t2))
+    r_a = ring_r(1, t2 / L["SHOCK_RING_S"][1])
+    r_b = ring_r(1, 0.5) * L["SHOCK_RING2"]
+    assert ring_at(sp, r_a) >= 0.9, "a super hit's first ring is not at %.0f px" % r_a
+    assert ring_at(sp, r_b) >= 0.9, "a super hit has no second ring (%.0f px, %.0f %% round)" % (r_b, 100 * ring_at(sp, r_b))
+    gx, gy = ((xx + 0.5) / W - 0.5) * (W / H) / sc, ((yy + 0.5) / H - 0.86) / sc
+    under = sp & (np.hypot(gx, gy / L["SHOCK_GROUND_SQUASH"]) < L["SHOCK_GROUND_R"][1] + 12.0) & (np.abs(gy) < 40.0) \
+               & (rad > r_a + 6.0)
+    assert under.sum() > 60, "a super hit does not shake the ground under the man hit (%d px)" % under.sum()
+    assert not (changed(draw(tier=2, age=0.2)) & (np.abs(gy) < 6.0) & (rad > ring_r(0, 1.0) + 30.0)).any(), \
+        "a heavy hit shakes the ground: that is a super hit's"
+    # a burning punch's is the fire's colours, not the System's
+    em = draw(tier=3, age=0.2, ember=1.0)
+    me = changed(em)
+    cer = np.abs(em[me] - (bg[0, 0] + (sys_d - bg[0, 0]) * L["SHOCK_A"])).max(axis=1) < 1e-6
+    hot = np.array(_rgb(F["RING_COL"]))
+    emb = np.abs(em[me] - (bg[0, 0] + (hot - bg[0, 0]) * L["SHOCK_A"])).max(axis=1) < 1e-6
+    assert not cer.any() and emb.sum() > 50, "a burning punch's shock is the System's cerise, not the fire's " \
+                                              "(%d cerise px, %d ember)" % (cer.sum(), emb.sum())
+    # through the whole look, on the sphere: drawn, hidden behind a nearer man, cut on an impact frame
+    sh = dict(age=0.12, tier=2, ember=0.0, x=0.75, y=0.5, dir=(1.0, 0.0), depth=900.0, scale=0.004, seed=2.0,
+              foot=(0.75, 0.9))
+    got, _ = look(C, A, N, D, on, shock=sh)
+    d = np.abs(got - base).sum(axis=2) > 1e-6
+    assert d[~on].sum() > 40, "the look does not draw a blow's shock (%d px)" % d[~on].sum()
+    assert d[on].sum() == 0, "a man in front does not hide the shock on the man behind him (%d px)" % d[on].sum()
+    fi, _ = look(C, A, N, D, on, impact=1.0, speed=1.0, centre=(0.75, 0.5), seed=3.0, shock=sh)
+    cols = np.unique(np.round(fi.reshape(-1, 3), 4), axis=0)
+    assert len(cols) == 2, "an impact frame with a shock up is still two colours (%d)" % len(cols)
 
 
 def power_checks(Cw, Aw, Nw, Dw, onw, wall, nh, is_c):
@@ -4022,6 +4430,9 @@ def check(bite=None, rig=None):
             FILM["tone_curve"] = 0.0        # the preview's old stand-in: no film curve
         if bite == "engine_vignette":
             FILM["vignette"] = 0.4          # UE 5's own default, left on under the look's
+        if bite in ("no_shock", "sparks_all_round", "still_shock", "no_ring", "linear_ring", "one_ring", "no_ground",
+                    "cold_super", "soft_shock", "shock_through_men"):
+            _FLAGS.add(bite)
         if bite == "no_mark":
             LOOK["MARK_PX"] = 0.0
         if bite == "lingering_mark":
@@ -5089,6 +5500,8 @@ def check(bite=None, rig=None):
         hid, _ = look(C, A, N, D, on, mark=dict(mk, x=0.75, depth=900.0))     # the man hit is behind the sphere
         dmh = np.abs(hid - base).sum(axis=2) > 1e-6
         assert dmh[on].sum() == 0 and dmh[~on].sum() > 0, "a man in front hides the mark on the man behind him"
+        # 7e. the shock (2026-12-22): what every clean blow throws
+        shock_checks(C, A, N, D, on, base, look)
         # 8c. Saud's power-up (2026-10-03), on the flat wall: a man of
         # figure px FP in the middle (an upright capsule, his outline the
         # stencil), the aura round him and his eyes
@@ -5269,9 +5682,14 @@ def _check_names(bite=None):
     for i in range(3):
         assert abs(F["TONGUE_W"][i] - (5.2 - 1.1 * i)) < 1e-9 and abs(F["TONGUE_LEN"][i] - (20.0 - 4.5 * i)) < 1e-9
     assert "5.2f - 1.1f" in fh and "20.f - 4.5f" in fh, "SaudFire.h's tongues are not the browser's"
+    import real_fx
+    assert real_fx.FX["LIFE"] == LOOK["SHOCK_S"] and real_fx.FX["BEHIND_CM"] == LOOK["BURST_BEHIND_CM"], \
+        "real_fx.py's lengths are not the shock's"
     for path, (code_of, inputs, _) in MATERIALS.items():
         code = code_of()
         for name in inputs:
+            if name.startswith("Mark") and _realistic():
+                continue                    # the flat star is the anime style's alone
             assert re.search(r"\b%s\b" % name, code), "%s does not read %s" % (path, name)
         # (a placeholder is LOOK's name for a number: NAME_WITH_PARTS, or one
         # of the bare words -- the look's names with no underscore)
@@ -5347,6 +5765,31 @@ def _check_names(bite=None):
     assert re.search(r"^r\.CustomDepth=3\s*$", ini, re.M), "the project does not render custom depth with stencil (r.CustomDepth=3)"
     assert re.search(r"enum class ETone : unsigned char \{ Blood = 0, Ember = 1, Bone = 2, System = 3 \}", h), \
         "SaudAnime::ETone's numbers are not the ones M_Anime_Frame reads (3 the System)"
+    # the shock (2026-12-22): the header's lengths are the look's, its tiers
+    # the material's, a light hit throws one, a smaller one never cuts a
+    # bigger one off, and the subsystem finds the finisher and writes it
+    hk = h.replace("HeavySeconds = 0.42f", "HeavySeconds = 0.60f") if bite == "shock_timing" else h
+    for i, var in enumerate(("LightSeconds", "HeavySeconds", "SuperSeconds")):
+        m = re.search(r"constexpr float %s = ([0-9.]+)f;" % var, hk)
+        assert m and abs(float(m.group(1)) - LOOK["SHOCK_S"][i]) < 1e-6, \
+            "SaudAnime::Shock::%s is %s, the look's SHOCK_S[%d] %s" % (var, m.group(1) if m else "missing", i, LOOK["SHOCK_S"][i])
+    for i, var in enumerate(("Light", "Heavy", "Super")):
+        assert re.search(r"constexpr int %s = %d;" % (var, i + 1), h), "SaudAnime::Shock::%s is not tier %d" % (var, i + 1)
+    assert LOOK["SHOCK_RING2_DELAY"] + LOOK["SHOCK_RING_S"][1] <= LOOK["SHOCK_S"][2] + 1e-9 \
+        and LOOK["SHOCK_GROUND_S"] <= LOOK["SHOCK_S"][2] + 1e-9 and LOOK["SHOCK_RING_S"][0] <= LOOK["SHOCK_S"][1] + 1e-9, \
+        "a ring or the ground's shock outlives the shock that carries it"
+    hl = h.replace("L.ShockTier = Shock::Light;", "") if bite == "shock_light_none" else h
+    assert re.search(r"L\.ShockTier = Shock::Light;\s*return L;   // a light hit", hl), \
+        "SaudAnime::ForBlow gives a light clean hit no shock"
+    hd = h.replace("L.ShockTier >= ShockTier", "true") if bite == "shock_downgrade" else h
+    assert "(ShockAge() < 0.f || L.ShockTier >= ShockTier)" in hd, \
+        "SaudAnime::FState lets a smaller shock cut a bigger one off"
+    lc = open(os.path.join(ROOT, "Source", "SaudFighter", "Game", "SaudLookSubsystem.cpp")).read()
+    assert 'GetCurrentAttackRow() == FName(TEXT("Special"))' in lc[lc.index("void USaudLookSubsystem::OnBlow("):
+                                                                     lc.index("void USaudLookSubsystem::OnBurn(")], \
+        "USaudLookSubsystem::OnBlow does not know the finisher for a super hit"
+    for name in SHOCK_PARAMS:
+        assert "SaudAnime::Param::%s" % name in lc, "USaudLookSubsystem never writes %s" % name
     m = re.search(r"constexpr float WoundSeconds = ([0-9.]+)f;", h)
     assert m and abs(float(m.group(1)) - LOOK["WOUND_S"]) < 1e-6, "SaudAnime.h's WoundSeconds is not LOOK's WOUND_S"
     # OnBurn after OnBlow: FState::MarkBurning turns the impact frame the
@@ -5428,7 +5871,7 @@ def palette_csv():
 MATERIALS = {
     MATERIAL_PATH: (hlsl, ("Impact", "ImpactInvert", "Key", "Boil", "InkColour", "EmberColour"), "BL_SCENE_COLOR_AFTER_DOF"),
     FRAME_PATH: (hlsl_frame, ("Impact", "Speed", "SpeedCentreX", "SpeedCentreY", "SpeedSeed", "Boil")
-                 + FIRE_PARAMS + HIT_PARAMS + POWER_PARAMS + SYS_PARAMS + IKVIEW_PARAMS
+                 + FIRE_PARAMS + HIT_PARAMS + SHOCK_PARAMS + POWER_PARAMS + SYS_PARAMS + IKVIEW_PARAMS
                  + ("InkColour", "BoneColour", "BloodColour", "EmberColour", "SystemColour", "IceColour", "ShadowColour"),
                  "BL_SCENE_COLOR_AFTER_TONEMAPPING"),
 }
@@ -5550,5 +5993,7 @@ if __name__ == "__main__":
         sys.exit(0 if caught == len(todo) else 1)
     else:
         check()
+        import real_fx
+        real_fx.check()
         print("anime look: two materials generated (%d + %d lines), preview holds its checks, "
               "MPC names agree with SaudAnime.h" % (hlsl().count("\n"), hlsl_frame().count("\n")))

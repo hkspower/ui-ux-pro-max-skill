@@ -75,8 +75,12 @@ void USaudLookSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Volume->bUnbound = true;
 		Volume->Priority = 10.f;
 		Volume->BlendWeight = 1.f;
+		Volume->Settings.AddBlendable(Frame, 1.f);    // the effects
+		if (!SaudAnime::bAnimeStyle)
+		{
+			return;        // the engine's own tones and film
+		}
 		Volume->Settings.AddBlendable(Post, 1.f);
-		Volume->Settings.AddBlendable(Frame, 1.f);
 
 		// The engine's own post-process, pinned to what the preview models
 		// (SaudAnime::Film; anime_look.py's FILM and tonemap()).
@@ -128,13 +132,30 @@ void USaudLookSubsystem::OnBlow(const AFighterBase* InVictim, const FHitResultDa
 		Trail.Capture();
 	}
 
+	// A super hit: the rage finisher ("Special") landing on anyone but him.
+	const bool bSuper = Saud && InVictim && !bVictimIsPlayer
+	                    && Saud->GetCurrentAttackRow() == FName(TEXT("Special"));
 	const SaudAnime::FBlowLook L = SaudAnime::ForBlow(bHeavy, Hit.bBlocked, Hit.bParried, Hit.bKnockdown,
-	                                                  bVictimIsPlayer);
-	if (L.Impact.Seconds <= 0.f && L.SpeedSeconds <= 0.f)
+	                                                  bVictimIsPlayer, bSuper);
+	if (L.Impact.Seconds <= 0.f && L.SpeedSeconds <= 0.f && L.ShockTier == SaudAnime::Shock::None)
 	{
 		return;
 	}
+	const int ShockBefore = Look.ShockSerial;
 	Look.Add(L);
+	if (Look.ShockSerial != ShockBefore && InVictim)
+	{
+		// the shock stays where the blow landed on him; the blow came from
+		// the side of him the contact is on, so it travels from there to
+		// his middle
+		ShockVictim = InVictim;
+		ShockOffset = Hit.ImpactPoint - InVictim->GetActorLocation();
+		ShockDir = FVector(-ShockOffset.X, -ShockOffset.Y, 0.f).GetSafeNormal();
+	}
+	if (L.Impact.Seconds <= 0.f && L.SpeedSeconds <= 0.f)
+	{
+		return;     // a light hit: its sparks and nothing else
+	}
 	Victim = InVictim;
 	if (L.MarkLife > 0.f && InVictim)
 	{
@@ -181,10 +202,11 @@ void USaudLookSubsystem::Tick(float DeltaTime)
 	Trail.Tick(RealSeconds);
 	RealClock += RealSeconds;
 
-	Write(ESlot::Impact, SaudAnime::Param::Impact, Look.ImpactValue());
+	Write(ESlot::Impact, SaudAnime::Param::Impact, SaudAnime::bAnimeStyle ? Look.ImpactValue() : 0.f);
 	Write(ESlot::Invert, SaudAnime::Param::ImpactInvert, Look.InvertValue());
 	Write(ESlot::Tone, SaudAnime::Param::ImpactTone, Look.ToneValue());
 	Write(ESlot::Wound, SaudAnime::Param::Wound, Look.WoundValue());
+	WriteShock();
 	WriteMark();
 	// The brush and the grain boil on twos, every frame, whatever else is
 	// drawn: the same seed the speed lines are redrawn on.
@@ -205,7 +227,7 @@ void USaudLookSubsystem::Tick(float DeltaTime)
 	Vec(SaudAnime::Param::IceColour, Pal.Ice);
 	Vec(SaudAnime::Param::ShadowColour, Pal.Shadow);
 
-	float Speed = Look.SpeedValue();
+	float Speed = SaudAnime::bAnimeStyle ? Look.SpeedValue() : 0.f;
 	float X = 0.5f, Y = 0.5f;
 	if (Speed > 0.f && !VictimOnScreen(X, Y))
 	{
@@ -525,6 +547,68 @@ void USaudLookSubsystem::WriteFire(const ASaudCharacter* Saud)
 		}
 	}
 	Write(ESlot::BurnAge, SaudFire::Param::BurnAge, Age);
+}
+
+void USaudLookSubsystem::WriteShock()
+{
+	// The shock at the point of contact, projected as the mark is. Off the
+	// screen (or the man gone) it is simply not drawn.
+	float Age = Look.ShockAge();
+	const AFighterBase* V = ShockVictim.Get();
+	float X = 0.f, Y = 0.f, Depth = 0.f, Scale = 0.f;
+	const FVector At = V ? V->GetActorLocation() + ShockOffset : FVector::ZeroVector;
+	if (Age >= 0.f && (!V || !Project(At, X, Y, Depth, Scale)))
+	{
+		Age = -1.f;
+	}
+	if (Age >= 0.f)
+	{
+		// The blow's direction on the screen: half a metre along it,
+		// projected, less the contact; the aspect applied and Y down, as
+		// the material measures. Straight at the camera (or unknown) it
+		// is the screen's right, and the fan is wide enough not to care.
+		float DirX = 1.f, DirY = 0.f;
+		float AX = 0.f, AY = 0.f, ADepth = 0.f, AScale = 0.f;
+		const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+		int32 W = 0, H = 0;
+		if (PC)
+		{
+			PC->GetViewportSize(W, H);
+		}
+		if (!ShockDir.IsNearlyZero() && H > 0 && Project(At + ShockDir * 50.f, AX, AY, ADepth, AScale))
+		{
+			const FVector2D D((AX - X) * static_cast<float>(W) / static_cast<float>(H), AY - Y);
+			if (D.SizeSquared() > 1e-8)
+			{
+				const FVector2D N = D.GetSafeNormal();
+				DirX = static_cast<float>(N.X);
+				DirY = static_cast<float>(N.Y);
+			}
+		}
+		// The ground under him: his capsule's foot. Off the screen, the
+		// contact's own place stands in (the ring is then simply round it).
+		float FX = X, FY = Y, FDepth = 0.f, FScale = 0.f;
+		const UCapsuleComponent* Capsule = V->GetCapsuleComponent();
+		const FVector Foot = V->GetActorLocation()
+			- FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.f);
+		if (!Project(Foot, FX, FY, FDepth, FScale))
+		{
+			FX = X;
+			FY = Y;
+		}
+		Write(ESlot::ShockTier, SaudAnime::Param::ShockTier, Look.ShockTierValue());
+		Write(ESlot::ShockEmber, SaudAnime::Param::ShockEmber, Look.ShockEmberValue());
+		Write(ESlot::ShockX, SaudAnime::Param::ShockX, X);
+		Write(ESlot::ShockY, SaudAnime::Param::ShockY, Y);
+		Write(ESlot::ShockDirX, SaudAnime::Param::ShockDirX, DirX);
+		Write(ESlot::ShockDirY, SaudAnime::Param::ShockDirY, DirY);
+		Write(ESlot::ShockDepth, SaudAnime::Param::ShockDepth, Depth);
+		Write(ESlot::ShockScale, SaudAnime::Param::ShockScale, Scale);
+		Write(ESlot::ShockSeed, SaudAnime::Param::ShockSeed, Look.ShockSeed());
+		Write(ESlot::ShockFootX, SaudAnime::Param::ShockFootX, FX);
+		Write(ESlot::ShockFootY, SaudAnime::Param::ShockFootY, FY);
+	}
+	Write(ESlot::ShockAge, SaudAnime::Param::ShockAge, Age);
 }
 
 void USaudLookSubsystem::WriteMark()

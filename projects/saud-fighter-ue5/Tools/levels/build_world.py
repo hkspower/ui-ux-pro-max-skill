@@ -164,6 +164,12 @@ from anime_look import LOOK   # noqa: E402  (plain Python at import)
 WORLD_RIG = dict(pitch=-38, yaw=-125, sun=(0.830, 0.621, 0.795), lux=2.0, angle=0.55,
                  sky=0.30, fog=LOOK["HAZE"], fogd=0.050, fog_start=LOOK["HAZE_NEAR_CM"],
                  fog_falloff=0.5)
+# 2026-12-22, realistic 3D (build_souq.REALISTIC): a low late-afternoon sun
+# and thin pale haze in place of the moon and the plum fog. The night rig
+# above is kept and used when the switch is off.
+DAY_RIG = dict(pitch=-24, yaw=-125, sun=(1.000, 0.840, 0.640), lux=8.0, angle=0.55,
+               sky=1.0, fog=(0.450, 0.520, 0.620), fogd=0.008, fog_start=3000.0,
+               fog_falloff=0.2)
 # The world's exposure (2026-10-03, "light and brightness optimization").
 # The world had none: no post-process volume of its own, so its brightness
 # was whatever the engine's default exposure made of a 2 lux moon, and
@@ -1165,29 +1171,30 @@ def check(P):
     #     grey, a brown mud, a navy or a magenta (it was "R/B at most 1.50:
     #     brown mud, not soot stone" until 2026-11-19, which the palette's own
     #     ground -- R/B 1.69 -- would fail); the water the world's teal-green
-    floor = SOUQ.ink_floor()
-    for (theme, role), (col, _r) in sorted(materials_of(P).items(), key=str):
-        y = SOUQ._luma(col)
-        if role == "iron":
-            continue                                   # the souq's iron, held by its own check
-        assert y >= floor - 1e-9, "%s's %s is %.4f, as dark as the ink (floor %.3f)" % (theme, role, y, floor)
-        assert y <= SOUQ.WEATHER["hi"], "%s's %s is %.3f, paler than weathered stone (at most %.2f)" % (theme, role, y, SOUQ.WEATHER["hi"])
-        pur = 1.0 - min(col) / max(max(col), 1e-9)
-        assert pur <= 0.55, "%s's %s is %.2f pure: paint, not stone" % (theme, role, pur)
-        if role == "water":
-            why = water_miss(col)
-        else:
-            assert theme in THEME_FAMILY, "%s has no stone family (THEME_FAMILY)" % theme
-            why = SOUQ.stone_miss(col, "%s's %s" % (theme, role), THEME_FAMILY[theme])
-        assert why is None, why
-    # 30. the way through reads: in every district its paving is lighter than its ground
-    for idx, d in D.items():
-        theme = d["stage"]["Theme"]
-        if theme == "Souq":
-            continue                                   # the souq's street is flagstone meshes, its own check's
-        k = SOUQ._luma(role_colour(theme, "paving")) / SOUQ._luma(role_colour(theme, "ground"))
-        assert k >= WAY_THROUGH, "the way through %s does not read: its paving is %.2fx its ground (at least %.2f)" \
-            % (d["stage"]["Name"], k, WAY_THROUGH)
+    if not SOUQ.REALISTIC:        # 29-30 hold the night palette
+        floor = SOUQ.ink_floor()
+        for (theme, role), (col, _r) in sorted(materials_of(P).items(), key=str):
+            y = SOUQ._luma(col)
+            if role == "iron":
+                continue                                   # the souq's iron, held by its own check
+            assert y >= floor - 1e-9, "%s's %s is %.4f, as dark as the ink (floor %.3f)" % (theme, role, y, floor)
+            assert y <= SOUQ.WEATHER["hi"], "%s's %s is %.3f, paler than weathered stone (at most %.2f)" % (theme, role, y, SOUQ.WEATHER["hi"])
+            pur = 1.0 - min(col) / max(max(col), 1e-9)
+            assert pur <= 0.55, "%s's %s is %.2f pure: paint, not stone" % (theme, role, pur)
+            if role == "water":
+                why = water_miss(col)
+            else:
+                assert theme in THEME_FAMILY, "%s has no stone family (THEME_FAMILY)" % theme
+                why = SOUQ.stone_miss(col, "%s's %s" % (theme, role), THEME_FAMILY[theme])
+            assert why is None, why
+        # 30. the way through reads: in every district its paving is lighter than its ground
+        for idx, d in D.items():
+            theme = d["stage"]["Theme"]
+            if theme == "Souq":
+                continue                                   # the souq's street is flagstone meshes, its own check's
+            k = SOUQ._luma(role_colour(theme, "paving")) / SOUQ._luma(role_colour(theme, "ground"))
+            assert k >= WAY_THROUGH, "the way through %s does not read: its paving is %.2fx its ground (at least %.2f)" \
+                % (d["stage"]["Name"], k, WAY_THROUGH)
     # 27. THEME_GROUND is the browser's
     for theme, pair in _browser_grounds().items():
         assert tuple(h.lower() for h in THEME_GROUND[theme]) == pair, \
@@ -1915,8 +1922,9 @@ def build(P):
         if a["kind"] == "Exit":
             made[a["name"]].set_editor_property("destination_exit", made[a["props"]["DestinationExit"]])
 
-    # --- one moon over the whole ring
-    r = WORLD_RIG
+    # --- one moon over the whole ring (realistic: one late-afternoon sun)
+    real = SOUQ.REALISTIC
+    r = DAY_RIG if real else WORLD_RIG
     sun = spawn(unreal.DirectionalLight, "Moon", 0, 0, 20000, folder="Lighting")
     sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=r["pitch"], yaw=r["yaw"]), False)
     light = sun.get_component_by_class(unreal.DirectionalLightComponent)
@@ -1940,7 +1948,7 @@ def build(P):
     pp.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
     pp.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
     pp.set_editor_property("override_auto_exposure_bias", True)
-    pp.set_editor_property("auto_exposure_bias", exposure_bias())
+    pp.set_editor_property("auto_exposure_bias", 0.0 if real else exposure_bias())
     post.set_editor_property("settings", pp)
     fog = spawn(unreal.ExponentialHeightFog, "Fog", 0, 0, 0, folder="Lighting")
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
@@ -1949,14 +1957,14 @@ def build(P):
     fc.set_editor_property("start_distance", r["fog_start"])
     fc.set_editor_property("fog_height_falloff", r["fog_falloff"])
     # the air a fire lights: volumetric, and a thin low mist (AIR)
-    fc.set_editor_property("enable_volumetric_fog", AIR["volumetric"])
+    fc.set_editor_property("enable_volumetric_fog", AIR["volumetric"] and not real)
     fc.set_editor_property("volumetric_fog_scattering_distribution", AIR["scattering"])
     fc.set_editor_property("volumetric_fog_albedo", unreal.Color(r=AIR["albedo"][0], g=AIR["albedo"][1], b=AIR["albedo"][2], a=255))
     fc.set_editor_property("volumetric_fog_extinction_scale", AIR["extinction"])
     fc.set_editor_property("volumetric_fog_start_distance", AIR["start_cm"])
     fc.set_editor_property("volumetric_fog_distance", AIR["view_m"] * 100.0)
     mist = fc.get_editor_property("second_fog_data")
-    mist.set_editor_property("fog_density", AIR["mist"]["density"])
+    mist.set_editor_property("fog_density", 0.0 if real else AIR["mist"]["density"])
     mist.set_editor_property("fog_height_falloff", AIR["mist"]["falloff"])
     mist.set_editor_property("fog_height_offset", AIR["mist"]["offset"])
     fc.set_editor_property("second_fog_data", mist)
@@ -1967,7 +1975,7 @@ def build(P):
     night_lights = night_smoke = 0
     for d in P["districts"].values():
         Q = d.get("night") or (SOUQ.night_of(d["souq"]) if "souq" in d else None)
-        if Q is None:
+        if Q is None or real:       # by day no night lights are lit
             continue
         n, v = SOUQ.spawn_night(spawn, Q["fires"] + Q["door_fires"], Q["lanterns"], d["ox"], d["oy"],
                                 folder="Night/%s" % d["stage"]["Name"])

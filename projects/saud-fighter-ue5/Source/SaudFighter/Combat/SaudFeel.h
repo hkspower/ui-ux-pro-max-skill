@@ -195,6 +195,25 @@ namespace SaudFeel
 		return BaseFov / (1.f + Ease(Punch) * PunchZoom);
 	}
 
+	/** The screen shape the cameras' fields of view are authored for. */
+	constexpr float AuthoredAspect = 16.f / 9.f;
+
+	/** The horizontal field of view a camera is given on a screen of this
+	    shape. Wider than 16:9 (21:9, 32:9): it opens sideways, so the top
+	    and bottom of the picture stay what they are at 16:9. 16:9 and
+	    narrower: the camera's own, so nothing 16:9 shows at the sides is
+	    ever cut off. The engine holds the horizontal angle
+	    (DefaultEngine.ini, AspectRatio_MaintainXFOV). */
+	inline float WideFov(float BaseFov, float Aspect)
+	{
+		if (Aspect <= AuthoredAspect + 1e-3f)
+		{
+			return BaseFov;
+		}
+		const float T = FMath::Tan(FMath::DegreesToRadians(0.5f * BaseFov)) * Aspect / AuthoredAspect;
+		return FMath::RadiansToDegrees(2.f * FMath::Atan(T));
+	}
+
 	/** How bright the victim's flash is at a moment, 1 at the blow and 0 when
 	    it has run out. The browser holds pure white for its whole 0.09 s; a
 	    lit 3D body snapping to white and back reads as a rendering fault, so

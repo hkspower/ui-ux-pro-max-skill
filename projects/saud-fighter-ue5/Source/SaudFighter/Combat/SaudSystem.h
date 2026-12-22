@@ -81,6 +81,7 @@ namespace SaudSystem
 		BossWarning,     // handed to the HUD's WARNING window
 		Down,            // he went down
 		Speaker,         // a named speaker's line: AL-SAQR's, before his fight, once
+		Story,           // the story's other lines, held long enough to read
 		Count
 	};
 	constexpr int NumKinds = static_cast<int>(EKind::Count);
@@ -89,7 +90,7 @@ namespace SaudSystem
 	{
 		static const char* const Names[NumKinds] = {
 			"QuestGiven", "QuestUpdated", "QuestComplete", "QuestRemoved", "LevelUp", "RankUp",
-			"SkillAcquired", "GateCleared", "StageEntered", "BossWarning", "Down", "Speaker"};
+			"SkillAcquired", "GateCleared", "StageEntered", "BossWarning", "Down", "Speaker", "Story"};
 		const int I = static_cast<int>(K);
 		return I >= 0 && I < NumKinds ? Names[I] : "";
 	}
@@ -127,6 +128,7 @@ namespace SaudSystem
 		case EKind::Down:          return {100, ELane::Window, 0.20f, 2.6f, 0.30f, true};
 		case EKind::QuestRemoved:  return {90, ELane::Window, 0.40f, 4.0f, 0.60f, false};
 		case EKind::Speaker:       return {85, ELane::Window, 0.20f, 1.8f, 0.12f, false};
+		case EKind::Story:         return {48, ELane::Window, 0.25f, -1.f, 0.25f, false};
 		case EKind::QuestComplete: return {70, ELane::Window, 0.30f, -1.f, 0.30f, false};
 		case EKind::LevelUp:       return {60, ELane::Window, 0.30f, -1.f, 0.30f, false};
 		case EKind::RankUp:        return {55, ELane::Window, 0.30f, -1.f, 0.30f, false};

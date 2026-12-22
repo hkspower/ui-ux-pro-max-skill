@@ -1056,3 +1056,26 @@ posture|Source/SaudFighter/Combat/SaudIK.h|s#R.Twist = S.Twist \* (1.f - FMath::
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#return 0.75f \* static_cast<float>(Whole > 1 ? Whole : 1);#return 0.75f * static_cast<float>(Whole > 1 ? 13 : 1);#|as tall as the text
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#const int Whole = static_cast<int>(Em + 0.5f);#const float Whole = Em;#|whole number of pixels
 menu|Source/SaudFighter/Combat/SaudMenu.h|s#{1, 2, 2, 2, 2, 100, 3},#{1, 2, 2, 2, 2, 100, 1},#|sharp when it moves
+
+# ---- 2026-12-22, the shock: what every clean blow throws
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#L.ShockTier = Shock::Light;#L.ShockTier = Shock::None;#|every clean blow throws a shock: light 1, heavy and knockdown 2, super 3
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#if (bBlocked)#if (bBlocked \&\& !bSuper)#|a block and a parry throw no shock, a finisher's included
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#L.SpeedSeconds = Shock::SuperSpeedSeconds;#L.SpeedSeconds = 0.45f;#|a super hit is a knockdown's cut with a mark and longer speed lines
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#constexpr float HeavySeconds = 0.42f;#constexpr float HeavySeconds = 0.60f;#|the shock lasts 0.25, 0.42 and 0.75 s by tier
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#ShockElapsed = FMath::Min(ShockElapsed + RealSeconds, Shock::Seconds(ShockTier));#ShockElapsed = FMath::Min(ShockElapsed + 0.5f * RealSeconds, Shock::Seconds(ShockTier));#|the shock runs in real time and is gone at its tier's length
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#ShockSerial = (ShockSerial + 1) % 997;#ShockSerial = 1;#|a new shock starts again, with a new seed
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#L.ShockTier >= ShockTier))#true))#|a smaller shock never cuts a bigger one off; an equal one restarts it
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#(ShockAge() < 0.f .. L.ShockTier >= ShockTier)#(L.ShockTier >= ShockTier)#|once a shock is over, any blow throws the next
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#ShockTier = Shock::Super;#ShockTier = Shock::Heavy;#|a burning punch's shock is a super hit's, in the fire's colours
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#if (ShockTier > Shock::None && ShockElapsed <= 0.f)#if (ShockTier > Shock::None)#|a shock already running is not turned to fire, and a blocked burning punch throws none
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#^\t\t\t\tbShockEmber = false;#\t\t\t\t(void)0;#|the next shock is not the fire's unless it burns too
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#ShockFootY = SAUD_TEXT("ShockFootY")#ShockFootY = SAUD_TEXT("ShockFootX")#|the shock's twelve scalars are written under their own names
+
+# ---- 2026-12-22, the screen's shape
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (Aspect <= AuthoredAspect + 1e-3f)#if (Aspect <= 1.0f)#|16:9 and narrower keep the camera's own field of view
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#\* Aspect / AuthoredAspect;#;#|a wider screen sees more at the sides and the same top and bottom
+
+# ---- 2026-12-22, the story
+system|Content/Data/DT_SystemLines.json|s#Story_ZayosBefore#Story_ZayosB4#|every story line the game asks for has its row
+system|Content/Data/DT_SystemLines.json|s#"Head": "FIND", #"Head": "FIND THE", #|the open quest loses words
+system|Source/SaudFighter/Combat/SaudSystem.h|s#case EKind::Story:         return {48, ELane::Window, 0.25f, -1.f#case EKind::Story:         return {48, ELane::Window, 0.25f, 1.8f#|a story line is held long enough to read

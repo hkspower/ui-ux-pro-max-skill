@@ -6657,3 +6657,109 @@ was read from public copies of its source and from memory, not from 5.4's own.
 **Left as it is:** Low is soft on purpose (85 % render scale); the seven city
 districts' floors have no texture; the souq's and city's wood is painted
 smooth; a district can be soft for a moment after a door.
+
+## The shock: what every clean hit throws -- 2026-12-22
+
+Asked as "make fighting hits and super hits full highest quality and motion
+and vfs", settled as motion and VFX both, the super hits being the rage
+finisher and a burning HAWK FIST punch. This is the VFX half.
+
+**Before**, a light clean hit drew nothing at all, and the finisher drew
+what any knockdown drew. **Now** every clean blow throws a shock off the
+point of contact, by tier (`LOOK`'s `SHOCK_*`, step 7e of `M_Anime_Frame`,
+`hlsl_shock()` and its numpy mirror `shock_step()`):
+
+| tier | blow | what is drawn | length |
+| --- | --- | --- | --- |
+| 1 | a light hit | 7 sparks in a fan along the blow | 0.25 s |
+| 2 | a heavy hit, a knockdown | 13 sparks and a ring off the contact | 0.42 s |
+| 3 | the finisher (`Special`), a burning punch | 24 sparks all round, two rings, a ring and dust on the ground under the man hit | 0.75 s |
+
+Flat, no ink: the System's cerise and cream, and a burning punch's in the
+fire's own ring and spark colours. Blocks and parries throw nothing. Drawn
+before the mark and the cut, so the star stands on it and an impact frame
+cuts it to two colours with the rest; never on a man 40 cm nearer than the
+one hit. Real time, inside the freeze.
+
+**The game side.** `SaudAnime::Shock` (tiers, lengths), `FBlowLook::
+ShockTier`, `ForBlow(..., bSuper)` -- a super hit is a knockdown's cut with
+0.60 s of speed lines -- and `FState`: a smaller shock never cuts a bigger
+one off, and `MarkBurning()` turns the shock the same blow threw into a
+super hit's in the fire's colours. `USaudLookSubsystem::OnBlow` knows the
+finisher by Saud's attack row, keeps the contact and the blow's direction
+(from the contact to the middle of the man hit, on the ground), and
+`WriteShock` projects them and his capsule's foot. Twelve new `MPC_Anime`
+scalars (`SHOCK_PARAMS`).
+
+**Checked:** `anime_look.py` -- each tier draws and ends on time, a light
+hit's sparks stay in their fan, sparks fly out, the heavy ring is whole and
+eased, a super hit has two rings and shakes the ground, a burning punch's is
+the fire's, flat colours, hidden by a nearer man, two colours on an impact
+frame, the header's lengths and tiers -- 13 sabotages. The harness: 13 new
+checks in `tests/anime.cpp`, 12 sabotages in `bites.txt`, 12 caught.
+`anime_preview.py --shock` draws `Docs/renders/souq-fight-anime-shock-
+{light,heavy,super,super-late,burning}.png`.
+
+**Not verified:** no engine has compiled the C++ or built the material; the
+previews are the numpy mirror over a Cycles render. The rings are drawn over
+any man at the victim's own depth, Saud included.
+
+## Wide screens -- 2026-12-22
+
+Asked as "improve game aspect ratio", settled as this build, screens wider
+than 16:9. The engine holds a camera's horizontal field of view, so a 21:9
+screen would have lost the top and bottom of the 16:9 picture. Now
+`SaudFeel::WideFov` opens the view sideways on wider screens (same top and
+bottom as 16:9); 16:9 and narrower are unchanged. `USaudFeelSubsystem`
+applies it to whatever camera the player looks through, except the title's,
+which already sets its own. `Config/DefaultEngine.ini` pins
+`AspectRatio_MaintainXFOV`, which both rely on. Held: two harness checks, two
+sabotages. **Not verified:** not compiled or run; the HUD was already laid
+out by height.
+
+## How a strike is thrown -- 2026-12-22
+
+Asked as "make fighting hits and super hits full highest quality and motion and vfx"; this is the motion half (`Tools/blender/build_motion.py`, `motion_hits.author_combo`). Until now a strike was one number: `blend_k` took the guard to the strike's shape and back, and the feet, the hips, the chest, the lean and the fist all moved on it together. Measured on Saud's clips, the hips, chest and fist were half way to contact within 0.1 frame of each other, nothing turned away first, a kick made 3 % of its travel in its last frame, and nothing went past contact. `strike_curves()` gives the hips, the chest and the striking limb a curve each. Each is wound the other way first by the strike's own share (`FEEL`; the hips sink and go back onto the rear foot; a two-frame jab has none). The hips go first, the chest next, and the limb last on a curve still accelerating when it arrives. The body drives on past contact while the strike is active; a hook, a kick and a knee carry their limb on, and a straight punch stays on the chin. The limb is home before the body. On the contact frame every channel is exactly what `blend_k` was, so the contact pose, the chin, the reach and every pair's placement are the old clips', and no timing or `Content/Data` file moved. The finisher's turn (`spin_angle`) is no longer linear: 16 degrees the other way and a 6 cm crouch first, fastest into the same contact angle, then slowing to the whole turn (it ended at 339 degrees). A kick's own foot is planted through its load, and a wind-up is never a shape run backwards (the first version bent the kick's support leg 10 cm deeper). Saud, before to after: the cross's hips / chest / fist half way at frames 1.50 / 1.57 / 1.47 to 1.67 / 2.14 / 2.38; its last frame 21 % to 80 % of the travel; wind-up 0 to 7.4 degrees (hook 15.4, kick 10.4); drive-through 0 to 7.2 degrees (hook 13.1); the kick's foot 0 to 12.6 cm on from contact; the finisher 0 to 19.6 degrees of counter-turn, 339 to 360 degrees round, its fastest step 19 degrees ending frame 3 to 41 degrees ending the contact frame, and its tip's path 719 to 912 cm. **Checked:** `verify` holds each of these (`quality_check`; the numbers print as `Q <clip>` lines), and `--bite` breaks each with sixteen `thrown:` cases, 140 of 140 in all. The shapes are shared, so the Saud, Street and boss sets were all rebuilt (220 FBX, the three contact sheets), read back within 0.01 mm. **Known, not fixed:** run with all sets together, the tool fails on `A_Saud_Pair_Boss_Kick` (20 cm above its mark) and `A_Saud_Pair_Saqr_Kick` (14 cm), and did before this work, so the sets were rebuilt one `--who` at a time and the pair clips, `DT_Pairs.csv` and `pairs-motion.png` are the older ones. A hook's fist is carried with the chest rather than after it, and there is no recoil past the guard. **Not verified:** no engine has imported or played any of it.
+
+## The full story, in the game -- 2026-12-22
+
+The author's story, from four files of their own text (kept at
+`/home/user/saud-story/`, outside the repository): the ten stages' texts and
+hints (`../saud-fighter/assets/stages.js`, exported), and the screen lines
+(`Content/Data/DT_SystemLines.json`, event `Story`, Arabic in `StoryArabic`).
+Lines too long for a 4:3 window are split over two rows or two windows, words
+unchanged; a skill's line follows its window, which keeps its gate hint. The
+open quest loses words: FIND THE WAY after AL-SAQR, FIND after ZAYOS. The
+browser has the glove stall and a closing scene after the belt. **Not done
+here:** the Unreal souq has no glove stall and no staged closing scene (the
+line only). **Not verified:** none of the C++ is compiled; no native reader
+has checked the Arabic; ZAYOS's fight is not balance-tested.
+
+## Realistic 3D -- 2026-12-22
+
+Asked as "remove graphics style and create full improve", settled as
+realistic 3D. **This supersedes "Art direction" and every section on the
+anime look, the dark and Sodium Afterglow** for the world's picture; they are
+kept because the old style is still there behind two switches.
+
+- `SaudAnime::bAnimeStyle = false` (`Combat/SaudAnime.h`): no tones pass, no
+  film pins, no impact frame, no speed lines, no vignette,
+  no level lift, no paper (`anime_look.py` reads the header when it builds
+  the frame material). The System's effects, the power-up's aura and the
+  cerise trail on his heavy blows stay as they were.
+- **Hits and fire** ("improve vfx", `Tools/look/real_fx.py`): in place of the
+  flat rings, star and tongues, a blow throws thin hot sparks that cool, a
+  soft flash and dust, by its tier; a heavy one bends the air behind the men;
+  a super hit also lifts a cloud off the ground; HAWK FIST's flame is a torn
+  fire. Same scalars and lengths as before, so no C++ moved. 13 of 13
+  sabotages caught; the HLSL, compiled as C++ against a small shim, agrees
+  with the numpy preview but for a few outline pixels. A parry throws
+  nothing to see in this style.
+- `build_souq.REALISTIC = True`: the browser's colours unweathered, the
+  night-palette rules stood down, and `build_world.py` lights the ring with
+  `DAY_RIG` (a low warm sun, thin pale haze, no night lights).
+
+**Unchanged:** the HUD and menus, the parked cars (baked by the Unity car
+tool, which cannot run here), the prologue's and island's own lights, the
+men's models and textures. **Not verified:** nothing was compiled or built
+in Unreal; the day exposure (bias 0) is a first guess.

@@ -132,6 +132,13 @@ private:
 	TWeakObjectPtr<const AFighterBase> MarkVictim;
 	FVector MarkOffset = FVector::ZeroVector;
 
+	/** The shock (2026-12-22): who the blow landed on, where on him, and
+	    which way it was travelling on the ground (unit, or zero): the
+	    sparks are thrown along it and the ground's ring is under his feet. */
+	TWeakObjectPtr<const AFighterBase> ShockVictim;
+	FVector ShockOffset = FVector::ZeroVector;
+	FVector ShockDir = FVector::ZeroVector;
+
 	/** The MPC_Anime scalars written through Write(), a slot each. Sized
 	    (since 2026-09-28) for every scalar the look and the hit effects
 	    write each frame, the impact's tone, the wound and the hit mark's
@@ -140,6 +147,8 @@ private:
 	{
 		Impact, Invert, Speed, Seed, FireHeat, BurnAge, Boil,
 		Tone, Wound, MarkAge, MarkX, MarkY, MarkDepth, MarkScale, MarkSeed,
+		ShockAge, ShockTier, ShockEmber, ShockX, ShockY, ShockDirX, ShockDirY, ShockDepth, ShockScale,
+		ShockSeed, ShockFootX, ShockFootY,
 		Aura, AuraTime,
 		SysPillarAge, SysBurstAge, SysBurstHawk, SysRankAge, SysQuestAge, SysFlashAge, TrailAge,
 		Count
@@ -157,6 +166,9 @@ private:
 	    (SaudIKView.h), read from the motion instance's last feet. */
 	void WriteIKView(const ASaudCharacter* Saud);
 	void WriteMark();
+	/** The shock a clean blow throws: the contact, the blow's direction on
+	    the screen and the ground under the man hit, projected as the mark is. */
+	void WriteShock();
 	/** Saud's aura and eyes: the level from his rage and the finisher, his
 	    middle and his eyes projected as the fire's fist is. */
 	void WritePower(const ASaudCharacter* Saud, float RealSeconds);
