@@ -4518,11 +4518,9 @@ System's tone.
 **Not verified:** no engine has compiled the C++ or built the material. As
 remembered, not seen: that a Custom node reads the custom stencil as scene
 texture 25 with its value in `.r`, that a SceneTexture node for it is what
-binds it, and `View.BufferSizeAndInvSize`. **The finisher never shows**:
-the aura's full level is keyed on the attack `Input_Rage` starts, "Rage",
-which is the known bug -- there is no Rage row, so the finisher never
-starts ("Known, not fixed"); until that is fixed only the full-rage aura
-burns. The eyes follow his facing, not his head's turn (the runtime IK turns
+binds it, and `View.BufferSizeAndInvSize`. The finisher's
+aura was keyed on a "Rage" attack that never started; since 2026-12-22 both
+it and `Input_Rage` use the `Special` row. The eyes follow his facing, not his head's turn (the runtime IK turns
 the head up to 70 degrees off it).
 
 ## The System's night -- 2026-10-03
@@ -6392,12 +6390,10 @@ posture half of `--check` and the island props' bites need assets a light checko
 Written down rather than fixed, because fixing them was not what was asked.
 Don't re-discover them; don't fix them without being told to.
 
-- **The player's rage finisher does nothing.** `SaudCharacter::Input_Rage`
-  calls `StartAttack(TEXT("Rage"))`, and there has never been a `Rage` row in
-  the attack table — the finisher is `Special`. `StartAttack` returns false,
-  so the meter never spends and nothing happens. One word to fix. The same
-  bug on the enraged boss *was* fixed, because that one was inside the fight
-  style work.
+- **The player's rage finisher did nothing -- fixed 2026-12-22.** It asked
+  for a `Rage` attack row that has never existed; it throws `Special` now,
+  as the browser does, and the full-rage aura (`SaudLookSubsystem`) watches
+  for the same row. Not compiled or played.
 - **ZAYOS has no legal strike at Long range -- decided, 2026-09-23: as
   designed, not touched.** His style carries no Kick and no Knee, so
   `ChooseStrike` finds nothing in the 186.6-328.7 cm band. This entry used

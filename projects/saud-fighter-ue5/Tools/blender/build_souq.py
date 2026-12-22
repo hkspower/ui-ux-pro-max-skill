@@ -302,6 +302,14 @@ def stone_miss(c, what, family):
         % (what, hue, chroma, kind, "rose-umber" if family == "warm" else "mauve", lo, hi)
 
 
+# The least the floor may be: what the souq's, the island's and the cars'
+# colours were baked at (2026-11-19). Lifting the look's shadow tone lowers the
+# derived floor, and a darker stone would then take back the whole of the lift
+# (2026-12-17's x1.31 came to x1.00), so the floor rises with the look but
+# never falls under this (2026-12-22).
+FLOOR_MIN = 0.038
+
+
 def ink_floor(L=None):
     """The darkest albedo the world may have, from the look: a wall at it
     and in the world's SHADOW tone still comes to twice the ink (MERGE,
@@ -314,7 +322,7 @@ def ink_floor(L=None):
     ink = _luma(L["INK"])
     lit = 4.0 * ink / (L["Q_LIT"] * L["WORLD_LEVEL"])
     shade = 2.0 * ink / (L["Q_SHADOW_WORLD"] * L["WORLD_LEVEL"])
-    return math.ceil(max(lit, shade) * 1000.0 - 1e-9) / 1000.0
+    return max(FLOOR_MIN, math.ceil(max(lit, shade) * 1000.0 - 1e-9) / 1000.0)
 
 
 def _world_rig():

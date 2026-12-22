@@ -382,9 +382,9 @@ void USaudLookSubsystem::WriteTrail()
 void USaudLookSubsystem::WritePower(const ASaudCharacter* Saud, float RealSeconds)
 {
 	// Full rage burns at Power::Ready; the finisher (the attack Input_Rage
-	// starts, "Rage") at full.
+	// starts, "Special") at full.
 	const bool bReady = Saud && Saud->IsRageReady();
-	const bool bFinisher = Saud && Saud->GetCurrentAttackRow() == FName(TEXT("Rage"));
+	const bool bFinisher = Saud && Saud->GetCurrentAttackRow() == FName(TEXT("Special"));
 	Power.Tick(SaudAnime::Power::Target(bReady, bFinisher), RealSeconds);
 	float Level = Power.Level;
 	const USkeletalMeshComponent* Body = Saud ? Saud->GetMesh() : nullptr;

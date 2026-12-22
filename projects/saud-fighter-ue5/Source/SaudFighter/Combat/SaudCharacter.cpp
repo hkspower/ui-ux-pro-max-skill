@@ -683,7 +683,7 @@ void ASaudCharacter::Input_Rage()
 	}
 	FaceNearestEnemy();
 	BeginAttackBookkeeping();
-	if (StartAttack(TEXT("Rage")))
+	if (StartAttack(TEXT("Special")))
 	{
 		Rage = 0.f;
 		InvulnerableRemaining = 0.55f;
