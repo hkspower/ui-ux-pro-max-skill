@@ -62,7 +62,7 @@ struct FSaudProgress
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bSound = true;
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bMusic = true;
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") bool bVibration = true;
-	/** The Graphics row: 0 low, 1 medium, 2 high (2026-11-25; the engine's scalability level). */
+	/** The Graphics row: a row of SaudMenu::GraphicsPresets (2026-11-25; Ultra 2026-12-17). */
 	UPROPERTY(BlueprintReadWrite, Category = "Settings") int32 GraphicsIndex = 1;   // 0 low .. 3 ultra
 	/** The sound and music LEVELS, 0..SaudMenu::LevelMax (2026-10-02: the
 	    settings were on/off only). bSound / bMusic stay the switch -- off at

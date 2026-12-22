@@ -19,6 +19,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
@@ -529,7 +530,7 @@ void USaudMenuSubsystem::ReadSettings()
 	Menu.SoundLevel = P.bSound ? FMath::Clamp(P.SoundVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.MusicLevel = P.bMusic ? FMath::Clamp(P.MusicVolume, 0, SaudMenu::LevelMax) : 0;
 	Menu.bVibration = P.bVibration;
-	Menu.GraphicsIndex = FMath::Clamp(P.GraphicsIndex, 0, 3);
+	Menu.GraphicsIndex = FMath::Clamp(P.GraphicsIndex, 0, SaudMenu::GraphicsCount - 1);
 	ApplyGraphics();
 	// A save worth continuing: he has fallen (the prologue is marked on
 	// entry), or reached a second stage, or cleared one. A profile that has
@@ -604,7 +605,7 @@ void USaudMenuSubsystem::WriteSettings()
 	P.bSound = P.SoundVolume > 0;
 	P.bMusic = P.MusicVolume > 0;
 	P.bVibration = Menu.bVibration;
-	P.GraphicsIndex = FMath::Clamp(Menu.GraphicsIndex, 0, 3);
+	P.GraphicsIndex = FMath::Clamp(Menu.GraphicsIndex, 0, SaudMenu::GraphicsCount - 1);
 	GI->SaveProgress();
 }
 
@@ -773,30 +774,25 @@ void USaudMenuSubsystem::OnStickReleased()
 
 void USaudMenuSubsystem::ApplyGraphics() const
 {
-	// The four presets of the Graphics row (Menu.GraphicsIndex: 0 low, 1 medium,
-	// 2 high, 3 ultra), written out per group so they are not left to the engine's
-	// own tables. Chosen 2026-12-16; Ultra added 2026-12-17. The engine's
-	// scalability groups stop at 3, so Ultra keeps High's groups and renders at
-	// 125 % (supersampled) -- the only thing it can add. Not compiled or run in
-	// an engine here.
-	static const int32 Shadow[4] = {1, 2, 3, 3};
-	static const int32 PostProcess[4] = {1, 2, 3, 3};
-	static const int32 Texture[4] = {1, 2, 3, 3};
-	static const int32 ViewDistance[4] = {1, 2, 3, 3};
-	static const int32 ScreenPercent[4] = {85, 100, 100, 125};
-	const int32 Level = FMath::Clamp(Menu.GraphicsIndex, 0, 3);
+	// The presets themselves are SaudMenu::GraphicsPresets, where the harness
+	// checks them. Not compiled or run in an engine here.
+	const SaudMenu::FGraphicsPreset& Preset = SaudMenu::GraphicsPreset(Menu.GraphicsIndex);
 	Scalability::FQualityLevels Quality;
-	Quality.SetFromSingleQualityLevel(Level);
-	Quality.ShadowQuality = Shadow[Level];
-	Quality.PostProcessQuality = PostProcess[Level];
-	Quality.TextureQuality = Texture[Level];
-	Quality.ViewDistanceQuality = ViewDistance[Level];
+	Quality.SetFromSingleQualityLevel(Preset.Base);
+	Quality.ShadowQuality = Preset.Shadow;
+	Quality.PostProcessQuality = Preset.PostProcess;
+	Quality.TextureQuality = Preset.Texture;
+	Quality.ViewDistanceQuality = Preset.ViewDistance;
 	Scalability::SetQualityLevels(Quality);
-	if (UWorld* World = GetWorld())
+	// The render scale, after the groups, which write one of their own; set on
+	// the variable itself, because the groups' own scale stops at 100. It needs
+	// no world (the console command did, and was skipped without one).
+	if (IConsoleVariable* Screen = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
 	{
-		if (GEngine)
-		{
-			GEngine->Exec(World, *FString::Printf(TEXT("r.ScreenPercentage %d"), ScreenPercent[Level]));
-		}
+		Screen->Set(static_cast<float>(Preset.Screen), ECVF_SetByCode);
+	}
+	else
+	{
+		UE_LOG(LogSaudMenu, Warning, TEXT("r.ScreenPercentage not found: the Graphics preset keeps the engine's render scale."));
 	}
 }

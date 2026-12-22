@@ -477,6 +477,27 @@ static void ModelRules()
 			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 2, "GRAPHICS steps medium to high");
 			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 3, "GRAPHICS steps high to ultra");
 			Check(Navigate(G, EAction::Confirm) == EMenuEffect::CycleGraphics && G.GraphicsIndex == 0, "GRAPHICS wraps ultra to low");
+			// the presets: a step up never asks for less, a level is one the
+			// engine has (0-4), High and Ultra differ by the render scale alone
+			for (int i = 0; i < GraphicsCount; ++i)
+			{
+				const FGraphicsPreset& P = GraphicsPresets[i];
+				for (int L : {P.Base, P.Shadow, P.PostProcess, P.Texture, P.ViewDistance})
+				{
+					Check(L >= 0 && L <= 4, "a preset's level is one the engine has");
+				}
+				if (i > 0)
+				{
+					const FGraphicsPreset& Q = GraphicsPresets[i - 1];
+					Check(P.Base >= Q.Base && P.Shadow >= Q.Shadow && P.PostProcess >= Q.PostProcess && P.Texture >= Q.Texture
+					      && P.ViewDistance >= Q.ViewDistance && P.Screen >= Q.Screen, "a graphics step up never asks for less");
+				}
+			}
+			const FGraphicsPreset& Hi = GraphicsPreset(2);
+			const FGraphicsPreset& Ul = GraphicsPreset(3);
+			Check(Hi.Base == Ul.Base && Hi.Shadow == Ul.Shadow && Hi.PostProcess == Ul.PostProcess && Hi.Texture == Ul.Texture
+			      && Hi.ViewDistance == Ul.ViewDistance && Hi.Screen == 100 && Ul.Screen > 100, "ULTRA is HIGH at a higher render scale");
+			Check(&GraphicsPreset(-1) == &GraphicsPresets[0] && &GraphicsPreset(99) == &GraphicsPresets[3], "a bad saved index is held to the ends");
 		}
 		M.Focus = 5;
 		Check(Navigate(M, EAction::NavLeft) == EMenuEffect::None && M.Focus == 5, "left on BACK is nothing");

@@ -385,6 +385,30 @@ namespace SaudMenu
 	    this long (real seconds), or until the focus moves. */
 	constexpr float DeniedSeconds = 1.2f;
 
+	/** What each step of the Graphics row asks of the engine. The engine's own
+	    levels are 0 low, 1 medium, 2 high, 3 epic, 4 cinematic. Base is every
+	    scalability group not named here (anti-aliasing, reflections, effects,
+	    global illumination, foliage, shading); Screen is the render scale, %.
+	    High's Base is 3 since 2026-12-22: it was 2, so High was half Ultra's
+	    groups and half a step under them, where Ultra is meant to be High's
+	    groups at a higher render scale. */
+	struct FGraphicsPreset
+	{
+		int Base, Shadow, PostProcess, Texture, ViewDistance, Screen;
+	};
+	constexpr int GraphicsCount = 4;
+	constexpr FGraphicsPreset GraphicsPresets[GraphicsCount] = {
+		{0, 1, 1, 1, 1, 85},      // low
+		{1, 2, 2, 2, 2, 100},     // medium
+		{3, 3, 3, 3, 3, 100},     // high
+		{3, 3, 3, 3, 3, 125},     // ultra: high, supersampled
+	};
+	/** The preset for a saved index; one out of range is held to the ends. */
+	constexpr const FGraphicsPreset& GraphicsPreset(int Index)
+	{
+		return GraphicsPresets[Index < 0 ? 0 : (Index >= GraphicsCount ? GraphicsCount - 1 : Index)];
+	}
+
 	/** Plain data: the engine's USaudMenuSubsystem holds it, ticks Clock and
 	    Since in REAL seconds (the pause stops the game's clock, not the
 	    menu's), and sets Pad from the device last used. */
@@ -627,7 +651,7 @@ namespace SaudMenu
 				M.DifficultyIndex = (M.DifficultyIndex + 3 + Dir) % 3;
 				return EMenuEffect::CycleDifficulty;
 			case EItem::Graphics:
-				M.GraphicsIndex = (M.GraphicsIndex + 4 + Dir) % 4;
+				M.GraphicsIndex = (M.GraphicsIndex + GraphicsCount + Dir) % GraphicsCount;
 				return EMenuEffect::CycleGraphics;
 			case EItem::Sound:
 				return StepLevel(M.SoundLevel, Dir, bWrap) ? EMenuEffect::SetSound : EMenuEffect::Denied;
