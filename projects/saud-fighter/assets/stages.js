@@ -20,7 +20,7 @@ window.ASSET_STAGES = [
     hint:'Ask about the hole. Nobody looks up.',
     gates:[{at:1150, type:'wall', reward:{xp:450}}],
     story:['He asks where the hole is. Nobody understands the question.',
-           'A crew leans on the traders. He steps in. It is the only thing he knows.'],
+           'He steps in. It is the only thing he knows.'],
     storyAr:'يسأل عن الحفرة، ولا أحد يفهم',
     /* He has only just landed. The first wave is almost immediate -- the
        souq does not give him time to work out where he is. */
@@ -46,8 +46,8 @@ window.ASSET_STAGES = [
   { name:'MARSA AL-FAJR', ar:'مرسى الفجر', theme:'fishmarket', len:3600, tier:1,
     hint:'Dawn. Snatchers who will not stand still.',
     gates:[{at:1050, type:'ledge', reward:{ability:'dashleap'}}],
-    story:['Dawn on the water. The stone is wet and the runners will not stand still.',
-           'The next rung sits behind a fight. So will the one after.'],
+    story:['Dawn on the water. The next rung sits behind a fight, so does the one after.',
+           'He thinks he is working his way out.'],
     storyAr:'فجر على الماء، وخصوم لا يثبتون',
     /* The longest area in the game and only three ambushes in it. Runners
        break and regroup, so the harbour is mostly walking and watching. */
@@ -58,8 +58,8 @@ window.ASSET_STAGES = [
   { name:'ABRAJ AL-MALIH', ar:'أبراج المالح', theme:'towers', len:2800, tier:1,
     hint:'Night. A raid, not a patrol.',
     gates:[{at:1600, type:'wall', reward:{xp:500}}],
-    story:['Night on the salt towers. This is a raid, not a patrol.',
-           'He takes it tower by tower. He thinks he is working his way out.'],
+    story:['Night on the salt towers. He takes them tower by tower.',
+           'Each one opens a gate. Each gate opens another.'],
     storyAr:'غارة ليلية على أبراج المالح',
     /* A raid, not a patrol: two large contacts with a long quiet between,
        and the cache sits in the middle of that quiet. */
@@ -69,8 +69,8 @@ window.ASSET_STAGES = [
   { name:'AL-HILAL', ar:'الهلال', theme:'marina', len:2200, tier:2,
     hint:'AL-SAQR runs the crescent.',
     gates:[{at:950, type:'gap', reward:{ability:'powerkick'}}],
-    story:['AL-SAQR runs the neon crescent. He is all legs and no patience.',
-           'He fell too, a long time ago. He says so once. Saud does not hear it.'],
+    story:['AL-SAQR runs the neon crescent. All legs, no patience.',
+           'He fell too, years back. He says so once. Saud does not hear it.'],
     storyAr:'الصقر سقط قبله، وكف عن السؤال',
     boss:true,
     /* Tightest area in the game. Two contacts close together and then him,
@@ -94,8 +94,8 @@ window.ASSET_STAGES = [
   { name:'AL-TARIQ AL-MASDUD', ar:'الطريق المسدود', theme:'highway', len:3400, tier:3,
     hint:'The road is blocked. Walk it anyway.',
     gates:[{at:1100, type:'shutter', reward:{ability:'haymaker'}}],
-    story:['The road is dead. Trucks sit across both lanes and the sun is going down.',
-           'It is not one fight. It is a queue of them. He takes his place in it.'],
+    story:['Trucks sit across both lanes and the sun is going down.',
+           'Every man on this road was going somewhere once. He joins the queue.'],
     storyAr:'الطريق مقطوع ولا طريق غيره',
     /* Five small blocks at even spacing. The road is not an ambush, it is a
        queue of them, and the evenness is the point. */
@@ -103,13 +103,13 @@ window.ASSET_STAGES = [
             {at:1250, e:[['bouncer',1],['runner',1]]},
             {at:1900, e:[['capo',1],['kicker',1]]},
             {at:2500, e:[['bouncer',1],['kicker',1]]},
-            {at:3050, e:[['bouncer',1],['capo',1]]} ] },
+            {at:3050, e:[['zayos',1]]} ] },
 
   { name:'MUKHAYYAM AL-NIRAN', ar:'مخيم النيران', theme:'desert', len:3000, tier:3,
     hint:'The contenders wait by the fires.',
     gates:[{at:1150, type:'wall', reward:{ability:'hawk', xp:250}}],
     story:['Here they pick who fights for the belt. He was never on the list. He is now.',
-           'The last wall gives him HAWK FIST, fire in his hands. West is the souq.'],
+           'The last wall gives him HAWK FIST: fire in his hands. West is the souq.'],
     storyAr:'نار في يديه، والحلقة تكتمل',
     /* Two fights, both heavy. The camp is not a patrol route -- it is where
        the contenders are sitting, and they get up together. */
@@ -128,7 +128,8 @@ window.ASSET_STAGES = [
   // Unlocked after the title fight. Endless, so it has no exit and no length.
   { name:'BILA NIHAYA', ar:'بلا نهاية', theme:'arena', len:1400, tier:0, survival:true,
     hint:'No end. Just the next wave.',
-    story:['No belt, no crowd, no end. Just the next wave.'],
+    story:['The belt is round his waist. Every wave wants it.',
+           'He wins. He does not leave.'],
     storyAr:'لا حزام ولا جمهور ولا نهاية',
     waves:[ {at:-1, e:[['thug',2]], tier:0} ] }
 ];
