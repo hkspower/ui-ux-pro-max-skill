@@ -2444,6 +2444,30 @@ def author_all(clips):
     return rig, made
 
 
+def export_clip(rig, c, act, out_dir):
+    """One clip to its FBX, armature only (build_stand_clip.py uses it too)."""
+    import bpy
+    rig.animation_data.action = act
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = c["frames"]
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.fbx(
+        filepath=os.path.join(out_dir, c["name"] + ".fbx"),
+        use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False,
+        bake_anim=True, bake_anim_use_all_actions=False,
+        bake_anim_use_nla_strips=False, bake_anim_step=1.0,
+        # every key kept: the exporter's default simplify (1.0) drops
+        # keys it judges close enough, and on a planted foot "close
+        # enough" measured 8 mm of slide in the file that was not in
+        # the rig -- the read-back below is what found it
+        bake_anim_simplify_factor=0.0,
+        primary_bone_axis="Y", secondary_bone_axis="X",
+        apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS")
+    rig.animation_data.action = None
+
+
 def build(clips, out_root, sheet=False):
     import bpy
     t0 = time.time()
@@ -2458,25 +2482,7 @@ def build(clips, out_root, sheet=False):
         out_dir = os.path.join(out_root, folder)
         os.makedirs(out_dir, exist_ok=True)
         for c, act, _frames in items:
-            rig.animation_data.action = act
-            bpy.context.scene.frame_start = 1
-            bpy.context.scene.frame_end = c["frames"]
-            bpy.ops.object.select_all(action="DESELECT")
-            rig.select_set(True)
-            bpy.context.view_layer.objects.active = rig
-            bpy.ops.export_scene.fbx(
-                filepath=os.path.join(out_dir, c["name"] + ".fbx"),
-                use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False,
-                bake_anim=True, bake_anim_use_all_actions=False,
-                bake_anim_use_nla_strips=False, bake_anim_step=1.0,
-                # every key kept: the exporter's default simplify (1.0) drops
-                # keys it judges close enough, and on a planted foot "close
-                # enough" measured 8 mm of slide in the file that was not in
-                # the rig -- the read-back below is what found it
-                bake_anim_simplify_factor=0.0,
-                primary_bone_axis="Y", secondary_bone_axis="X",
-                apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS")
-            rig.animation_data.action = None
+            export_clip(rig, c, act, out_dir)
         manifest = os.path.join(out_dir, "DT_%sMotion.csv" % ("Boss" if folder == "Bosses" else folder))
         with open(manifest, "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)

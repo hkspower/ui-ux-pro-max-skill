@@ -272,10 +272,11 @@ void AAreaExit::HandleOverlap(UPrimitiveComponent*, AActor* Other, UPrimitiveCom
 	FString Options = FString::Printf(TEXT("?ArriveAt=%s"),
 		ArriveAt == EAreaSide::East ? TEXT("East") : ArriveAt == EAreaSide::Door ? TEXT("Door")
 			: ArriveAt == EAreaSide::Resume ? TEXT("Resume") : TEXT("West"));
-	Options += FString::Printf(TEXT("?Health=%d?Stamina=%d?Rage=%d"),
+	Options += FString::Printf(TEXT("?Health=%d?Stamina=%d?Rage=%d?Kits=%d"),
 		FMath::RoundToInt(Player->GetHealth()),
 		FMath::RoundToInt(Player->GetStamina()),
-		FMath::RoundToInt(Player->Rage));
+		FMath::RoundToInt(Player->Rage),
+		Player->RepairKits);
 
 	if (GI)
 	{

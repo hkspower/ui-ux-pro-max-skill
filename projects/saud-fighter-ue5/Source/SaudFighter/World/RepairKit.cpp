@@ -1,6 +1,5 @@
 #include "World/RepairKit.h"
 
-#include "Combat/SaudRepair.h"
 #include "Combat/SaudCharacter.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,12 +23,8 @@ ARepairKit::ARepairKit()
 void ARepairKit::OnTriggerBegin(UPrimitiveComponent*, AActor* OtherActor, UPrimitiveComponent*, int32, bool, const FHitResult&)
 {
 	ASaudCharacter* Player = Cast<ASaudCharacter>(OtherActor);
-	if (!Player)
+	if (Player && Player->PickUpRepairKit())
 	{
-		return;
+		Destroy();
 	}
-
-	const float NewHealth = SaudRepair::Heal(Player->GetHealth(), Player->MaxHealth);
-	Player->SetCondition(NewHealth, Player->GetStamina());
-	Destroy();
 }

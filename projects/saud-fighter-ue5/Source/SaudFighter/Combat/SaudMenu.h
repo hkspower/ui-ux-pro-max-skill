@@ -33,7 +33,7 @@
  * path, add a Sub slot per item here.
  *
  * The dim text is Ice at DimAlpha, which composites over the plates to a
- * plum-grey and keeps the 7:1 against its Ink stroke the harness holds (it
+ * plum-grey and keeps the 7:1 against its plum edge the harness holds (it
  * also holds the alpha at or over 0.5).
  *
  * The strings live in the engine (SaudHUD.cpp or the menu's own .cpp): a
@@ -387,21 +387,24 @@ namespace SaudMenu
 
 	/** What each step of the Graphics row asks of the engine. The engine's own
 	    levels are 0 low, 1 medium, 2 high, 3 epic, 4 cinematic. Base is every
-	    scalability group not named here (anti-aliasing, reflections, effects,
-	    global illumination, foliage, shading); Screen is the render scale, %.
+	    scalability group not named here (reflections, effects, global
+	    illumination, foliage, shading); Screen is the render scale, %.
+	    AntiAlias has its own column since 2026-12-22: it was Base, and at 1
+	    (Medium, the default) the picture softens whenever anything moves; 3
+	    keeps a history at twice the screen's size, which holds the detail.
 	    High's Base is 3 since 2026-12-22: it was 2, so High was half Ultra's
 	    groups and half a step under them, where Ultra is meant to be High's
 	    groups at a higher render scale. */
 	struct FGraphicsPreset
 	{
-		int Base, Shadow, PostProcess, Texture, ViewDistance, Screen;
+		int Base, Shadow, PostProcess, Texture, ViewDistance, Screen, AntiAlias;
 	};
 	constexpr int GraphicsCount = 4;
 	constexpr FGraphicsPreset GraphicsPresets[GraphicsCount] = {
-		{0, 1, 1, 1, 1, 85},      // low
-		{1, 2, 2, 2, 2, 100},     // medium
-		{3, 3, 3, 3, 3, 100},     // high
-		{3, 3, 3, 3, 3, 125},     // ultra: high, supersampled
+		{0, 1, 1, 1, 1, 85, 1},      // low
+		{1, 2, 2, 2, 2, 100, 3},     // medium
+		{3, 3, 3, 3, 3, 100, 3},     // high
+		{3, 3, 3, 3, 3, 125, 3},     // ultra: high, supersampled
 	};
 	/** The preset for a saved index; one out of range is held to the ends. */
 	constexpr const FGraphicsPreset& GraphicsPreset(int Index)
@@ -1052,7 +1055,7 @@ namespace SaudMenu
 		FPoint At;              // top left, or top centre when bCentre
 		float Height = 0.f;     // screen px
 		FRgba Colour;
-		float Stroke = 0.f;     // the ink round it, screen px
+		float Stroke = 0.f;     // the plum edge round it, screen px
 		bool bCentre = false;
 		int Item = -1;          // the item this labels, or -1
 		EMenuPart Part = EMenuPart::Wash;   // what it sits on (Plate, Wash, Glyph = the prompt strip, Diagram)

@@ -9,7 +9,10 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "EngineFontServices.h"
 #include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
+#include "Fonts/SlateFontInfo.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/App.h"
 #include "RenderUtils.h"
@@ -93,6 +96,7 @@ void ASaudHUD::GatherPlayer(FHudState& State, float Dt)
 	State.Stamina = Saud->MaxStamina > 0.f ? Saud->GetStamina() / Saud->MaxStamina : 0.f;
 	State.Rage = Saud->GetRageFraction();
 	State.bRageReady = Saud->IsRageReady();
+	State.Kits = Saud->RepairKits;
 }
 
 void ASaudHUD::GatherBoss(FHudState& State, float Dt)
@@ -199,6 +203,12 @@ void ASaudHUD::Emit()
 			Text(T, TEXT("HASAN"));
 			break;
 		case EHudText::Count:
+			// rastered at its rest size; only the punch scales it, or every
+			// frame of the punch would be a new size in the font's cache
+			DrawText(T.At, T.Height, T.Colour, T.Stroke, T.bCentre, FString::FromInt(T.Value),
+			         FPage::For(Canvas->ClipX, Canvas->ClipY).Px(ComboText) * ComboRest);
+			break;
+		case EHudText::Kits:
 			Text(T, FString::FromInt(T.Value));
 			break;
 		case EHudText::Hits:
@@ -276,47 +286,63 @@ void ASaudHUD::EmitSystem()
 }
 
 void ASaudHUD::DrawText(const FPoint& At, float Height, const FRgba& TextColour, float Stroke, bool bCentre,
-                        const FString& S)
+                        const FString& S, float RasterHeight)
 {
-	DrawTextAligned(At, Height, TextColour, Stroke, bCentre ? SaudSystem::EAlign::Centre : SaudSystem::EAlign::Left, S);
+	DrawTextAligned(At, Height, TextColour, Stroke, bCentre ? SaudSystem::EAlign::Centre : SaudSystem::EAlign::Left, S, RasterHeight);
 }
 
 void ASaudHUD::DrawTextAligned(const FPoint& At, float Height, const FRgba& TextColour, float Stroke,
-                               SaudSystem::EAlign Align, const FString& S)
+                               SaudSystem::EAlign Align, const FString& S, float RasterHeight)
 {
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
-	if (!Font || S.IsEmpty())
+	if (!Font || S.IsEmpty() || Height <= 0.f)
 	{
 		return;
 	}
-	const float Native = FMath::Max(1.f, static_cast<float>(Font->GetMaxCharHeight()));
-	const float Scale = Height / Native;
+	// The letters are made at the size they are drawn (2026-12-22). The large
+	// font is a small one -- 10 points unless a project names another -- and
+	// every text was that raster stretched up, soft at any resolution.
+	const TSharedPtr<FSlateFontMeasure> Measure = FEngineFontServices::Get().GetFontMeasure();
+	if (!Measure.IsValid())
+	{
+		return;
+	}
+	FSlateFontInfo Info = Font->GetLegacySlateFontInfo();   // the same face
+	Info.Size = 75.f;                                       // a 100 px em
+	const float LinePer100 = static_cast<float>(Measure->GetMaxCharacterHeight(Info, 1.f));
+	const float Raster = RasterHeight > 0.f ? RasterHeight : Height;
+	Info.Size = SaudHud::FontPoints(Raster, LinePer100);
+	const float Scale = FMath::Abs(Height / Raster - 1.f) < 0.01f ? 1.f : Height / Raster;
 	float X = At.X;
 	if (Align != SaudSystem::EAlign::Left)
 	{
-		float W = 0.f, H = 0.f;
-		Canvas->StrLen(Font, S, W, H);
+		const float W = static_cast<float>(Measure->Measure(S, Info, 1.f).X);
 		X -= (Align == SaudSystem::EAlign::Centre ? 0.5f : 1.f) * W * Scale;
 	}
-	// The ink stroke: the text eight times in ink, Stroke away round it,
+	// The edge: the text eight times in the windows' deep plum (ink until
+	// 2026-12-22), Stroke away round it,
 	// then the fill over them -- heavy lettering that reads over the world,
 	// a blood splat or an impact frame alike.
 	static const FVector2D Round[8] = {{1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f},
 	                                   {0.7071f, 0.7071f}, {-0.7071f, 0.7071f}, {0.7071f, -0.7071f},
 	                                   {-0.7071f, -0.7071f}};
-	// Full ink under any text at half its opacity or more -- every text at
+	// Full edge under any text at half its opacity or more -- every text at
 	// rest (the dim ones are 0.55); under a text fading in (the menu's
-	// entrance, SaudMenu, 2026-10-02) the ink fades with it from there, so
+	// entrance, SaudMenu, 2026-10-02) the edge fades with it from there, so
 	// no outline stands alone before its letters.
-	const FLinearColor InkC(Colour::Ink.R, Colour::Ink.G, Colour::Ink.B, FMath::Min(1.f, 2.f * TextColour.A));
+	const FLinearColor EdgeC(Colour::Panel.R, Colour::Panel.G, Colour::Panel.B, FMath::Min(1.f, 2.f * TextColour.A));
 	const FText Line = FText::FromString(S);
+	// On whole pixels: a letter drawn 1:1 half a pixel off is blurred again.
+	const FVector2D Pos(FMath::RoundToFloat(X), FMath::RoundToFloat(At.Y));
 	for (const FVector2D& D : Round)
 	{
-		FCanvasTextItem StrokeItem(FVector2D(X, At.Y) + D * Stroke, Line, Font, InkC);
+		const FVector2D Off(FMath::RoundToFloat(static_cast<float>(D.X) * Stroke),
+		                    FMath::RoundToFloat(static_cast<float>(D.Y) * Stroke));
+		FCanvasTextItem StrokeItem(Pos + Off, Line, Info, EdgeC);
 		StrokeItem.Scale = FVector2D(Scale, Scale);
 		Canvas->DrawItem(StrokeItem);
 	}
-	FCanvasTextItem Fill(FVector2D(X, At.Y), Line, Font,
+	FCanvasTextItem Fill(Pos, Line, Info,
 	                     FLinearColor(TextColour.R, TextColour.G, TextColour.B, TextColour.A));
 	Fill.Scale = FVector2D(Scale, Scale);
 	Canvas->DrawItem(Fill);

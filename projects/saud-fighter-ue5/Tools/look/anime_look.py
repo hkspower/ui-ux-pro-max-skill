@@ -31,8 +31,8 @@ same steps, line for line):
      (since 2026-09-28).
   2. Deep shadow is hatched: diagonal ink lines in screen space, crossed
      where it is darkest.
-  2b. Mid shadow is screentoned: a 45-degree dot screen, lighter on a man
-     than on the world (since 2026-09-28).
+  2b. Screentone: a 45-degree dot screen over the mid shadow. Off since
+     2026-12-22 (TONE_ALPHA 0), with every other ink.
   3. Ink: a line where depth jumps (a silhouette) and a finer one where the
      surface folds (a jaw, a muscle's edge, a lip). Fighters -- anything
      that writes custom depth -- get the heavy line; the world a lighter
@@ -55,12 +55,12 @@ same steps, line for line):
   7. The impact frame: for a frame or two the whole picture goes to ink and
      its TONE -- since 2026-09-28 a blow's blood, a burning punch's ember,
      a parry's bone (every blow's was ember before) -- the lit side the
-     tone, the rest ink, and can be flipped. 7c: on an impact
+     tone, the rest dark plum, and can be flipped. 7c: on an impact
      frame with the blow on screen, focus lines run in to it and ink is
      flung round it, both by flipping the cut, so the frame stays exactly
      two colours.
   7d. The mark (since 2026-09-28): where a heavy blow lands, a bone needle
-     star with an ink edge for the freeze, and blood drops flung out of it.
+     star for the freeze (its ink edge went 2026-12-22), and blood drops flung out of it.
   8. HAWK FIST's fire (since 2026-09-26, "build flame fire hit for Saud"):
      the flame on Saud's fist while the talent is lit, and the burst on
      the man a burning punch hit. They are the browser's own drawings --
@@ -116,7 +116,7 @@ colder and closer, the world held lower (WORLD_LEVEL 0.55), a deeper
 vignette -- WORLD_SATURATION is left at 0.42, because lower it greys the
 fire the world's pools depend on; the impact frame's light half a blow's
 BLOOD (#C01A1F, the HUD's) with EMBER, deeper, kept for what burns; focus
-lines and ink splatter on the impact frame (FOCUS_*, SPLAT_*); speed lines
+lines on the impact frame (FOCUS_*; the splatter, SPLAT_*, is off); speed lines
 as needles, contrast-adaptive, and never over the cut -- in the game every
 impact frame had speed lines drawn over it, 14,944 colours where the check
 promised two, because the check rendered the two apart; and film grain and
@@ -132,7 +132,7 @@ impact frame), the vignette lighter (0.45); and step 4's sky PAINTED from
 each pixel's view ray (-Parameters.CameraVector in the engine, view_rays()
 or the render's camera in the preview) instead of the engine's sky banded
 and dimmed: a cold night in flat steps, the moon -- on WORLD_RIG's bearing,
-at MOON_ELEV_DEG -- in an ink ring under a stepped halo, stars on a dome
+at MOON_ELEV_DEG -- under a stepped halo (no ink ring since 2026-12-22), stars on a dome
 over the city, and clouds in two flat tones and a rim, lit toward the moon
 and drifting on View.GameTime. sky_paint() and levels() are the mirror.
 
@@ -368,7 +368,7 @@ LOOK = {
     # side, a held foot's dot DOT across its middle.
     "IK_RING_PX": 18.0,
     "IK_RING_W_PX": 4.0,
-    "IK_INK_PX": 1.6,
+    "IK_INK_PX": 0.0,         # 2026-12-22: no ink line (1.6)
     "IK_DOT_PX": 4.0,
     # the IK view's state colours (2026-12-16, "clearer state colours"): the
     # debug view's own green and yellow (SaudIKDebug.h), as DISPLAY values
@@ -482,8 +482,8 @@ LOOK = {
     "TONE_PX": 6.0,
     "TONE_R_PX": 1.3,
     "TONE_AA_PX": 1.0,
-    "TONE_ALPHA": 0.55,
-    "TONE_FIGHTER_ALPHA": 0.25,
+    "TONE_ALPHA": 0.0,         # 2026-12-22 ("remove all ink"): no dots; 0.55 and 0.25 before
+    "TONE_FIGHTER_ALPHA": 0.0,
     # 3. ink
     # Ink is the darkest thing in the picture. It was 0.030 linear -- a
     # mid-grey once exposed, lighter than a black tee, so round dark kit the
@@ -617,7 +617,7 @@ LOOK = {
     # of the engine's sky is used; it is drawn from the view ray, as a
     # night a seinen panel paints: a cold gradient in SKY_BANDS flat steps
     # from the horizon up to SKY_ZENITH_DEG; the moon a flat bone disc in
-    # an ink ring, under a halo in MOON_HALO_BANDS steps; stars, one at
+    # no ink ring (since 2026-12-22), under a halo in MOON_HALO_BANDS steps; stars, one at
     # most to a cell of a dome over the city; and clouds in two flat tones
     # with a rim, the side toward the moon lit, drifting. Albedo-like,
     # times Key, like the fog. The horizon is darker than the street the
@@ -639,7 +639,7 @@ LOOK = {
     # tipped a little up can see it; the light still falls from its pitch
     "MOON_COL": (2.5789, 1.984, 2.4783),
     "MOON_R_DEG": 2.4,
-    "MOON_INK_DEG": 0.18,
+    "MOON_INK_DEG": 0.0,     # 2026-12-22: no ink ring (0.18)
     "MOON_HALO": (0.314, 0.1261, 0.2016),
     "MOON_HALO_DEG": 12.0,
     "MOON_HALO_BANDS": 3.0,
@@ -747,9 +747,9 @@ LOOK = {
     # the blow, full width at the edge -- where it was a fixed wedge faded
     # in by alpha (a laser); 120 of them (90 before); over ground darker
     # than SPEED_LIGHT_BELOW (display luma) a line is BONE at
-    # SPEED_ALPHA_LIGHT, over lighter ground INK at SPEED_ALPHA, so a line
-    # always shows against what it crosses (ink lines vanished on the dark
-    # world). Never over an impact frame's cut: the focus lines (7c) are
+    # SPEED_ALPHA_LIGHT, over lighter ground the System's cerise at
+    # SPEED_ALPHA (ink until 2026-12-22), so a line always shows against
+    # what it crosses. Never over an impact frame's cut: the focus lines (7c) are
     # the impact's.
     "SPEED_COUNT": 120.0,
     "SPEED_INNER": 0.16,     # clear circle round the blow, share of height
@@ -758,7 +758,7 @@ LOOK = {
     "SPEED_W1": 0.30,
     "SPEED_TAPER": 1.0,
     "SPEED_ALPHA": 0.80,
-    "SPEED_LIGHT_BELOW": 0.30,
+    "SPEED_LIGHT_BELOW": 0.45,   # 2026-12-22: 0.30 while the light ground's lines were ink; bone shows up to here
     "SPEED_ALPHA_LIGHT": 0.42,
     "SPEED_ON_FIGHTER": 0.0,  # the lines stop at a fighter
     # A share of the streaks is drawn in an accent rather than ink: a
@@ -808,6 +808,8 @@ LOOK = {
     "HUD_HEALTH": (0.7913, 0.0467, 0.0369),     # 2026-11-19, a 13th slot: #E63D36, the player's health, the boss's and the street men's bars (Danger keeps the alarms)
     "HUD_DANGER": (1, 0.0704, 0.0369),
     "HUD_ICE": (0.9216, 0.8228, 0.7084),
+    # the frame's other half: a dark plum, not ink (2026-12-22, "clean all ink"). #4A1C55, linear
+    "IMPACT_DARK": (0.0685, 0.0116, 0.0908),
     "IMPACT_CUT": 0.45,       # display luminance above which the cut frame is its tone
     # 8c. Saud's power-up (2026-10-03, the System's style, none of its
     # names; SaudAnime::Power). When his rage is full a violet aura burns
@@ -965,15 +967,15 @@ LOOK = {
     "FOCUS_KEEP": 0.40,
     "FOCUS_INNER": 0.12,
     "FOCUS_OUTER": 0.75,
-    "SPLAT_N": 12,
+    "SPLAT_N": 0,            # 2026-12-22: no ink flung round a blow (12)
     "SPLAT_FROM": 0.10,
     "SPLAT_TO": 0.34,
     "SPLAT_R": (0.008, 0.022),
     "SPLAT_STRETCH": 2.4,
     # 7d. the mark where a heavy blow lands (2026-09-28; SaudAnime.h
     # MarkHold / MarkSpark / MarkSeconds, the frames below, checked against
-    # it): a needle star in HUD_ICE (BONE until 2026-10-03) with an ink edge
-    # (MARK_INK_PX, 1080 lines), its drops the System's cerise (BLOOD before 2026-10-03);
+    # it): a needle star in HUD_ICE (BONE until 2026-10-03), its ink edge
+    # (MARK_INK_PX, 1080 lines) 0 since 2026-12-22, its drops the System's cerise (BLOOD before 2026-10-03);
     # MARK_PX figure pixels to its longest tip (about 32 cm), its core
     # MARK_CORE of that, MARK_SPIKES points alternating long and short, each
     # as sharp as MARK_SHARP; full for MARK_HOLD_F film frames, shrinking to
@@ -987,7 +989,7 @@ LOOK = {
     "MARK_LONG": (0.80, 1.00),
     "MARK_SHORT": (0.45, 0.65),
     "MARK_SHARP": 3.0,
-    "MARK_INK_PX": 2.2,
+    "MARK_INK_PX": 0.0,       # 2026-12-22: no ink edge (2.2)
     "MARK_DROPS": 9,
     "MARK_DROP_FROM": 0.55,
     "MARK_DROP_TO": 1.70,
@@ -1197,7 +1199,7 @@ def _sub(code):
         "Q_SHADOW_WORLD": _f(L["Q_SHADOW_WORLD"]), "Q_DEEP_WORLD": _f(L["Q_DEEP_WORLD"]),
         "BLACK_DEEP": _f(L["BLACK_DEEP"]), "BLACK_SHADOW": _f(L["BLACK_SHADOW"]), "BLACK_LIT": _f(L["BLACK_LIT"]), "BLACK_KNEE": _f(L["BLACK_KNEE"]),
         "RIM_PX": _f(L["RIM_PX"]), "RIM_Q": _f(L["RIM_Q"]), "RIM_SPEC": _f(L["RIM_SPEC"]),
-        "RIM_TINT": _f3(L["RIM_TINT"]),
+        "RIM_TINT": _f3(L["RIM_TINT"]), "IMPACT_DARK": _f3(L["IMPACT_DARK"]),
         "TONE_PX": _f(L["TONE_PX"]), "TONE_R": _f(L["TONE_R_PX"]), "TONE_AA": _f(L["TONE_AA_PX"]),
         "TONE_A": _f(L["TONE_ALPHA"]), "TONE_FIGHTER_A": _f(L["TONE_FIGHTER_ALPHA"]),
         "INK_LIT": _f(L["INK_LIT"]), "INK_SHADOW": _f(L["INK_SHADOW"]),
@@ -1284,6 +1286,7 @@ def _sub(code):
         "SPEED_COUNT": _f(L["SPEED_COUNT"]), "SPEED_INNER": _f(L["SPEED_INNER"]),
         "SPEED_OUTER": _f(L["SPEED_OUTER"]), "SPEED_ON_FIGHTER": _f(L["SPEED_ON_FIGHTER"]),
         "SPEED_A": _f(L["SPEED_ALPHA"]), "IMPACT_CUT": _f(L["IMPACT_CUT"]),
+        "IMPACT_DARK_D": _f3(display(L["IMPACT_DARK"])),
         "FIRE_BEHIND": _f(L["FIRE_BEHIND_CM"]), "BURST_BEHIND": _f(L["BURST_BEHIND_CM"]),
         "FIRE_INK": _f(L["FIRE_INK_PX"]), "GLOW_STEPS": _f(L["GLOW_STEPS"]),
         "MARK_PX": _f(L["MARK_PX"]), "MARK_CORE": _f(L["MARK_CORE"]), "MARK_SPIKES": _f(L["MARK_SPIKES"]),
@@ -1405,7 +1408,9 @@ Out *= lerp(LIT_TINT, SHADOW_TINT, Shad);
 // already near the top, all but where it was (and never past it in order)
 float Yf = dot(Out, LUMA) / max(Key, 0.0001) / FIGHTER_KNEE;
 Out *= Fighter ? 1.0 + (FIGHTER_LEVEL - 1.0) / (1.0 + Yf * Yf) : 1.0;
-float Emit = smoothstep(EMIT_FROM, 2.0 * EMIT_FROM, T);
+// (never a man, 2026-12-22: a glint on dark leather is far over its base
+// colour, and read as a lamp it was drawn raw -- chrome shoes)
+float Emit = Fighter ? 0.0 : smoothstep(EMIT_FROM, 2.0 * EMIT_FROM, T);
 // a lamp's or a fire's heart keeps its own light -- held to EMIT_CAP of the key at its own hue, going to white as it gets hotter
 float EMax = max(max(C.r, C.g), max(C.b, 0.000001));
 float EWhite = saturate((T - EMIT_WHITE_FROM) / (EMIT_WHITE_TO - EMIT_WHITE_FROM));
@@ -1522,7 +1527,7 @@ Out = lerp(Out, INK, Ink);
 
 // 4. sky, painted from the view ray (2026-10-02): nothing of the engine's
 // sky is used. A cold night in flat steps from the horizon up, a moon in
-// an ink ring under a stepped halo, stars on a dome over the city, and
+// a stepped halo, stars on a dome over the city, and
 // clouds in two flat tones and a rim, lit toward the moon, drifting.
 // CameraVector points from the pixel to the eye; the ray is its negative.
 if (Sky)
@@ -1594,12 +1599,12 @@ float SMax = Yg / max(Yg - min(Out.r, min(Out.g, Out.b)), 0.0001);
 SatBase = min(SatBase, max(1.0, lerp(1.0, SMax, POOL_GAMUT)));
 Out = lerp(dot(Out, LUMA).xxx, Out, lerp(SatBase, ACCENT_SAT, Accent));
 
-// 7a. the impact frame, drawn: the lit side ember, the rest ink. It passes
+// 7a. the impact frame, drawn: the lit side ember, the rest dark plum. It passes
 // through TSR, bloom and the tonemapper after this, which soften it;
 // M_Anime_Frame cuts it back to two exact colours.
 float Paper = Sky ? 1.0 : (1.0 - Shad) * (1.0 - Ink);
 Paper = lerp(Paper, 1.0 - Paper, ImpactInvert);
-Out = lerp(Out, lerp(INK, EMBER, Paper), Impact);
+Out = lerp(Out, lerp(IMPACT_DARK, EMBER, Paper), Impact);
 return Out;
 """)
 
@@ -1620,11 +1625,11 @@ def hlsl_frame():
        the cut. A quest's edge glow is drawn after the wound, never on an
        impact frame.
     7d. The mark where a heavy blow landed (2026-09-28): an ice needle
-       star with an ink edge and the System's cerise drops, before the cut.
+       star and the System's cerise drops, before the cut.
     7b. The impact frame cut to exactly two colours: whatever TSR's
        history, bloom or the tonemapper did to M_Anime_Post's ember and
        ink, a pixel brighter than IMPACT_CUT is the impact's TONE and the
-       rest ink, so one film frame is one hard cut. The tone is
+       rest dark plum, so one film frame is one hard cut. The tone is
        MPC_Anime.ImpactTone: a blow's blood, a burning punch's ember, a
        parry's bone (ToneD). M_Anime_Post still draws the light half in
        ember: it is only the mask the cut reads here.
@@ -1684,8 +1689,7 @@ float3 Out = lerp(Lv, S, Imp);
 Out *= 1.0 - VIGNETTE * smoothstep(VIGNETTE_FROM, VIGNETTE_TO, Vr) * (1.0 - Imp) * VIGNETTE_TINT;
 """) + hlsl_fire() + hlsl_power() + hlsl_system() + hlsl_ikview() + _sub(r"""
 // 7d. the mark where a heavy blow landed, in units of its radius (MARK_PX
-// figure px, scaled to the man's distance): an ice needle star with an ink
-// edge, full for MARK_HOLD s and shrinking to nothing at MARK_SPARK s, and
+// figure px, scaled to the man's distance): an ice needle star, full for MARK_HOLD s and shrinking to nothing at MARK_SPARK s, and
 // the System's cerise drops flung out of it and falling, gone at MARK_S s; on the man hit
 // and what is behind him, never on a man BURST_BEHIND cm nearer
 if (MarkAge >= 0.0 && MarkAge < MARK_S)
@@ -1721,12 +1725,12 @@ if (MarkAge >= 0.0 && MarkAge < MARK_S)
 // 7b. the cut (the fire, the aura and the mark are cut with everything
 // else): the light half in the impact's tone -- a heavy blow's System cerise,
 // a burning punch's ember, a parry's bone (and 0, blood, which nothing
-// asks for since 2026-10-03) -- and the rest ink
+// asks for since 2026-10-03) -- and the rest a dark plum
 float3 ToneD = ImpactTone < 0.5 ? BLOOD_D : (ImpactTone < 1.5 ? EMBER_D : (ImpactTone < 2.5 ? BONE_D : SYSTEM_D));
 float Cut = dot(Out, LUMA) > IMPACT_CUT ? 1.0 : 0.0;
-Out = lerp(Out, lerp(INK_D, ToneD, Cut), Imp);
+Out = lerp(Out, lerp(IMPACT_DARK_D, ToneD, Cut), Imp);
 
-// 7c. focus lines and splatter, on an impact frame with the blow on
+// 7c. focus lines (and splatter, off), on an impact frame with the blow on
 // screen: the cut flipped (by which of its two colours a pixel is, not by
 // how bright) along needles running in to the blow, pointed at their
 // start and never on a fighter, and in blots of ink flung round it
@@ -1757,12 +1761,12 @@ if (Imp > 0.0 && Speed > 0.0)
         Flip = max(Flip, length(Vi - Fw * Dd * 1.40) <= Rb * 0.32 ? 1.0 : 0.0);
         Flip = max(Flip, length(Vi - Fw * Dd * 1.55) <= Rb * 0.20 ? 1.0 : 0.0);
     }
-    Out = lerp(Out, lerp(ToneD, INK_D, Cut), Flip);
+    Out = lerp(Out, lerp(ToneD, IMPACT_DARK_D, Cut), Flip);
 }
 
 // 6. speed lines, behind the figures as a panel draws them: needles, a
-// point at the blow and full width at the edge; bone over dark ground and
-// ink over light; a share in the System's cerise; not on an impact frame
+// point at the blow and full width at the edge; bone over dark ground, the
+// System's cerise over light; a share in the System's cerise; not on an impact frame
 float Rad = length(Vi);
 float Ang = (atan2(Vi.y, Vi.x) / 6.2831853 + 0.5) * SPEED_COUNT;
 float Rnd = frac(sin(floor(Ang) * 12.9898 + SpeedSeed * 78.233) * 43758.5453);
@@ -1770,7 +1774,7 @@ float Start = SPEED_INNER + 0.25 * Rnd * SPEED_INNER;
 float Wide = (SPEED_W0 + SPEED_W1 * Rnd) * pow(max(smoothstep(Start, SPEED_OUTER, Rad), 1e-6), SPEED_TAPER);
 float Streak = (abs(frac(Ang) - 0.5) < 0.5 * Wide && Rnd >= 0.45 && Rad > Start) ? 1.0 : 0.0;
 bool Dark = dot(Out, LUMA) < SPEED_LIGHT_BELOW;
-float3 LineC = Rnd > 1.0 - SPEED_ACCENT ? SYSTEM_D : (Dark ? BONE_D : INK_D);
+float3 LineC = (Rnd > 1.0 - SPEED_ACCENT || !Dark) ? SYSTEM_D : BONE_D;
 Out = lerp(Out, LineC, Streak * Speed * (Dark ? SPEED_A_LIGHT : SPEED_A) * (Fighter ? SPEED_ON_FIGHTER : 1.0) * (1.0 - Imp));
 
 // 9. the wound, when the player is hit hard: a flat blood border, its inner
@@ -2433,7 +2437,10 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     yf = (out @ luma) / np.maximum(key, 1e-4) / L["FIGHTER_KNEE"]
     lvl_f = 1.0 if "flat_men" in _FLAGS else L["FIGHTER_LEVEL"]
     out = out * np.where(fighter, 1.0 + (lvl_f - 1.0) / (1.0 + yf * yf), 1.0)[..., None]
+    # (never a man: a glint on dark leather is not a lamp, 2026-12-22)
     emit = _smooth(L["EMIT_FROM"], 2.0 * L["EMIT_FROM"], T)
+    if "men_are_lamps" not in _FLAGS:
+        emit = np.where(fighter, 0.0, emit)
     # a lamp's or a fire's heart keeps its own light -- held to EMIT_CAP of the key at its own hue, going to white as it gets hotter
     emax = np.maximum(C.max(axis=-1), 1e-6)
     ewhite = np.clip((T - L["EMIT_WHITE_FROM"]) / (L["EMIT_WHITE_TO"] - L["EMIT_WHITE_FROM"]), 0.0, 1.0)
@@ -2483,7 +2490,7 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     tv = (sx - sy) * 0.70710678 / L["TONE_PX"]
     tr = np.hypot(fr(tu) - 0.5, fr(tv) - 0.5) * L["TONE_PX"]
     dot = 1.0 - _smooth(L["TONE_R_PX"] - 0.5 * L["TONE_AA_PX"], L["TONE_R_PX"] + 0.5 * L["TONE_AA_PX"], tr)
-    screen = (dot * (1.0 if "tone_on_lit" in _FLAGS else shad) * (1.0 if "tone_in_deep" in _FLAGS else 1.0 - deep)
+    screen = (dot * shad * (1.0 - deep)
               * np.where(fighter, L["TONE_FIGHTER_ALPHA"], L["TONE_ALPHA"]) * (1.0 - rim)) * ~sky
     out = lerp(out, ink, screen[..., None])
 
@@ -2556,7 +2563,7 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     wsat = np.where(sky, L["SKY_SATURATION"], wsat)
     sat = lerp(np.where(fighter, L["SATURATION"], wsat), L["ACCENT_SAT"], accent)
     out = lerp((out @ luma)[..., None], out, sat[..., None])
-    # 7a. the impact frame, drawn: the lit side ember, the rest ink (the
+    # 7a. the impact frame, drawn: the lit side ember, the rest dark plum (the
     # mask M_Anime_Frame cuts to the impact's tone)
     if impact > 0.0:
         paper = np.where(sky, 1.0, (1.0 - shad) * (1.0 - inkw))
@@ -2564,7 +2571,7 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
         # (tone_in_post: the tone drawn here instead -- a blow's blood is
         # under IMPACT_CUT on the screen, so the cut would take it all to ink)
         light = L["BLOOD"] if "tone_in_post" in _FLAGS else L["EMBER"]
-        out = lerp(out, lerp(ink, np.array(light), paper[..., None]), impact)
+        out = lerp(out, lerp(np.array(L["IMPACT_DARK"]), np.array(light), paper[..., None]), impact)
     return out, {"T": T, "deep": deep, "shadow": shad, "ink": inkw, "hatch": hatch,
                  "screentone": screen, "rim": rim, "weight": weight}
 
@@ -3050,7 +3057,7 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
         out = ikview(out, ik)      # 9. the IK view (a tool's overlay: before the mark and the cut)
     if mark is not None and D is not None:
         out = mark_step(out, D, mark)
-    ink_d = np.array(display(L["INK"]))
+    dark_d = np.array(display(L["INK"] if "ink_impact" in _FLAGS else L["IMPACT_DARK"]))
     tone = 0.0 if tone is None else float(tone)
     tone_d = np.array(display(L["BLOOD"] if tone < 0.5 else (L["EMBER"] if tone < 1.5 else
                                                               (L["BONE"] if tone < 2.5 else L["HUD_SYSTEM"]))))
@@ -3064,9 +3071,9 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
     vx = ((xv + 0.5) / W - centre[0]) * asp
     vy = (yv + 0.5) / H - centre[1]
     if imp:
-        # 7b. the cut: the light half in the impact's tone, the rest ink
+        # 7b. the cut: the light half in the impact's tone, the rest a dark plum
         cut = out @ luma > L["IMPACT_CUT"]
-        out = np.where(cut[..., None], tone_d, ink_d)
+        out = np.where(cut[..., None], tone_d, dark_d)
         if speed > 0.0:
             # 7c. the cut flipped along focus lines to the blow and in ink
             # flung round it, by which of its two colours a pixel is
@@ -3077,12 +3084,11 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
             wd = L["FOCUS_W"] * (1.0 if "blunt_focus" in _FLAGS
                                  else np.clip((ri - st) / (L["FOCUS_OUTER"] - st), 0, 1))
             flip = (np.abs(fr(ai) - 0.5) < 0.5 * wd) & (rn >= 1.0 - L["FOCUS_KEEP"]) & ~fighter
-            fling = 3.0 if "far_splatter" in _FLAGS else 1.0
             for b in range(int(L["SPLAT_N"])):
                 ha, hd, hr = (fr(math.sin(b * 12.9898 + seed * 78.233 + kk * 37.719) * 43758.5453)
                               for kk in (5.0, 6.0, 7.0))
                 fw = (math.cos(2 * math.pi * ha), math.sin(2 * math.pi * ha))
-                dd = lerp(L["SPLAT_FROM"], L["SPLAT_TO"], hd) * fling
+                dd = lerp(L["SPLAT_FROM"], L["SPLAT_TO"], hd)
                 rb = lerp(L["SPLAT_R"][0], L["SPLAT_R"][1], hr)
                 # the blot, stretched along its flight out from the blow...
                 bx, by = vx - fw[0] * dd, vy - fw[1] * dd
@@ -3092,9 +3098,9 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
                 # ...and three drops flung past it, each smaller
                 for f, g in ((1.22, 0.50), (1.40, 0.32), (1.55, 0.20)):
                     flip |= np.hypot(vx - fw[0] * dd * f, vy - fw[1] * dd * f) <= rb * g
-            out = np.where(flip[..., None], np.where(cut[..., None], ink_d, tone_d), out)
+            out = np.where(flip[..., None], np.where(cut[..., None], dark_d, tone_d), out)
     if speed > 0.0 and (not imp or "lines_through_cut" in _FLAGS):
-        # 6. speed lines: needles, bone over dark ground and ink over
+        # 6. speed lines: needles, bone over dark ground and cerise over
         # light, a share in the System's cerise, not on an impact frame
         rad = np.hypot(vx, vy)
         ang = (np.arctan2(vy, vx) / (2 * math.pi) + 0.5) * L["SPEED_COUNT"]
@@ -3104,8 +3110,8 @@ def frame(S, fighter, impact=0.0, speed=0.0, centre=(0.5, 0.5), seed=0.0, D=None
                 * np.maximum(_smooth(start, L["SPEED_OUTER"], rad), 1e-6) ** L["SPEED_TAPER"])
         streak = (np.abs(fr(ang) - 0.5) < 0.5 * wide) & (rnd >= 0.45) & (rad > start)
         dark = out @ luma < L["SPEED_LIGHT_BELOW"]
-        line = np.where((rnd > 1.0 - L["SPEED_ACCENT"])[..., None], np.array(display(L["HUD_SYSTEM"])),
-                        np.where(dark[..., None], np.array(display(L["BONE"])), ink_d))
+        line = np.where(((rnd > 1.0 - L["SPEED_ACCENT"]) | ~dark)[..., None],
+                        np.array(display(L["HUD_SYSTEM"])), np.array(display(L["BONE"])))
         a = (streak * speed * np.where(dark, L["SPEED_ALPHA_LIGHT"], L["SPEED_ALPHA"])
              * np.where(fighter, L["SPEED_ON_FIGHTER"], 1.0))
         out = lerp(out, line, a[..., None])
@@ -3422,10 +3428,10 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          # 2026-09-28, the dark seinen
          "crushed_faces", "grey_world_shadows", "lit_men",
          "no_rim", "warm_rim", "rim_all_round", "rim_on_world",
-         "no_tone", "tone_on_lit", "tone_in_deep", "men_toned_as_world",
+         # (the screentone's own went with it, 2026-12-22; heavy_dots and inked_men put it back)
          "even_line", "brush_step", "dead_line", "static_brush",
          "no_grain", "grain_bias", "static_grain",
-         "lines_through_cut", "ember_blows", "no_focus", "blunt_focus", "no_splatter", "far_splatter",
+         "lines_through_cut", "ember_blows", "no_focus", "blunt_focus", "splatter", "ink_impact",
          "laser_lines", "ink_on_dark", "all_blood",
          "old_fog", "old_sky",
          # 2026-09-28, the hit effects: the tone, the mark, the wound, the
@@ -3438,7 +3444,7 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          "soft_sun", "bright_fill",
          # 2026-10-02, the levels and the painted sky
          "dim_levels", "blown_whites", "grey_blacks", "levels_on_impact",
-         "no_moon", "no_moon_ink", "soft_halo", "smooth_sky", "flat_sky",
+         "no_moon", "moon_inked", "soft_halo", "smooth_sky", "flat_sky",
          "no_clouds", "overcast", "unlit_clouds", "still_clouds", "no_stars", "stars_in_clouds",
          # 2026-10-03, the colours as the engine shows them
          "clip_preview", "engine_vignette", "vignette_before_levels",
@@ -3478,7 +3484,9 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          # 2026-11-19, the palette: the world's base colour onto one family
          "grey_world", "world_on_men", "bright_world", "moon_hearts",
          # 2026-12-16, the IK view
-         "ik_always", "ik_oval", "ik_one_colour")
+         "ik_always", "ik_oval", "ik_one_colour",
+         # 2026-12-22: ink put back, and a man read as a lamp
+         "mark_inked", "ik_inked", "men_are_lamps")
 
 
 def power_checks(Cw, Aw, Nw, Dw, onw, wall, nh, is_c):
@@ -3894,10 +3902,6 @@ def check(bite=None, rig=None):
             LOOK["RIM_PX"] = 0.0
         if bite == "warm_rim":
             LOOK["RIM_TINT"] = LOOK["LIT_TINT"]
-        if bite == "no_tone":
-            LOOK["TONE_ALPHA"] = 0.0; LOOK["TONE_FIGHTER_ALPHA"] = 0.0
-        if bite == "men_toned_as_world":
-            LOOK["TONE_FIGHTER_ALPHA"] = LOOK["TONE_ALPHA"]
         if bite == "even_line":
             LOOK["INK_LIT"] = 1.0; LOOK["INK_SHADOW"] = 1.0
         if bite == "brush_step":
@@ -3908,8 +3912,8 @@ def check(bite=None, rig=None):
             LOOK["GRAIN"] = 0.0; LOOK["PAPER"] = 0.0
         if bite == "no_focus":
             LOOK["FOCUS_W"] = 0.0
-        if bite == "no_splatter":
-            LOOK["SPLAT_N"] = 0
+        if bite == "splatter":
+            LOOK["SPLAT_N"] = 12
         if bite == "laser_lines":
             LOOK["SPEED_TAPER"] = 0.0
         if bite == "ink_on_dark":
@@ -3974,8 +3978,12 @@ def check(bite=None, rig=None):
             LOOK["WORLD_LEVEL"] = 1.0       # the world at a man's level: the middle lifted to a dusk
         if bite == "no_moon":
             LOOK["MOON_R_DEG"] = 0.0
-        if bite == "no_moon_ink":
-            LOOK["MOON_INK_DEG"] = 0.0
+        if bite == "moon_inked":
+            LOOK["MOON_INK_DEG"] = 0.18
+        if bite == "mark_inked":
+            LOOK["MARK_INK_PX"] = 2.2
+        if bite == "men_are_lamps":
+            _FLAGS.add(bite)
         if bite == "soft_halo":
             LOOK["MOON_HALO_BANDS"] = 256.0
         if bite == "smooth_sky":
@@ -4098,9 +4106,9 @@ def check(bite=None, rig=None):
                     "levels_on_impact", "stars_in_clouds", "vignette_before_levels",
                     "palette_drift", "constant_ink"):
             _FLAGS.add(bite)
-        if bite in ("iris_impact", "rim_all_round", "rim_on_world", "tone_on_lit", "tone_in_deep",
+        if bite in ("iris_impact", "rim_all_round", "rim_on_world",
                     "static_brush", "grain_bias", "static_grain", "lines_through_cut", "ember_blows",
-                    "blunt_focus", "far_splatter"):
+                    "blunt_focus", "ink_impact"):
             _FLAGS.add(bite)
         luma = np.array(LUMA)
         C, A, N, D, on = _sphere()
@@ -4274,8 +4282,8 @@ def check(bite=None, rig=None):
         # in CIE L* on the screen (the film curve, the levels; grain and
         # paper off; the middle of each, clear of the vignette): the deep
         # tone 6 over the ink, the shadow 3.5 over the deep, the lit side 4
-        # over the shadow; the hatching in the deep and the dots in the
-        # world's shadow drawn darker than the tone they lie on; the lift
+        # over the shadow; no hatching in the deep and no dots in the
+        # shadow; the lift
         # the shadows' navy; and a grey (0.3) and anything in a pool's body
         # at the world's floor within one step of where it stood with no
         # ladder
@@ -4332,9 +4340,9 @@ def check(bite=None, rig=None):
                     # no hatch is drawn on the deep tone at all
                     assert bl_hatch_l is None, \
                         "the black ladder: a hatch is drawn on %s's deep tone (L* %s on %.1f), but the look has none" % (bl_who, bl_hatch_l, bl_dp)
-                    if not bl_man:
-                        assert bl_dots_l is not None and bl_dots_l <= bl_sh - 6.0, \
-                            "the black ladder: the dots read on the world's shadow (L* %s on %.1f)" % (bl_dots_l, bl_sh)
+                    # 2026-12-22 (all ink removed): nor any dot on the shadow
+                    assert bl_dots_l is None, \
+                        "the black ladder: dots are drawn on %s's shadow (L* %s on %.1f), but the look has none" % (bl_who, bl_dots_l, bl_sh)
         finally:
             LOOK["GRAIN"], LOOK["PAPER"] = bl_gp
         # ------------------------------------------------ 2026-10-03, the colour levels
@@ -4660,11 +4668,11 @@ def check(bite=None, rig=None):
             return ((_fbm(V[..., 0] / z * LOOK["CLOUD_SCALE"] + t * LOOK["CLOUD_DRIFT"], V[..., 1] / z * LOOK["CLOUD_SCALE"])
                      > LOOK["CLOUD_COVER"]) & (V[..., 2] > math.sin(math.radians(LOOK["CLOUD_FROM_DEG"]))))
         cloud = clouds_of(Vs, t_clear)
-        # the moon: a flat bone disc, in an ink ring
+        # the moon: a flat bone disc, no ink round it (2026-12-22)
         disc = (ma < 2.4 - 0.2) & ~cloud
         assert disc.sum() > 200 and same(LOOK["MOON_COL"])[disc].mean() > 0.99, "the moon is a flat disc"
         ring = (ma > 2.4 + 0.03) & (ma < 2.4 + 0.15) & ~cloud
-        assert ring.sum() > 50 and same(LOOK["INK"])[ring].mean() > 0.9, "in an ink ring"
+        assert ring.sum() > 50 and not same(LOOK["INK"]).any(), "with no ink ring (%d px)" % same(LOOK["INK"]).sum()
         # the halo: brighter toward the moon, in steps
         clear = ~cloud & ~same(LOOK["STAR_COL"]) & (ma > 3.0)
         near_h = np.median(lum_s[clear & (ma < 5.0)])
@@ -4723,6 +4731,7 @@ def check(bite=None, rig=None):
         is_c = lambda f, c: np.abs(f - c).max(axis=2) < 1e-6
         hue = lambda c: math.degrees(math.atan2(math.sqrt(3) * (c[1] - c[2]), 2 * c[0] - c[1] - c[2]))
         frames = {}
+        plumd = np.array(display(LOOK["IMPACT_DARK"]))      # (ink until 2026-12-22)
         for t in (0.0, 1.0, 2.0, 3.0):
             ft, _ = look(C, A, N, D, on, impact=1.0, tone=t)
             fti, _ = look(C, A, N, D, on, impact=1.0, invert=1.0, tone=t)
@@ -4732,8 +4741,9 @@ def check(bite=None, rig=None):
                 "the impact frame is exactly two colours, far apart (tone %d: %d, dE %.0f)" % (t, len(colours), de)
             flat_px = ft.reshape(-1, 3)
             tc = flat_px[np.argmax(flat_px @ luma)]
-            assert (is_c(ft, inkd) | is_c(ft, tc)).all() and is_c(ft, inkd).any(), "an impact frame is ink and its tone"
-            assert is_c(ft, tc)[lit].mean() > 0.95 and is_c(fti, inkd)[lit].mean() > 0.95, "and it flips"
+            assert (is_c(ft, plumd) | is_c(ft, tc)).all() and is_c(ft, plumd).any() and not is_c(ft, inkd).any(), \
+                "an impact frame is a dark plum and its tone, no ink"
+            assert is_c(ft, tc)[lit].mean() > 0.95 and is_c(fti, plumd)[lit].mean() > 0.95, "and it flips"
             frames[t] = (ft, tc)
         f0, tc0 = frames[0.0]
         dh = abs((hue(tc0) - hue(bloodd) + 180.0) % 360.0 - 180.0)
@@ -4772,9 +4782,15 @@ def check(bite=None, rig=None):
         # (2026-11-19, the palette: the System's streaks are cerise -- red and
         # blue over a green far under both -- where they were a cyan, blue
         # over red)
-        reds = diff & (sp[..., 1] < 0.6 * np.minimum(sp[..., 0], sp[..., 2])) & (sp[..., 0] > 0.5)
-        share = reds.sum() / max(diff.sum(), 1)
-        assert 0.15 < share < 0.45, "a share of the streaks are the System's cerise, the rest bone or ink (%.2f)" % share
+        # (2026-12-22: over dark ground, where a line is one or the other; over
+        # light ground every line is the cerise now that none is ink)
+        dark_s = _flat(n, 0.05)
+        db, _ = look(*dark_s)
+        dsp, _ = look(*dark_s, speed=1.0, centre=(0.5, 0.5), seed=3.0)
+        dd = np.abs(dsp - db).sum(axis=2) > 0.05
+        dreds = dd & (dsp[..., 0] > dsp[..., 1] + 0.15)
+        share = dreds.sum() / max(dd.sum(), 1)
+        assert 0.15 < share < 0.45, "a share of the streaks are the System's cerise, the rest bone (%.2f)" % share
         # ... needles: a point at the blow, full width at the edge (off the
         #     sphere, just past their start against beyond SPEED_OUTER)
         near = ~on & (rr > 0.31) & (rr < 0.36)
@@ -4782,24 +4798,28 @@ def check(bite=None, rig=None):
         taper = diff[near].mean() / max(diff[far].mean(), 1e-6)
         assert taper < 0.5, "speed lines are needles, pointed at the blow (%.2f)" % taper
         # ... and they show against what they cross: bone over a dark wall,
-        #     ink over a pale one (ink vanished on the dark world)
+        #     the System's cerise over a pale one (ink until 2026-12-22), and
+        #     none of them ink
+        inkd_s = np.array(display(LOOK["INK"]))
         for albedo in (0.05, 0.9):
             Cw, Aw, Nw, Dw, onw = _flat(n, albedo)
             w0, _ = look(Cw, Aw, Nw, Dw, onw)
             w1, _ = look(Cw, Aw, Nw, Dw, onw, speed=1.0, centre=(0.5, 0.5), seed=3.0)
             dl = (w1 - w0) @ luma
-            nonred = (np.abs(w1 - w0).sum(axis=2) > 0.02) & ~(w1[..., 0] > w1[..., 1] + 0.15)
+            moved_s = np.abs(w1 - w0).sum(axis=2) > 0.02
+            nonred = moved_s & (~(w1[..., 0] > w1[..., 1] + 0.15) if albedo < 0.5 else True)
             contrast = np.abs(dl[nonred]).mean() if nonred.any() else 0.0
             assert contrast >= 0.20, "a line shows against its ground (%.2f over albedo %.2f)" % (contrast, albedo)
-            # ... and in the right ink: lighter than a dark wall (bone), darker
-            # than a pale one (2026-10-03: since the levels lifted the dark
+            assert (w1 @ luma)[moved_s].min() > inkd_s @ luma + 0.10, "a speed line is ink over albedo %.2f" % albedo
+            # ... and in the right colour: lighter than a dark wall (bone), darker
+            # than a pale one (cerise; 2026-10-03, when it was ink: since the levels lifted the dark
             # wall, ink over it still showed 0.22 against it and the
             # contrast alone no longer told bone from ink -- ink_on_dark
             # stopped biting)
             way = float(np.median(dl[nonred])) if nonred.any() else 0.0
             assert (way > 0.0) if albedo < 0.5 else (way < 0.0), \
                 "a line is %s over %s ground (%+.2f over albedo %.2f)" % (
-                    "bone" if albedo < 0.5 else "ink", "dark" if albedo < 0.5 else "light", way, albedo)
+                    "bone" if albedo < 0.5 else "cerise", "dark" if albedo < 0.5 else "light", way, albedo)
         # the vignette: the corners into the dark, the middle untouched
         # (measured without the grain and the paper, which touch every pixel)
         plain = levels(to_display(out))       # (the levels after it, since 2026-10-02)
@@ -4872,26 +4892,19 @@ def check(bite=None, rig=None):
         assert crush <= 0.46, "the world's shadows are crushed under a man's (%.2f)" % crush
         share_f, share_w = (m["shadow"][on] > 0.5).mean(), (mw["shadow"][on] > 0.5).mean()
         assert share_f >= share_w + 0.04, "more of a man is in shadow (%.3f against %.3f)" % (share_f, share_w)
-        # 2b. screentone: dots over the world's mid shadow (shadow, not
-        #     deep), none on the lit side, none in deep (the hatching's), and
-        #     lighter on a man than on the world
-        ta = LOOK["TONE_ALPHA"], LOOK["TONE_FIGHTER_ALPHA"]
-        LOOK["TONE_ALPHA"], LOOK["TONE_FIGHTER_ALPHA"] = 0.0, 0.0
-        owt, _ = preview(C, A, N, D, np.zeros_like(on))
-        oft, _ = preview(C, A, N, D, on)
-        LOOK["TONE_ALPHA"], LOOK["TONE_FIGHTER_ALPHA"] = ta
-        midw = on & (mw["shadow"] > 0.99) & (mw["deep"] < 0.01) & (mw["ink"] < 0.01)
-        dotted = ((ow @ luma) < 0.6 * (owt @ luma))[midw].mean() if midw.any() else 0.0
-        assert midw.sum() > 500 and 0.08 < dotted < 0.40, "the mid shadow is screentoned (%.3f dotted)" % dotted
-        litw = on & (mw["shadow"] == 0.0) & (mw["ink"] < 0.01)
-        deepw = on & (mw["deep"] == 1.0)
-        assert np.abs(ow[litw] - owt[litw]).max() < 1e-9, "no screentone on the lit side"
-        assert deepw.sum() > 100 and np.abs(ow[deepw] - owt[deepw]).max() < 1e-9, \
-            "nor in deep shadow, which is hatched"
-        midf = on & (m["shadow"] > 0.99) & (m["deep"] < 0.01) & (m["ink"] < 0.01) & (m["rim"] < 0.01)
-        drop_f = 1 - (out @ luma)[midf].mean() / (oft @ luma)[midf].mean()
-        drop_w = 1 - (ow @ luma)[midw].mean() / (owt @ luma)[midw].mean()
-        assert drop_f < 0.75 * drop_w, "and lighter on a man (%.3f) than on the world (%.3f)" % (drop_f, drop_w)
+        # 2b. no screentone (2026-12-22, "remove all ink"; dots over the mid
+        #     shadow before): nothing on the world or on a man
+        assert mw["screentone"].max() == 0.0 and m["screentone"].max() == 0.0, \
+            "ink dots in the shadow (world %.2f, a man %.2f)" % (mw["screentone"].max(), m["screentone"].max())
+        # 1. a man is never a lamp (2026-12-22): dark leather with a glint a
+        #    hundred times its base colour's light stays in his flat tones; a
+        #    lamp in the world, as bright for its colour, still burns
+        Cg, Ag, Ng, Dg, ong = _flat(48, 0.02, lit=40.0, fighter=True)
+        glint, _ = preview(Cg, Ag, Ng, Dg, ong)
+        Cg, Ag, Ng, Dg, ong = _flat(48, 0.02, lit=40.0)
+        lamp_g, _ = preview(Cg, Ag, Ng, Dg, ong)
+        assert np.median(glint @ luma) < 0.10 and np.median(lamp_g @ luma) > 0.40, \
+            "a glint on dark leather is drawn as a lamp (%.2f; a lamp %.2f)" % (np.median(glint @ luma), np.median(lamp_g @ luma))
         # 3. the brush (taper, breath, boil) was removed 2026-12-18 with the ink:
         #    the look draws no line for it to describe
         # 8b. film grain and the page's tooth, on a flat mid-grey wall:
@@ -5019,13 +5032,9 @@ def check(bite=None, rig=None):
         cf, cn = flip[farf].mean(), flip[nearf].mean()
         assert 0.08 < cf < 0.5, "focus lines run to the blow (%.3f of the outer ring)" % cf
         assert cn < 0.6 * cf, "needles, pointed toward it (%.3f near, %.3f far)" % (cn, cf)
-        # ... ink flung round the blow and over the man, no further than
-        #     the last drop flies
+        # ... and no ink flung round it (2026-12-22)
         spl = np.abs(fi - fns).sum(axis=2) > 0.05
-        reach = LOOK["SPLAT_TO"] * 1.55 + LOOK["SPLAT_R"][1]
-        assert not spl.any() or rr[spl].max() <= reach + 2.0 / n, \
-            "the splatter lands no further than it flies (%.3f)" % (rr[spl].max() if spl.any() else 0.0)
-        assert spl[on].sum() > 300, "ink splatter round the blow, over the man (%d px)" % spl[on].sum()
+        assert not spl.any(), "ink splatter round the blow (%d px)" % spl.sum()
 
         # ------------------------------------------------ 2026-09-28, the hit effects
         # 7. ...and with the mark and the wound up as well: the mark is cut
@@ -5058,7 +5067,7 @@ def check(bite=None, rig=None):
         LOOK["SPARK_STREAK_S"] = streak
         FIRE["RING_A"] = ring_a
         LOOK["VIGNETTE"], LOOK["GRAIN"], LOOK["PAPER"] = keep_h
-        # 7d. the mark: an ice star with an ink edge where the blow landed,
+        # 7d. the mark: an ice star, no ink edge, where the blow landed,
         #     standing through the freeze (2/24 s), gone by 4/24; its cerise
         #     drops flung out and falling, gone at 6/24 (bone and blood
         #     until 2026-10-03)
@@ -5068,8 +5077,8 @@ def check(bite=None, rig=None):
         ch1 = np.abs(s1 - wall).sum(axis=2) > 1e-6
         assert ch0.sum() > 300, "the mark is drawn where the blow landed (%d px)" % ch0.sum()
         assert ch1.sum() == ch0.sum(), "it stands through the freeze (%d px, then %d)" % (ch0.sum(), ch1.sum())
-        starry = (is_c(s0, bone_d) | is_c(s0, inkd))[ch0].mean()
-        assert starry >= 0.8, "the star is ice with an ink edge (%.2f)" % starry
+        starry = is_c(s0, bone_d)[ch0].mean()
+        assert starry >= 0.8 and not is_c(s0, inkd).any(), "the star is ice with no ink edge (%.2f)" % starry
         assert np.abs(s4 - wall).max() < 1e-9, "the star is gone by 4/24 s"
         rm = np.hypot(((xh + 0.5) / nh - 0.5), ((yh + 0.5) / nh - 0.5)) / (LOOK["MARK_PX"] * mk["scale"])
         b1, b5 = is_c(d1, sys_d), is_c(d5, sys_d)
@@ -5171,7 +5180,7 @@ def _delta_e(a, b):
 def _check_ikview(bite=None):
     """The IK view's rings (step 9, ikview() against hlsl_ikview()): none
     unless IKView is on; a held foot a green ring with a dot, a free foot a
-    hollow yellow ring, an ink line either side of each; round on a 16:9
+    hollow yellow ring, no ink line on either; round on a 16:9
     picture (a ring's radius is the same pixels across as down); nothing off
     the mark, and nothing for a mark whose state is 0. Sabotaged by
     ik_always (drawn with the view off), ik_oval (the aspect ignored) and
@@ -5180,6 +5189,8 @@ def _check_ikview(bite=None):
     if bite in ("ik_always", "ik_oval", "ik_one_colour"):
         _FLAGS.add(bite)
     L = LOOK
+    if bite == "ik_inked":
+        L["IK_INK_PX"] = 1.6        # (check() puts LOOK back)
     H, W = 360, 640
     scale = 0.004                       # one figure px, a share of the height
     px = scale * H                      # ...in screen pixels
@@ -5194,8 +5205,6 @@ def _check_ikview(bite=None):
     assert ember[0] > 0.7 and ember[1] > 0.6 and ember[2] < 0.4, "a free foot is not yellow"
     ro, ri = L["IK_RING_PX"], L["IK_RING_PX"] - L["IK_RING_W_PX"]
     mid = int(round((ro + ri) / 2 * px))
-    out_ink = int(round((ro + L["IK_INK_PX"] / 2) * px))
-    in_ink = int(round((ri - L["IK_INK_PX"] / 2) * px))
     off = ikview(base.copy(), dict(ik, view=0.0))
     assert np.allclose(off, base), "the IK view is drawn with IKView off"
     out = ikview(base.copy(), ik)
@@ -5203,8 +5212,7 @@ def _check_ikview(bite=None):
     assert np.allclose(at(cx0 + mid, cy), bone), "a held foot's ring is not green"
     assert np.allclose(at(cx0, cy), bone), "a held foot has no dot in its middle"
     assert np.allclose(at(cx0 + int(round(9 * px)), cy), base[0, 0]), "a held foot's ring is not hollow between dot and ring"
-    assert np.allclose(at(cx0 + out_ink, cy), inkc), "the ring has no ink line outside it"
-    assert np.allclose(at(cx0 + in_ink, cy), inkc), "the ring has no ink line inside it"
+    assert np.abs(out - inkc).max(axis=2).min() > 0.02, "the ring has an ink line (removed 2026-12-22)"
     assert np.allclose(at(cx1 + mid, cy), ember), "a free foot's ring is not yellow"
     assert np.allclose(at(cx1, cy), base[0, 0]), "a free foot has a dot: it should be hollow"
     assert np.abs(at(cx0 + mid, cy) - at(cx1 + mid, cy)).max() > 0.1, "held and free read the same"

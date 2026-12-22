@@ -783,6 +783,7 @@ void USaudMenuSubsystem::ApplyGraphics() const
 	Quality.PostProcessQuality = Preset.PostProcess;
 	Quality.TextureQuality = Preset.Texture;
 	Quality.ViewDistanceQuality = Preset.ViewDistance;
+	Quality.AntiAliasingQuality = Preset.AntiAlias;
 	Scalability::SetQualityLevels(Quality);
 	// The render scale, after the groups, which write one of their own; set on
 	// the variable itself, because the groups' own scale stops at 100. It needs

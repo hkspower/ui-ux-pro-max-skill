@@ -225,7 +225,9 @@ namespace SaudFeel
 		// and the turns the free steer starts (SaudSteer::ETurn)
 		WalkFwdLeft, WalkBackLeft, WalkBackRight, WalkFwdRight,
 		RunFwd, RunFwdLeft, RunLeft, RunBackLeft, RunBack, RunBackRight, RunRight, RunFwdRight,
-		TurnL90, TurnR90, Turn180, Pivot180
+		TurnL90, TurnR90, Turn180, Pivot180,
+		// Saud standing easy, no one to fight (2026-12-22, build_stand_clip.py)
+		Stand
 	};
 
 	// ------------------------------------------------ the eight ways, two tiers
@@ -364,6 +366,7 @@ namespace SaudFeel
 		case EClip::TurnR90:              return "Turn_R90";
 		case EClip::Turn180:              return "Turn_180";
 		case EClip::Pivot180:             return "Pivot_180";
+		case EClip::Stand:                return "Stand";
 		default:               return "";
 		}
 	}
@@ -376,7 +379,7 @@ namespace SaudFeel
 
 	inline bool Loops(EClip C)
 	{
-		return C == EClip::Guard || C == EClip::Block
+		return C == EClip::Guard || C == EClip::Block || C == EClip::Stand
 			|| C == EClip::WalkFwd || C == EClip::WalkBack || C == EClip::WalkLeft || C == EClip::WalkRight
 			|| TierOf(C) >= 0 || IsGait(C);
 	}
@@ -411,7 +414,8 @@ namespace SaudFeel
 		case EClip::DownSide:
 		case EClip::DownFold:
 		case EClip::Death:                return EClip::Down;
-		case EClip::Victory:              return EClip::Guard;
+		case EClip::Victory:
+		case EClip::Stand:                return EClip::Guard;   // (no Stand imported yet: his guard)
 		// motion capture not imported yet: the guard's own step forward
 		case EClip::GaitWalkSlow: case EClip::GaitWalk: case EClip::GaitWalkBrisk:
 		case EClip::GaitJog: case EClip::GaitRun: return EClip::WalkFwd;
@@ -701,7 +705,12 @@ namespace SaudFeel
 		}
 		// a turn the free steer started carries his body round: it plays to
 		// its end, and only the four above take over from it
-		if (In.Turn != SaudSteer::ETurn::None) return TurnClip(In.Turn);
+		// -- except from his relaxed stand: the turn clips are struck on his guard,
+		// and a turn on the spot would throw his fists up and drop them again.
+		// There the hips' own turn over his feet brings him round.
+		const bool bEasy = In.bFree && In.bGaits;     // Saud, with no one to fight
+		if (In.Turn != SaudSteer::ETurn::None && !(In.Current == EClip::Stand && bEasy && !In.bBlocking
+			&& In.Turn != SaudSteer::ETurn::Pivot180 && In.Speed < WalkThreshold)) return TurnClip(In.Turn);
 		if (In.GettingUp > 0.f) return EClip::GetUp;
 		// the win, standing: moving or guarding again ends it
 		if (In.Victory > 0.f && !In.bBlocking && In.State != SBlock && In.Speed < WalkThreshold) return EClip::Victory;
@@ -722,7 +731,9 @@ namespace SaudFeel
 			const int Dir = SaudSteer::Octant(In.Facing, In.Heading, DirOf(In.Current));
 			return Tier ? RunClip(Dir) : WalkClip(Dir);
 		}
-		return EClip::Guard;
+		// standing: his guard with a man near, easy with none (the same held test
+		// his free walk goes by, so he is never easy inside FreeBeyondCm of one)
+		return bEasy ? EClip::Stand : EClip::Guard;
 	}
 
 	// ----------------------------------------------------- how a clip gives way
@@ -807,6 +818,8 @@ namespace SaudFeel
 	constexpr float CutIntoRise = 0.10f;     // GetUp begins on Down's last frame; under a quarter of its 0.60 s
 	constexpr float CutStep = 0.15f;         // walk to walk: a quarter of the 0.57 s stride, in step
 	constexpr float CutSettle = 0.20f;       // anything unhurried: into the guard or a walk, the block lowered, the win
+	constexpr float CutRelax = 0.45f;        // his fists come down to his sides: nothing is hurrying him
+	constexpr float CutAlert = 0.25f;        // ...and go up when a man comes near, who is still metres off
 	constexpr float CutIntoTurn = 0.06f;     // a turn's first frame is the body turned back where it stood: in at once
 
 	/** The cut from one clip to the next. What is coming decides: a blow,
@@ -825,9 +838,11 @@ namespace SaudFeel
 		case EKind::Dash: C.Seconds = CutIntoDash; return C;
 		case EKind::Rise: C.Seconds = CutIntoRise; return C;
 		case EKind::Turn: C.Seconds = CutIntoTurn; return C;
-		case EKind::Guarded: C.Seconds = CutIntoBlock; C.bMatchPhase = A == EKind::Stand && !bRestart; return C;
+		case EKind::Guarded: C.Seconds = CutIntoBlock; C.bMatchPhase = A == EKind::Stand && From != EClip::Stand && !bRestart; return C;
 		default: break;
 		}
+		if (To == EClip::Stand) { C.Seconds = CutRelax; return C; }
+		if (From == EClip::Stand && B == EKind::Stand) { C.Seconds = CutAlert; return C; }
 		// a pivot pushes off into Run_Fwd's first frame: in as a step
 		C.Seconds = (A == EKind::Step || From == EClip::Pivot180) && B == EKind::Step ? CutStep : CutSettle;
 		C.bMatchPhase = !bRestart && ((A == EKind::Step && B == EKind::Step) || (A == EKind::Guarded && B == EKind::Stand));

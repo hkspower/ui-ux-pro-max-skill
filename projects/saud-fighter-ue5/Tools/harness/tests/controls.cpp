@@ -251,6 +251,14 @@ static void Mapping()
               && Bound(EAction::Pause, EButton::Menu, EContext::Fight) && Bound(EAction::Move, EButton::LeftStick, EContext::Fight)
               && Bound(EAction::Look, EButton::RightStick, EContext::Fight),
           "the fight is punch west, kick south, block either shoulder, dash east, rage north, pause menu, sticks move and look");
+    bool OnR = false, Shared = false;
+    for (int i = 0; i < NK; ++i)
+        if (Key[i].Context == EContext::Fight && Same(Key[i].KeyName, "R")) (Key[i].Action == EAction::Repair ? OnR : Shared) = true;
+    for (int i = 0; i < NP; ++i)
+        for (int j = i + 1; j < NP; ++j)
+            if (Pad[i].Context == EContext::Fight && Pad[j].Context == EContext::Fight && Pad[i].Button == Pad[j].Button) Shared = true;
+    Check(Bound(EAction::Repair, EButton::DpadUp, EContext::Fight) && OnR && !Shared,
+          "a repair kit is d-pad up and R, and no fight button carries two actions");
     Check(Bound(EAction::FlipPad, EButton::LB, EContext::Menu) && Bound(EAction::FlipPad, EButton::RB, EContext::Menu)
               && Bound(EAction::NavUp, EButton::DpadUp, EContext::Menu) && Bound(EAction::NavDown, EButton::DpadDown, EContext::Menu)
               && Bound(EAction::NavLeft, EButton::DpadLeft, EContext::Menu) && Bound(EAction::NavRight, EButton::DpadRight, EContext::Menu)
@@ -314,7 +322,7 @@ static void Mapping()
     Check(Rest, "an Xbox pad, a generic one and no name read as Xbox");
 
     // the words
-    const char* FightWords[NumFightActions] = {"MOVE", "CAMERA", "PUNCH", "KICK", "BLOCK / PARRY", "DASH", "RAGE", "PAUSE"};
+    const char* FightWords[NumFightActions] = {"MOVE", "CAMERA", "PUNCH", "KICK", "BLOCK / PARRY", "DASH", "RAGE", "REPAIR KIT", "PAUSE"};
     bool Actions = true, Keys = true;
     for (int a = 0; a < NumActions; ++a)
     {
@@ -322,7 +330,7 @@ static void Mapping()
         if (a < NumFightActions && !Same(ActionName(A), FightWords[a])) Actions = false;
         if (!ActionName(A)[0] || Same(ActionName(A), "?") || !KeyPrompt(A)[0] || Same(KeyPrompt(A), "?")) Keys = false;
     }
-    Check(Actions, "the fight actions read MOVE, CAMERA, PUNCH, KICK, BLOCK / PARRY, DASH, RAGE, PAUSE");
+    Check(Actions, "the fight actions read MOVE, CAMERA, PUNCH, KICK, BLOCK / PARRY, DASH, RAGE, REPAIR KIT, PAUSE");
     Check(Keys, "every action has a name and a keyboard word");
     Check(Same(ActionName(EAction::Confirm), "SELECT") && Same(ActionName(EAction::Back), "BACK")
               && Same(KeyPrompt(EAction::Confirm), "ENTER") && Same(KeyPrompt(EAction::Back), "ESC"),
@@ -387,7 +395,7 @@ static void Glyphs()
                 if (!Same(ControlsText(X.Slot, X.Value), Label(B, Family))) Worded = false;
                 if (!X.bCentre || std::fabs(X.At.X - C.X) > 0.5f || X.Height < 0.6f * Size) Worded = false;
                 if (std::fabs(X.At.Y + 0.5f * X.Height - C.Y) > 0.5f) Worded = false;
-                if (X.Stroke < 0.08f * Size || Contrast(X.Colour, SaudHud::Colour::Ink) < 7.f) Worded = false;
+                if (X.Stroke < 0.08f * Size || Contrast(X.Colour, SaudHud::Colour::Panel) < 7.f) Worded = false;
             }
             if (WordsSeen != (HasWord(B, Pad) ? 1 : 0)) Worded = false;
             if (!HasWord(B, Pad) && CountPart(EControlsPart::Label) == 0) Shaped = false;
@@ -602,7 +610,7 @@ static void Page()
                 if (!InSafe(P, B.X0, B.Y0) || !InSafe(P, B.X1, B.Y1)) TextIn = false;
                 if (B.Y0 < BandTop - 0.5f || B.Y1 > BandBottom + 0.5f) Banded = false;
                 if (X.Height < P.ScreenH / 36.f - 0.01f) Legible = false;
-                if (X.Stroke < 2.f * P.ScreenH / 720.f - 0.01f || Contrast(X.Colour, SaudHud::Colour::Ink) < 7.f) Stroked = false;
+                if (X.Stroke < 2.f * P.ScreenH / 720.f - 0.01f || Contrast(X.Colour, SaudHud::Colour::Panel) < 7.f) Stroked = false;
                 for (int u = t + 1; u < List.NumTexts; ++u)
                     if (Overlap(B, TextBox(List.Texts[u]))) Apart = false;
             }
@@ -688,7 +696,7 @@ static void Page()
     Check(Apart, "no label overlaps another");
     Check(Wound, "no shape is degenerate: every triangle has area, wound the same way");
     Check(Legible, "no word the player reads is under 1/36 of the screen");
-    Check(Stroked, "every word has an ink stroke of 2 screen px at 720 lines, 7:1 against its fill");
+    Check(Stroked, "every word has an plum edge of 2 screen px at 720 lines, 7:1 against its fill");
     Check(Palette, "the diagram is drawn in the HUD's palette");
     Check(Shown, "every button the fight binds is in the diagram, with a label");
     Check(Labelled, "every bound button's label is the action the table binds; the rest read --");

@@ -24,7 +24,7 @@ namespace SaudPlants
 	};
 
 	constexpr float Fps = 30.f;
-	constexpr int NumClips = 344;
+	constexpr int NumClips = 345;
 
 	/** By name, sorted, so a lookup can halve. */
 	inline constexpr FClip Clips[NumClips] = {
@@ -47,7 +47,7 @@ namespace SaudPlants
 		{ "A_Boss_Hit_Light", 0.220f, 7, 0.0f, { "fffffff", "bbbbbbb" } },
 		{ "A_Boss_Hook", 0.480f, 14, 0.0f, { "ffffffffffffff", "bbbbbbbbbbbbbb" } },
 		{ "A_Boss_Jab", 0.260f, 8, 0.0f, { "ffffffff", "bbbbbbbb" } },
-		{ "A_Boss_Kick", 0.530f, 16, 0.0f, { "ffbbbbbbbbbbbbff", "fb.............f" } },
+		{ "A_Boss_Kick", 0.530f, 16, 0.0f, { "ffbbbbbbbbbbbbff", "ff............bf" } },
 		{ "A_Boss_Knee", 0.470f, 14, 0.0f, { "fbbbbbbbbbbbbf", "f............b" } },
 		{ "A_Boss_Pair_Saud_Combo_Jab_Cross", 0.600f, 18, 0.0f, { "ffffffffffffffffff", "bbbbbbbbbbbbbbbbbb" } },
 		{ "A_Boss_Pair_Saud_Combo_Jab_Cross_Hook", 0.900f, 27, 0.0f, { "fffffffffffffffffffffffffff", "bbbbbbbbbbbbbbbbbbbbbbbbbbb" } },
@@ -257,6 +257,7 @@ namespace SaudPlants
 		{ "A_Saud_Run_Left", 0.571f, 17, 341.0f, { "bbfffffb.........", ".bbbbbbbb........" } },
 		{ "A_Saud_Run_Right", 0.571f, 17, 341.3f, { ".bfffffbb........", "bbbbbbbb........." } },
 		{ "A_Saud_Special", 0.780f, 23, 0.0f, { "ffbbbbbbbbbbbbbbbbbbbff", "b.....................b" } },
+		{ "A_Saud_Stand", 5.236f, 157, 0.0f, { "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" } },
 		{ "A_Saud_Turn_180", 0.700f, 21, 0.0f, { "fffffff.....fffffffff", "bb....bbbbbbb....bbbb" } },
 		{ "A_Saud_Turn_L90", 0.500f, 15, 0.0f, { "ff....fffffffff", "bbbbbbb....bbbb" } },
 		{ "A_Saud_Turn_R90", 0.500f, 15, 0.0f, { "fffffff....ffff", "bb....bbbbbbbbb" } },

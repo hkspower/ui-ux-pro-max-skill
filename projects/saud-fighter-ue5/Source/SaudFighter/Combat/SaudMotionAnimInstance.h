@@ -107,6 +107,7 @@ struct FSaudIKFrame
 	bool bPosture = false;
 	bool bPostureTwist = false;
 	float PostureGait = 0.f;
+	float PostureStand = 0.f;     // the mix's share of his relaxed stand
 	FVector HeadSideLocal = FVector(0.f, 1.f, 0.f);
 };
 
@@ -266,6 +267,8 @@ private:
 
 	/** Each of Clips: motion capture (A_Saud_Mocap_*), which no guard was built into. */
 	TArray<bool> ClipGaits;
+	TArray<bool> ClipStands;      // his relaxed stand (A_Saud_Stand): square, his arms down
+	float StandShare() const;     // its weight in the mix
 
 	/** His stance (SaudStances::Find), looked up once for the set it was found for. */
 	FName StanceSet = NAME_None;

@@ -21,8 +21,9 @@
  *             Block/parry   RB or LB (R1 / L1)    L
  *             Dash          east  (B / CIRCLE)    Shift  (and Block tapped while moving, in the game)
  *             Rage          north (Y / TRIANGLE)  Space, U
+ *             Repair kit    d-pad up              R          (2026-12-22, Combat/SaudRepair.h)
  *             Pause         MENU / OPTIONS        Esc, P
- *             unbound       LT RT L3 R3 VIEW/CREATE d-pad
+ *             unbound       LT RT L3 R3 VIEW/CREATE, the d-pad's other three
  *   menu      Navigate      d-pad, left stick     arrows, W S    (repeat: 0.35 s, then 0.12 s)
  *             Confirm       south                 Enter, Space
  *             Back          east                  Esc, Backspace
@@ -80,7 +81,7 @@ namespace SaudControls
 	};
 	enum class EAction : unsigned char
 	{
-		Move, Look, Punch, Kick, Block, Dash, Rage, Pause,
+		Move, Look, Punch, Kick, Block, Dash, Rage, Repair, Pause,
 		NavUp, NavDown, NavLeft, NavRight, Confirm, Back, FlipPad, Count
 	};
 	enum class EContext : unsigned char { Fight, Menu };
@@ -114,6 +115,7 @@ namespace SaudControls
 			{EAction::Block, EContext::Fight, EButton::LB},
 			{EAction::Dash, EContext::Fight, EButton::FaceEast},
 			{EAction::Rage, EContext::Fight, EButton::FaceNorth},
+			{EAction::Repair, EContext::Fight, EButton::DpadUp},
 			{EAction::Pause, EContext::Fight, EButton::Menu},
 
 			{EAction::NavUp, EContext::Menu, EButton::DpadUp},
@@ -156,6 +158,7 @@ namespace SaudControls
 			{EAction::Dash, EContext::Fight, SAUD_TEXT("LeftShift")},
 			{EAction::Rage, EContext::Fight, SAUD_TEXT("SpaceBar")},
 			{EAction::Rage, EContext::Fight, SAUD_TEXT("U")},
+			{EAction::Repair, EContext::Fight, SAUD_TEXT("R")},
 			{EAction::Pause, EContext::Fight, SAUD_TEXT("Escape")},
 			{EAction::Pause, EContext::Fight, SAUD_TEXT("P")},
 
@@ -229,7 +232,8 @@ namespace SaudControls
 	{
 		static const SaudChar* const Names[NumActions] = {
 			SAUD_TEXT("MOVE"), SAUD_TEXT("CAMERA"), SAUD_TEXT("PUNCH"), SAUD_TEXT("KICK"),
-			SAUD_TEXT("BLOCK / PARRY"), SAUD_TEXT("DASH"), SAUD_TEXT("RAGE"), SAUD_TEXT("PAUSE"),
+			SAUD_TEXT("BLOCK / PARRY"), SAUD_TEXT("DASH"), SAUD_TEXT("RAGE"), SAUD_TEXT("REPAIR KIT"),
+			SAUD_TEXT("PAUSE"),
 			SAUD_TEXT("UP"), SAUD_TEXT("DOWN"), SAUD_TEXT("LEFT"), SAUD_TEXT("RIGHT"),
 			SAUD_TEXT("SELECT"), SAUD_TEXT("BACK"), SAUD_TEXT("FLIP PAD"),
 		};
@@ -244,7 +248,7 @@ namespace SaudControls
 	{
 		static const SaudChar* const Names[NumActions] = {
 			SAUD_TEXT("W A S D"), SAUD_TEXT("MOUSE"), SAUD_TEXT("J"), SAUD_TEXT("K"),
-			SAUD_TEXT("L"), SAUD_TEXT("SHIFT"), SAUD_TEXT("SPACE / U"), SAUD_TEXT("ESC / P"),
+			SAUD_TEXT("L"), SAUD_TEXT("SHIFT"), SAUD_TEXT("SPACE / U"), SAUD_TEXT("R"), SAUD_TEXT("ESC / P"),
 			SAUD_TEXT("UP / W"), SAUD_TEXT("DOWN / S"), SAUD_TEXT("LEFT"), SAUD_TEXT("RIGHT"),
 			SAUD_TEXT("ENTER"), SAUD_TEXT("ESC"), SAUD_TEXT("Q / E / TAB"),
 		};
@@ -620,7 +624,7 @@ namespace SaudControls
 	constexpr float DpadGlyphHead = 0.19f;   // ...the lit arm's arrowhead, half its base...
 	constexpr float DpadTip = 0.43f;         // ...and its tip
 	constexpr float DpadDimAlpha = 0.45f;    // the three unlit arms: the System's cerise at this
-	constexpr float LetterStroke = 0.10f;    // the ink round it (3 page px at Size 30)
+	constexpr float LetterStroke = 0.10f;    // the plum edge round it (3 page px at Size 30)
 	constexpr float ShapeStroke = 0.11f;     // a PlayStation shape's line
 	constexpr float TabWide = 2.3f;          // a shoulder tab's width
 	constexpr float TabCorner = 0.35f;
@@ -800,6 +804,7 @@ namespace SaudControls
 	constexpr float ListW = 467.f;           // ...the row's width ("SPACE / U")
 	constexpr float ListGap = 40.f;          // between the labels and the list beside them
 	constexpr float ListBelowY = 307.f;      // the first row's centre when the list is under the pad
+	constexpr int ListRowsBelow = (NumFightActions + 1) / 2;   // rows in each of its two columns there
 	constexpr float PadBlockHalf = LabelGap + LabelW;
 	constexpr float BlockWide = 2.f * PadBlockHalf + ListGap + ListW;   // pad, labels and the list beside: 1491
 
@@ -910,7 +915,7 @@ namespace SaudControls
 		const float BandH = (P.Bottom() - P.Px(FootBand) - BandTop) / P.Scale;
 		const float DiagramTop = TopRowY - 0.5f * LabelText;
 		const float DiagramBottom = L.bListBeside ? CaptionY + 0.5f * LabelText
-		                                          : ListBelowY + 3.f * RowPitch + 0.5f * LabelText;
+		                                          : ListBelowY + static_cast<float>(ListRowsBelow - 1) * RowPitch + 0.5f * LabelText;
 		const float CX = L.bListBeside ? SafeCX - P.Px(0.5f * BlockWide - PadBlockHalf) : SafeCX;
 		const float CY = BandTop + P.Px(0.5f * (BandH - (DiagramBottom - DiagramTop)) - DiagramTop);
 		L.PadCentre = {CX, CY};
@@ -986,9 +991,9 @@ namespace SaudControls
 			}
 			else
 			{
-				const int Col = a < 4 ? 0 : 1;
+				const int Col = a < ListRowsBelow ? 0 : 1;
 				X0 = Col == 0 ? CX - P.Px(ListW + 0.5f * ListGap) : CX + P.Px(0.5f * ListGap);
-				RowY = CY + P.Px(ListBelowY + RowPitch * static_cast<float>(a - 4 * Col));
+				RowY = CY + P.Px(ListBelowY + RowPitch * static_cast<float>(a - ListRowsBelow * Col));
 			}
 			L.ListName[a] = {X0, RowY - 0.5f * L.LabelH};
 			L.ListKey[a] = {X0 + P.Px(ListKeyX), RowY - 0.5f * L.LabelH};
@@ -1020,7 +1025,9 @@ namespace SaudControls
 		              Body, EControlsPart::Body);
 		RimmedBox(Out, C, P.Px(BodyW), P.Px(BodyH), P.Px(BodyCorner), true, Rim, System, Body, EControlsPart::Body);
 		DpadCross(Out, L.DpadCentre, L.DpadHalf + Rim, L.DpadArm + Rim, System, System, System, System, EControlsPart::Rim);
-		DpadCross(Out, L.DpadCentre, L.DpadHalf, L.DpadArm, Ink, Ink, Ink, Ink, EControlsPart::Body);
+		// the cross's one label is its up arm's action: that arm is lit when it carries one
+		const bool bUp = L.Slot[static_cast<int>(EButton::DpadUp)].LabelSlot == EControlsText::ActionName;
+		DpadCross(Out, L.DpadCentre, L.DpadHalf, L.DpadArm, bUp ? Ice : Ink, Ink, Ink, Ink, EControlsPart::Body);
 
 		// the leaders, under the glyphs so each leaves a button's edge
 		for (int b = 0; b < NumButtons; ++b)

@@ -759,6 +759,62 @@ def check_boat(P):
     assert len(ways) == 1 and ways[0]["props"]["DestinationLevel"] == ISLAND_LEVEL, "the boat has no single way aboard"
 
 
+# ------------------------------------------------------------ the repair kits
+# One on the ground in each of the ring's eight districts, none in the arena
+# (2026-12-22, Unreal only; ARepairKit, World/RepairKit.h). It lies on the
+# street's centre line, so he walks into it, at the point furthest from every
+# fight, gate and door that is clear of everything solid.
+KIT = dict(clear=150.0, from_site=300.0, from_door=600.0)
+
+
+def kit_clear(P, d, idx, x, y):
+    """The least gap, centimetres, from a point in the district's frame to
+    anything solid or parked there (each taken as its widest circle)."""
+    wx, wy = d["ox"] + x, d["oy"] + y
+    gap = min([math.hypot(p["x"] - wx, p["y"] - wy) - max(p["sx"], p["sy"]) * 0.5 for p in P["scenery"]
+               if p["district"] == idx and p["solid"] and p["kind"] not in ("ground", "plateau", "beach", "shallows", "sea")] or [1e9])
+    return min([gap] + [math.hypot(c["x"] - x, c["y"] - y) - c["L"] * 0.5 for c in P["cars"] if c["district"] == idx])
+
+
+def kit_quiet(d, x, y):
+    """How far the point is outside the nearest fight or gate, and from the nearest door."""
+    return (min(math.hypot(s["x"] - x, s["y"] - y) - s["r"] for s in d["sites"]),
+            min(math.hypot(o[0] - x, o[1] - y) for o in d["doors"]))
+
+
+def place_kits(P):
+    for idx in P["order"]:
+        d = P["districts"][idx]
+        best = None
+        for x, y in d["path"]:
+            if "island" in d and math.hypot(x, y) > ISL.PLATEAU * d["extent"] - 300.0:
+                continue                      # on the stone, not the beach
+            site, door = kit_quiet(d, x, y)
+            if site < KIT["from_site"] or door < KIT["from_door"] or kit_clear(P, d, idx, x, y) < KIT["clear"]:
+                continue
+            if best is None or min(site, door) > best[0]:
+                best = (min(site, door), x, y)
+        assert best, "%s has nowhere clear on its street for a repair kit" % d["stage"]["Name"]
+        P["actors"].append(dict(kind="RepairKit", name="RepairKit_%s" % d["stage"]["Name"],
+                                x=d["ox"] + best[1], y=d["oy"] + best[2], z=GROUND_Z, props=dict(District=idx)))
+
+
+def check_kits(P):
+    """One kit in every ring district and none elsewhere, each on the street,
+    outside every fight and gate, off the doors, clear of everything solid."""
+    kits = [a for a in P["actors"] if a["kind"] == "RepairKit"]
+    assert sorted(a["props"]["District"] for a in kits) == sorted(P["order"]), \
+        "the repair kits are not one to a district: %s" % sorted(a["props"]["District"] for a in kits)
+    for a in kits:
+        d = P["districts"][a["props"]["District"]]
+        x, y = a["x"] - d["ox"], a["y"] - d["oy"]
+        site, door = kit_quiet(d, x, y)
+        assert dist_to_path(d["path"], x, y) <= STREET_HALF_WIDTH, "%s is off the street" % a["name"]
+        assert site >= KIT["from_site"], "%s lies in a fight or at a gate" % a["name"]
+        assert door >= KIT["from_door"], "%s lies in a doorway" % a["name"]
+        assert kit_clear(P, d, a["props"]["District"], x, y) >= KIT["clear"], "%s lies inside something solid" % a["name"]
+
+
 def souq(d, idx, scenery):
     """SOUQ AL-DAWAR as build_souq.py models it, around this world's doors.
     Its stalls, warehouses, minaret, props and gate are exactly the level's
@@ -897,9 +953,11 @@ def plan(stages, world):
 
     for p in scenery:
         p.setdefault("district", None)
-    return dict(order=order, arena=arena_idx, origins=origins, radius=radius,
-                districts=districts, actors=actors, scenery=scenery,
-                animals=animals, cars=cars, stages=stages)
+    P = dict(order=order, arena=arena_idx, origins=origins, radius=radius,
+             districts=districts, actors=actors, scenery=scenery,
+             animals=animals, cars=cars, stages=stages)
+    place_kits(P)
+    return P
 
 
 # ------------------------------------------------------------ the colours
@@ -1205,6 +1263,9 @@ def check(P):
     #     the tables' own
     n_cars = PARK.check(P)
 
+    # 36. the repair kits
+    check_kits(P)
+
     print("checked: no district overlaps another, nothing solid stands in a street or a")
     print("fight or off an edge, every way out is a gap in its own rim, and every")
     print("doorway opens onto the one that answers it. The island passes its own")
@@ -1214,6 +1275,7 @@ def check(P):
     print("look's air, a dark plum, under a hard mauve moon, and every district's fires light its fights and doors in pools,")
     print("within the light budget.")
     print("The cars: %d parked, every one at its kerb, clear of every fight, fire, block and way out." % n_cars)
+    print("The repair kits: one in each of the %d districts, on the street, clear of every fight, gate and door." % len(P["order"]))
     print("The portals: every gate wears its kind's, the one arena door its own, clear of every fight and fire.")
 
 
@@ -1359,6 +1421,31 @@ def bite(verbose=True):
     def door_bare(P):
         next(a for a in P["actors"] if a["props"].get("ArenaDoor"))["props"]["ArenaDoor"] = False
     case("the arena's door without its portal", "the arena's door", mutate=door_bare)
+    # --- 36: the repair kits
+    def kit_of(P):
+        return next(a for a in P["actors"] if a["kind"] == "RepairKit")
+    def kit_lost(P): P["actors"].remove(kit_of(P))
+    case("a district without its repair kit", "not one to a district", mutate=kit_lost)
+    def kit_moved(at):
+        def go(P):
+            a = kit_of(P); d = P["districts"][a["props"]["District"]]
+            x, y = at(P, d); a["x"], a["y"] = d["ox"] + x, d["oy"] + y
+        return go
+    case("a repair kit in a fight", "in a fight", mutate=kit_moved(lambda P, d: (d["sites"][0]["x"], d["sites"][0]["y"])))
+    case("a repair kit off the street", "off the street", mutate=kit_moved(lambda P, d: (d["extent"] * 2.0, 0.0)))
+    def kit_on_prop(P):                       # onto a thing that already lies in the street
+        for a in P["actors"]:
+            if a["kind"] != "RepairKit":
+                continue
+            idx = a["props"]["District"]; d = P["districts"][idx]
+            for p in P["scenery"]:
+                x, y = p["x"] - d["ox"], p["y"] - d["oy"]
+                if p["district"] == idx and p["solid"] and dist_to_path(d["path"], x, y) <= STREET_HALF_WIDTH \
+                        and max(p["sx"], p["sy"]) < 600.0 and kit_quiet(d, x, y)[0] >= KIT["from_site"] and kit_quiet(d, x, y)[1] >= KIT["from_door"]:
+                    a["x"], a["y"] = p["x"], p["y"]
+                    return
+        raise RuntimeError("no prop in any street to put a kit on")
+    case("a repair kit inside a prop", "inside something solid", mutate=kit_on_prop)
     if verbose:
         print("\n%-38s %s" % ("check", "when the world is broken"))
         for label, ok, msg in cases:
@@ -1493,7 +1580,8 @@ def draw(P, path):
         # a gate is the System's cerise #FF2E92 (it was cyan (90, 200, 255) until 2026-11-19)
         col = {"WaveDirector": (255, 255, 255), "Gate": (255, 46, 146),
                "Exit": (120, 255, 120), "PlayerStart": (255, 120, 255),
-               "WaveMarker": (250, 170, 90), "Boat": (240, 220, 160), "LevelExit": (255, 230, 80)}[a["kind"]]
+               "WaveMarker": (250, 170, 90), "Boat": (240, 220, 160), "LevelExit": (255, 230, 80),
+               "RepairKit": (246, 234, 219)}[a["kind"]]
         r = 4 if a["kind"] in ("Exit", "PlayerStart", "LevelExit", "Boat") else 3
         g.ellipse([x - r, y - r, x + r, y + r], fill=col)
     for idx in [P["arena"]] + P["order"]:
@@ -1756,6 +1844,9 @@ def build(P):
     # --- the game in it. These must exist wherever the player is, so they
     #     are the one thing here World Partition may not stream out.
     portals = GATES.import_meshes()          # the System's portals and their material
+    sys.path.insert(0, os.path.join(HERE, "..", "blender"))
+    from build_repair_kit import import_mesh as import_kit      # Tools/blender/build_repair_kit.py
+    kit_mesh = import_kit()
     made = {}
     for a in P["actors"]:
         k, pr = a["kind"], a["props"]
@@ -1794,6 +1885,9 @@ def build(P):
             act = spawn(unreal.StaticMeshActor, a["name"], a["x"], a["y"], a["z"], pr["Yaw"], folder="Boat")
             act.get_component_by_class(unreal.StaticMeshComponent).set_static_mesh(boat)
             act.set_mobility(unreal.ComponentMobility.STATIC)
+        elif k == "RepairKit":
+            act = spawn(unreal.RepairKit, a["name"], a["x"], a["y"], a["z"], folder="RepairKits")
+            act.get_component_by_class(unreal.StaticMeshComponent).set_static_mesh(kit_mesh)
         elif k == "LevelExit":
             act = spawn(unreal.AreaExit, a["name"], a["x"], a["y"], a["z"], folder="Boat")
             act.set_editor_property("destination_level", unreal.Name(pr["DestinationLevel"]))
@@ -1810,7 +1904,8 @@ def build(P):
             made[a["name"]] = act
         else:
             continue
-        if k in ("WaveDirector", "PlayerStart", "Gate", "Exit", "LevelExit"):
+        # (a repair kit too: one streamed out and in again would be back after he took it)
+        if k in ("WaveDirector", "PlayerStart", "Gate", "Exit", "LevelExit", "RepairKit"):
             try:
                 act.set_editor_property("is_spatially_loaded", False)
             except Exception:

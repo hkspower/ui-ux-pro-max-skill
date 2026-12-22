@@ -1195,6 +1195,9 @@ def build(P):
                % (LEVEL, len(P["actors"]), len(P["foliage"]), lights, smoke))
 
 
+GROUND_TILE_QUADS = 4.0 / M.CELL_M       # island_surfaces.TILE_M: 4 m of ground a tile
+
+
 def _landscape_material(unreal, MEL, AT, EAL):
     """M_MonkeyIsland_Ground: the five layers blended by weight, each its
     BaseColor, Normal and Roughness at 4 m a tile. As remembered: the
@@ -1204,7 +1207,9 @@ def _landscape_material(unreal, MEL, AT, EAL):
         return unreal.load_asset(path)
     mat = AT.create_asset("M_MonkeyIsland_Ground", "/Game/Materials/Island", unreal.Material, unreal.MaterialFactoryNew())
     coords = MEL.create_material_expression(mat, unreal.MaterialExpressionLandscapeLayerCoords, -1400, 0)
-    coords.set_editor_property("mapping_scale", 400.0)
+    # In landscape QUADS a tile, and a quad is CELL_M. It was 400, meant as
+    # centimetres: one tile over 400 m, the ground a smear (2026-12-22).
+    coords.set_editor_property("mapping_scale", GROUND_TILE_QUADS)
     blends = {}
     for i, (role, prop) in enumerate((("BaseColor", unreal.MaterialProperty.MP_BASE_COLOR),
                                       ("Normal", unreal.MaterialProperty.MP_NORMAL),

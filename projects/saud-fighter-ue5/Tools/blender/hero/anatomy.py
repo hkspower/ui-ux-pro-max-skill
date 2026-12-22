@@ -295,12 +295,12 @@ def seated(name, ang, z, axes, along, sink):
 # half-width; 2.2 and 27 before) that the rows stand out of, each row
 # 1 mm taller and 3 mm prouder over it, their edges a little softer
 # (RECTUS_EX 0.70; 0.62 before). abs 3.6 mm, linea 7.0, ab lines 12 mm.
-RECTUS = [(1.246, 0.0335, 0.028, 0.0096), (1.177, 0.0345, 0.029, 0.0100), (1.107, 0.0355, 0.029, 0.0100)]
+RECTUS = [(1.246, 0.0330, 0.0325, 0.0112), (1.177, 0.0335, 0.0330, 0.0116), (1.107, 0.0345, 0.0330, 0.0112)]
 RECTUS_X = 0.034
-RECTUS_EX = 0.70
+RECTUS_EX = 0.72         # 2026-12-22: wide rows that meet at the midline, softened by BLEND
 # the strap under the rows, (z top, z bottom, half-width, how proud): its
 # edge is the linea semilunaris, the line down the side of the abs
-RECTUS_STRAP = (1.285, 0.980, 0.038, 0.0055)
+RECTUS_STRAP = (1.290, 0.980, 0.046, 0.0050)   # 2026-12-22: wider than the rows (0.038 half-width, 0.0055)
 # the external oblique, a band down and forward on the flank, (angle, z):
 # slanted, it reads as the oblique line; beads read as a column of bumps and
 # a vertical chain as a bar
@@ -316,10 +316,45 @@ OBLIQUE_SEAT = 0.012
 # per OBLIQUE point, (across, proud) factors: thinning to its ends, where a
 # full band ended as a rib standing off the waist (2026-10-03)
 OBLIQUE_FADE = [(0.8, 0.7), (1.0, 1.0), (1.0, 1.0), (0.7, 0.4)]
-SERRATUS_PROUD = 0.0045
+SERRATUS_PROUD = 0.0050   # 2026-12-22: 0.0045 before the blend
 # the serratus, four slips on the ribs under the pec's edge, (angle, z),
 # finger-like and interleaved with the oblique's top
 SERRATUS = [(0.92, 1.318), (0.97, 1.292), (1.02, 1.266), (1.07, 1.240)]
+
+# 2026-12-22 ("scan saud body then fix"): the joins of the lean body, blended.
+# The parts are unioned, so each met the next in a crease: the arm and the
+# chest round the shoulder, the ab rows and their strap, the oblique's front
+# edge (a ragged ledge), the serratus (four beads). After the fine union the
+# surface is relaxed in these zones only, fading out at each one's edge:
+# (centre, half-sizes, passes), left side, mirrored.
+BLEND = (((0.186, 0.000, 1.440), (0.085, 0.130, 0.095), 70),     # the shoulder, all round
+         ((0.030, -0.090, 1.165), (0.085, 0.080, 0.215), 6),     # the abs and their strap
+         ((0.110, -0.050, 1.140), (0.060, 0.090, 0.120), 30))    # the oblique's front edge
+
+def blend_joins(obj, physique=None, zones=None):
+    """Relax a lean body's joins (BLEND). Nothing for the canonical body."""
+    if physique is None:
+        return 0
+    import numpy as np
+    me = obj.data
+    n = len(me.vertices); P = np.empty(n * 3); me.vertices.foreach_get("co", P); P = P.reshape(n, 3)
+    E = np.empty(len(me.edges) * 2, dtype=np.int64); me.edges.foreach_get("vertices", E); E = E.reshape(-1, 2)
+    total = 0
+    for c, half, passes in (BLEND if zones is None else zones):
+        Q = P.copy(); Q[:, 0] = np.abs(Q[:, 0])
+        r = np.sqrt((((Q - np.array(c)) / np.array(half)) ** 2).sum(axis=1))
+        t = np.clip((1.0 - r) / 0.45, 0.0, 1.0); w = t * t * (3.0 - 2.0 * t)
+        e = E[(w[E[:, 0]] > 0) | (w[E[:, 1]] > 0)]
+        used = np.unique(e); at = np.full(n, -1); at[used] = np.arange(len(used)); e = at[e]
+        X, wu = P[used], (0.5 * w[used])[:, None]
+        deg = np.maximum(np.bincount(e.ravel(), minlength=len(used)), 1)[:, None]
+        for _ in range(passes):
+            s = np.stack([np.bincount(e[:, 0], X[e[:, 1], k], len(used)) + np.bincount(e[:, 1], X[e[:, 0], k], len(used))
+                          for k in range(3)], axis=1)
+            X = X + wu * (s / deg - X)
+        P[used] = X; total += int((w > 0).sum())
+    me.vertices.foreach_set("co", P.ravel()); me.update()
+    return total
 
 def definition(physique=None):
     """The fine-pass parts of a physique, left side only (the caller
@@ -333,7 +368,7 @@ def definition(physique=None):
         z0, z1, hw, pr = RECTUS_STRAP
         zc, hz = 0.5 * (z0 + z1), 0.5 * (z0 - z1)
         y = trunk_surface(RECTUS_X, zc, back=False)[0].y
-        out.append(pillow("rectus_strap", (RECTUS_X, y + 0.008 - pr, zc), (hw, 0.008, hz), ex=0.55))
+        out.append(pillow("rectus_strap", (RECTUS_X, y + 0.008 - pr, zc), (hw, 0.008, hz), ex=0.80))
     for k, (zc, hz, hx, pr) in enumerate(RECTUS):
         y = trunk_surface(RECTUS_X, zc, back=False)[0].y
         out.append(pillow("rectus%d" % k, (RECTUS_X, y + 0.010 - pr, zc), (hx, 0.010, hz), ex=RECTUS_EX))
@@ -760,6 +795,11 @@ def head():
 # outside of the arm, the brachioradialis over the forearm's radial side,
 # the quadriceps' sweep and the teardrop over the knee, the calf's heads.
 LEAN_UPPER = [
+    # 2026-12-22 ("scan saud body then fix"): the tube's top closed into a dome
+    # inside the chest, as the thigh's is. Its flat end was a rim round the
+    # shoulder, a notch in his outline where the arm met the chest.
+    (-0.17, 0.018, 0.020, 0.000, 0.0, 0.50),
+    (-0.12, 0.036, 0.038, 0.000, 0.0, 0.50),
     (-0.05, 0.047, 0.049, 0.000, 0.0, 0.50),
     (0.15, 0.050, 0.053, +0.003, 0.0, 0.80),
     (0.40, 0.053, 0.057, +0.004, 0.0, 1.00),
@@ -1616,6 +1656,8 @@ def physique_numbers(P):
              not a tube fattest at the biceps
     tie      the dip across the front at z 1.40 from the pec into the
              anterior deltoid, under the chord between the two
+    notch    how deep the shoulder's top line dips where the arm meets the
+             chest (x 0.12-0.26, over the joint), 2026-12-22
     """
     P = np.asarray(P)
     T = P[_trunk_mask(P)]
@@ -1669,6 +1711,12 @@ def physique_numbers(P):
     i0 = int(np.nanargmax(ys[:6])); i1 = len(xs) - 8 + int(np.nanargmax(ys[-8:]))
     chord = ys[i0] + (ys[i1] - ys[i0]) * (np.arange(len(xs)) - i0) / max(i1 - i0, 1)
     out["tie"] = float(np.nanmax((chord - ys)[i0:i1 + 1]))
+    notch = []
+    for y0 in (-0.02, 0.0):
+        z = np.array([P[(np.abs(P[:, 0] - x) < 0.003) & (np.abs(P[:, 1] - y0) < 0.004) & (P[:, 2] > 1.30), 2].max(initial=0.0)
+                      for x in np.arange(0.12, 0.26, 0.004)])
+        notch.append(max(min(z[:i + 1].max(), z[i:].max()) - z[i] for i in range(len(z))))
+    out["notch"] = float(max(notch))
     out.update(limb_numbers(P))
     return out
 
@@ -1804,6 +1852,8 @@ PHYSIQUE_RULES = (("abs", ">=", 0.0035, "no abs: the rectus rows %.1f mm over th
                   ("arm_round", "<=", 1.25, "a sleeve, not an arm: the upper arm %.2f times as far out in front as behind, want 1.25 or less", 1.0),
                   ("delt", ">=", 0.0010, "no deltoid cap: the shoulder %.1f mm over the biceps' radius, want 1"),
                   ("tie", "<=", 0.027, "the pec and the deltoid apart: a %.1f mm dip between them, want 27 or less"),
+                  # 2026-12-22 ("scan saud body then fix"): 11.4 before the blend, 3.6 after
+                  ("notch", "<=", 0.006, "a notch in the shoulder: its top line dips %.1f mm where the arm joins, want 6 or less"),
                   # 2026-10-01 ("more fitted muscle"), limb_numbers: each
                   # floor between the body before (arm_sep 1.07, arm_round
                   # 1.54, quad 4.4, abs_groove 26) and after (1.9, 1.10,

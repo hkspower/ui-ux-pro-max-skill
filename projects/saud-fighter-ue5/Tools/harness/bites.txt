@@ -1045,3 +1045,14 @@ ik|Source/SaudFighter/Combat/SaudIK.h|s#return (Best >= 0 .. !bHave) ? Best : He
 ik|Source/SaudFighter/Combat/SaudIK.h|s#return (Best >= 0 .. !bHave) ? Best : Held;#return Best;#|...and nothing is left showing of a blow that has ended by itself
 ik|Source/SaudFighter/Combat/SaudIK.h|s#return (Best >= 0 .. !bHave) ? Best : Held;#return Best;#|a man's second jab is met whole as it lands
 ik|Source/SaudFighter/Combat/SaudIK.h|s#return (Best >= 0 .. !bHave) ? Best : Held;#return bHave ? Held : Best;#|a second man's blow thrown into the first man's recovery is met
+
+# 2026-12-22, Saud's relaxed stand (build_stand_clip.py's A_Saud_Stand)
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return bEasy ? EClip::Stand : EClip::Guard;#(void)bEasy; return EClip::Guard;#|stands easy
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return bEasy ? EClip::Stand : EClip::Guard;#return EClip::Stand;#|his guard is up again
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#In.Current == EClip::Stand \&\& bEasy#false \&\& bEasy#|keeps his arms down
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float CutAlert = 0.25f;#constexpr float CutAlert = 0.60f;#|go up fast
+posture|Source/SaudFighter/Combat/SaudIK.h|s#R.Twist = S.Twist \* (1.f - FMath::Clamp(Stand, 0.f, 1.f));#R.Twist = S.Twist;#|square, not his guard
+# 2026-12-22, "scan game fix blury"
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#return 0.75f \* static_cast<float>(Whole > 1 ? Whole : 1);#return 0.75f * static_cast<float>(Whole > 1 ? 13 : 1);#|as tall as the text
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#const int Whole = static_cast<int>(Em + 0.5f);#const float Whole = Em;#|whole number of pixels
+menu|Source/SaudFighter/Combat/SaudMenu.h|s#{1, 2, 2, 2, 2, 100, 3},#{1, 2, 2, 2, 2, 100, 1},#|sharp when it moves

@@ -54,6 +54,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 MOCAP_DIR = os.path.join(ROOT, "Content", "Animation", "Saud")
 MOCAP_CSV = os.path.join(MOCAP_DIR, "DT_SaudMocap.csv")
+STAND_CSV = os.path.join(MOCAP_DIR, "DT_SaudStand.csv")     # his relaxed stand (build_stand_clip.py), imported the same way
 
 # Where things go, and where Saud is (Content/Models/Saud.fbx imported to
 # /Game/Models names its skeleton Saud_Skeleton)
@@ -102,7 +103,7 @@ def _arg(name, default=None):
 
 def mocap_rows():
     import csv
-    return list(csv.DictReader(open(MOCAP_CSV, encoding="utf-8")))
+    return [r for p in (MOCAP_CSV, STAND_CSV) for r in csv.DictReader(open(p, encoding="utf-8"))]
 
 
 def check(chains=None, rows=None):

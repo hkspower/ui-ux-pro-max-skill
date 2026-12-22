@@ -10,15 +10,14 @@
  * belong to no look. This is the same information drawn by the look
  * instead: a ring on each of the player's feet, in M_Anime_Frame
  * (Tools/look/anime_look.py hlsl_ikview(), step 9), in the debug view's
- * own green and yellow (anime_look.py LOOK IK_HELD / IK_FREE), inked.
+ * own green and yellow (anime_look.py LOOK IK_HELD / IK_FREE).
  *
  *   saud.ik.View 0   off (the default)
  *   saud.ik.View 1   a ring on each of the player's feet
  *
  * A foot HELD where it was planted is a green ring with a dot in its
  * middle; a foot FREE (swinging, or handed back to the clip) is a hollow
- * yellow ring; a foot not drawn has none. Every ring has an ink line either
- * side of it, so it reads on any ground.
+ * yellow ring; a foot not drawn has none. No ring has an ink line.
  *
  * This file is the contract between USaudLookSubsystem (which projects the
  * feet and writes MPC_Anime) and M_Anime_Frame (which reads it);
@@ -72,7 +71,7 @@ namespace SaudIKView
 	// a share of the viewport's height (Project(), as the fire's FireScale is).
 	constexpr float RingPx = 18.f;        // the ring's outer radius
 	constexpr float RingWidthPx = 4.f;    // its width, inward
-	constexpr float InkPx = 1.6f;         // the ink line either side of it
+	constexpr float InkPx = 0.f;          // no ink line either side of it (1.6 until 2026-12-22)
 	constexpr float DotPx = 4.f;          // a held foot's dot
 
 	// ------------------------------------------------------------ the names

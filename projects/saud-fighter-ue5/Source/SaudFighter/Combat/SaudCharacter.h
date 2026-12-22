@@ -99,6 +99,18 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Combat")
 	float Rage = 0.f;
 
+	/** The repair kits he carries, 0..SaudRepair::MaxCarried. Travels between
+	    levels with his health (AAreaExit, ASaudGameMode), not in the save. */
+	UPROPERTY(BlueprintReadOnly, Category = "Fighter")
+	int32 RepairKits = 0;
+
+	/** Takes a kit off the ground; false, and the kit stays, when he is dead
+	    or has no room for it. */
+	bool PickUpRepairKit();
+
+	/** What he arrived with, from another level. */
+	void SetRepairKits(int32 Count);
+
 	// ----------------------------------------------------------------- input
 	/*
 	 * Since 2026-09-30 these are filled at SetupPlayerInputComponent from
@@ -128,6 +140,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> RageAction = nullptr;
+
+	/** Uses a carried repair kit (d-pad up, R). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> RepairAction = nullptr;
 
 	/** Right stick or mouse: the boom the player swings and pitches. On the
 	    strip there was nothing to bind this to — the camera looked one way
@@ -189,6 +205,7 @@ protected:
 	void Input_BlockStarted();
 	void Input_BlockReleased();
 	void Input_Rage();
+	void Input_Repair();
 	void Input_Dash();
 	void Input_Pause();
 

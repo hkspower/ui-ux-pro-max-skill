@@ -32,6 +32,7 @@ namespace
 		case EAction::Block: return TEXT("Block");
 		case EAction::Dash: return TEXT("Dash");
 		case EAction::Rage: return TEXT("Rage");
+		case EAction::Repair: return TEXT("Repair");
 		case EAction::Pause: return TEXT("Pause");
 		case EAction::NavUp: return TEXT("NavUp");
 		case EAction::NavDown: return TEXT("NavDown");

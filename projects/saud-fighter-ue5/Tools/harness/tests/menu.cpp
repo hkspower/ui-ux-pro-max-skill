@@ -482,7 +482,7 @@ static void ModelRules()
 			for (int i = 0; i < GraphicsCount; ++i)
 			{
 				const FGraphicsPreset& P = GraphicsPresets[i];
-				for (int L : {P.Base, P.Shadow, P.PostProcess, P.Texture, P.ViewDistance})
+				for (int L : {P.Base, P.Shadow, P.PostProcess, P.Texture, P.ViewDistance, P.AntiAlias})
 				{
 					Check(L >= 0 && L <= 4, "a preset's level is one the engine has");
 				}
@@ -490,13 +490,15 @@ static void ModelRules()
 				{
 					const FGraphicsPreset& Q = GraphicsPresets[i - 1];
 					Check(P.Base >= Q.Base && P.Shadow >= Q.Shadow && P.PostProcess >= Q.PostProcess && P.Texture >= Q.Texture
-					      && P.ViewDistance >= Q.ViewDistance && P.Screen >= Q.Screen, "a graphics step up never asks for less");
+					      && P.ViewDistance >= Q.ViewDistance && P.Screen >= Q.Screen && P.AntiAlias >= Q.AntiAlias, "a graphics step up never asks for less");
 				}
 			}
+			Check(GraphicsPreset(FMenuModel{}.GraphicsIndex).AntiAlias == 3 && GraphicsPreset(FMenuModel{}.GraphicsIndex).Screen >= 100,
+			      "a new profile's picture stays sharp when it moves");
 			const FGraphicsPreset& Hi = GraphicsPreset(2);
 			const FGraphicsPreset& Ul = GraphicsPreset(3);
 			Check(Hi.Base == Ul.Base && Hi.Shadow == Ul.Shadow && Hi.PostProcess == Ul.PostProcess && Hi.Texture == Ul.Texture
-			      && Hi.ViewDistance == Ul.ViewDistance && Hi.Screen == 100 && Ul.Screen > 100, "ULTRA is HIGH at a higher render scale");
+			      && Hi.ViewDistance == Ul.ViewDistance && Hi.AntiAlias == Ul.AntiAlias && Hi.Screen == 100 && Ul.Screen > 100, "ULTRA is HIGH at a higher render scale");
 			Check(&GraphicsPreset(-1) == &GraphicsPresets[0] && &GraphicsPreset(99) == &GraphicsPresets[3], "a bad saved index is held to the ends");
 		}
 		M.Focus = 5;
@@ -680,7 +682,7 @@ static void PageRules()
 							if (X.Slot == EMenuText::ControlsText) continue;
 							Legible = Legible && X.Height >= SaudHud::MinTextShare * P.ScreenH - 0.01f;
 							Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
-							          && Contrast(X.Colour, SaudHud::Colour::Ink) >= 7.f;
+							          && Contrast(X.Colour, SaudHud::Colour::Panel) >= 7.f;
 							Bright = Bright && X.Colour.A >= 0.5f;
 						}
 						// the plates apart, each label on its plate, exactly
@@ -960,7 +962,7 @@ static void PageRules()
 	Check(AllIn, "every vertex the menu draws is inside the title-safe area, at every screen shape (the scrim excepted)");
 	Check(TextIn, "every text is inside title-safe, to its estimated width");
 	Check(Legible, "no text the player reads is under 1/36 of the screen");
-	Check(Stroked, "every text has an ink stroke of 2 screen px at 720 lines, 7:1 against its fill");
+	Check(Stroked, "every text has an plum edge of 2 screen px at 720 lines, 7:1 against its fill");
 	Check(Bright, "no text is dimmed under half");
 	Check(Wound, "no triangle is inverted or degenerate");
 	Check(Palette, "the HUD's palette only (and the focus between the panel and the System's cerise)");

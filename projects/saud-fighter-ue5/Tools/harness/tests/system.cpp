@@ -819,7 +819,7 @@ static void Page()
                     TextIn = TextIn && In;
                     Legible = Legible && X.Height >= P.ScreenH / 36.f - 0.01f;
                     Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
-                           && Contrast(X.Colour, SaudHud::Colour::Ink) >= (X.Slot == ESlot::Title ? 4.5f : 7.f);
+                           && Contrast(X.Colour, SaudHud::Colour::Panel) >= (X.Slot == ESlot::Title ? 4.5f : 7.f);
                     if (X.Piece == EPiece::Window && X.Slot == ESlot::Head) HeadEnd = X0 + W;
                     if (X.Piece == EPiece::Window && X.Slot == ESlot::Reward) RewardStart = X0;
                 }
@@ -855,7 +855,7 @@ static void Page()
     Check(TextIn, "every word inside its own window, and in title-safe, at every screen shape");
     Check(NoRun, "the first line and its reward never run into each other");
     Check(Legible, "no word the System shows is under 1/36 of the screen");
-    Check(Stroked, "every word stroked in ink, 2 px at 720 lines; headings 4.5:1 against it, the rest 7:1");
+    Check(Stroked, "every word edged in plum, 2 px at 720 lines; headings 4.5:1 against it, the rest 7:1");
     Check(Edged, "every System window has a solid edge and a glow fading out from it to nothing");
     Check(Wound, "no triangle is inverted or degenerate");
 

@@ -32,7 +32,7 @@ only controls that hang off CTRL_hips and do not follow an FK spine, so
 they are drawn only if turned, and CTRL_look only when `look` is on. The
 lead (L) side is his band (build_saud.PALETTE's band: the line is drawn in the band's
 albedo, not in the colour the look shows it in), the rear (R) EMBER, the body BONE,
-every line on an INK halo -- the look's own colours.
+every line on a plum halo -- the look's own colours.
 
 WHAT IT CHECKS, each panel (every one proved to fail by --bite):
   the controls reproduce the shipped frame -- every deform bone's head and
@@ -321,7 +321,7 @@ def colours():
     it, in sRGB, not the colour the look draws of it.)"""
     def rgb(c):
         return tuple(int(round(255 * max(0.0, min(1.0, v)))) for v in AL.display(c))
-    return dict(ink=rgb(AL.LOOK["INK"]), bone=rgb(AL.LOOK["BONE"]), ember=rgb(AL.LOOK["EMBER"]),
+    return dict(edge=rgb(AL.LOOK["HUD_PANEL"]), bone=rgb(AL.LOOK["BONE"]), ember=rgb(AL.LOOK["EMBER"]),
                 band=rgb(L.PALETTE["band"][:3]))
 
 
@@ -357,7 +357,7 @@ def overlay(pic, rig, cam, size, props, header, footer):
     drawn = {}
 
     def seg(a, b, col, w):
-        d.line([a, b], fill=C["ink"], width=w + 4)          # the 2 px ink halo
+        d.line([a, b], fill=C["edge"], width=w + 4)         # the 2 px plum halo
         d.line([a, b], fill=col, width=w)
 
     def line(a, b, col, w, dash=False):
@@ -422,11 +422,11 @@ def overlay(pic, rig, cam, size, props, header, footer):
     except Exception:
         big_f = small_f = ImageFont.load_default()
     band = int(58 * k)
-    d.rectangle([0, 0, size[0], band], fill=C["ink"])
+    d.rectangle([0, 0, size[0], band], fill=C["edge"])
     d.line([0, band, size[0], band], fill=C["band"], width=max(2, int(3 * k)))
     d.text((int(18 * k), int(8 * k)), header, font=big_f, fill=C["bone"])
     foot = int(36 * k)
-    d.rectangle([0, size[1] - foot, size[0], size[1]], fill=C["ink"])
+    d.rectangle([0, size[1] - foot, size[0], size[1]], fill=C["edge"])
     d.text((int(14 * k), size[1] - foot + int(7 * k)), footer, font=small_f, fill=C["bone"])
     return np.asarray(im), drawn
 
@@ -571,7 +571,7 @@ def sheet(pics, size, out, man, anim=None):
     rows_n = (n + cols - 1) // cols
     Wd = cols * size[0] + (cols + 1) * gap
     Hd = title + rows_n * size[1] + (rows_n + 1) * gap
-    im = Image.new("RGB", (Wd, Hd), C["ink"])
+    im = Image.new("RGB", (Wd, Hd), C["edge"])
     d = ImageDraw.Draw(im)
     try:
         f1 = ImageFont.truetype("DejaVuSans-Bold.ttf", max(12, int(48 * k)))

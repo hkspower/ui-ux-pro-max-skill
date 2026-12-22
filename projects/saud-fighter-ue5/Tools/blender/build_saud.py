@@ -1637,6 +1637,71 @@ KICK = dict(
 )
 
 
+# How he stands when he is not fighting (2026-12-22, "a natural stand"): arms
+# down by his sides, elbows a little bent, palms to the thighs, hands loose,
+# the ankles under the hips' outside (not together, as in the rest pose) and
+# the toes turned out 8 degrees. A pose, never the rest: every clip and the
+# engine's retarget are keyed to the A-pose, which stays as it is.
+STAND = dict(
+    spine_01=(0.0, 0.0, 1.0), spine_02=(0.0, 0.015, 1.0), spine_03=(0.0, 0.0, 1.0),
+    neck_01=GUARD["neck_01"], head=GUARD["head"],
+    thigh_l=(0.045, -0.030, -0.998), thigh_r=(-0.045, -0.030, -0.998),
+    calf_l=(0.045, 0.030, -0.998), calf_r=(-0.045, 0.030, -0.998),
+    foot_l=(0.133, -0.950, -0.280), foot_r=(-0.133, -0.950, -0.280),
+    upperarm_l=(0.170, 0.030, -0.985), upperarm_r=(-0.170, 0.030, -0.985),
+    lowerarm_l=(0.040, -0.190, -0.982), lowerarm_r=(-0.040, -0.190, -0.982),
+    hand_l=(-0.030, -0.150, -0.988), hand_r=(0.030, -0.150, -0.988),
+    palm_l=(-0.970, 0.240, 0.0), palm_r=(0.970, 0.240, 0.0),
+    soles="level",
+)
+STAND_HANDS = 0.22        # how far the hands close (0 the open built hand, 1 a fist)
+
+
+def stand(rig, mesh, fk=None):
+    """Put a man in STAND, both feet on the floor. The rest pose is not touched."""
+    fk = STAND if fk is None else fk
+    targets, poles, report = limb_targets(rig, mesh, fk, plant=("l", "r"))
+    pose(rig, fk, targets, poles, drop=report.get("body_drop", 0.0))
+    close_fists(rig, STAND_HANDS)
+    bpy.context.view_layer.update()
+
+
+def check_stand(rig, mesh):
+    """A man in STAND, measured on his posed mesh, any size: the ankles 1.2
+    to 1.7 times as far apart as the hip joints, the wrists below the hips'
+    joints and no wider than 1.45 times the shoulder joints, both sides alike,
+    the soles on the floor, no hand or forearm in his body. Returns the
+    numbers (lengths in mm at 1.8 m)."""
+    from mathutils.bvhtree import BVHTree
+    pb = rig.pose.bones
+    at = {b: pb[b].head for b in ("thigh_l", "foot_l", "foot_r", "upperarm_l", "hand_l", "hand_r")}
+    ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh()
+    V = [mesh.matrix_world @ v.co for v in me.vertices]
+    k = 1800.0 / max(v.z for v in V)
+    names = [g.name.split("_")[0] for g in mesh.vertex_groups]
+    owner = [names[max(v.groups, key=lambda g: g.weight).group] for v in mesh.data.vertices]
+    hand = {i for i, o in enumerate(owner) if o in ("lowerarm", "hand", "index", "middle", "ring", "pinky", "thumb")}
+    arm = hand | {i for i, o in enumerate(owner) if o == "upperarm"}
+    trunk = BVHTree.FromPolygons(V, [tuple(p.vertices) for p in me.polygons if not arm.intersection(p.vertices)])
+    clear = 1e9
+    for i in sorted(hand)[::2]:
+        q, nrm, _, d = trunk.find_nearest(V[i])
+        clear = min(clear, d if (V[i] - q).dot(nrm) > 0 else -d)
+    ev.to_mesh_clear()
+    out = dict(feet=(at["foot_l"].x - at["foot_r"].x) / (2 * at["thigh_l"].x), sole=min(v.z for v in V) * k,
+               wide=at["hand_l"].x / at["upperarm_l"].x, low=(at["thigh_l"].z - at["hand_l"].z) * k,
+               uneven=max((at[a + "_l"] + Vector((at[a + "_r"].x, -at[a + "_r"].y, -at[a + "_r"].z))).length
+                          for a in ("foot", "hand")) * k,
+               clear=clear * k)
+    assert 1.2 <= out["feet"] <= 1.7, "feet not hip width apart: the ankles %.2f of the hip joints' width, want 1.2 to 1.7" % out["feet"]
+    assert out["low"] >= 40 and out["wide"] <= 1.45, "arms not down by his sides: the wrist %.0f mm under the hip joint, %.2f of the shoulders' width" % (
+        out["low"], out["wide"])
+    assert abs(out["sole"]) <= 3, "soles %.1f mm off the floor" % out["sole"]
+    assert out["uneven"] <= 5, "one side stands unlike the other, by %.1f mm" % out["uneven"]
+    assert out["clear"] >= 2, "a hand or forearm in his body: %.1f mm clear, want 2" % out["clear"]
+    return out
+
+
 # ==================================================================== staging
 
 def build_studio():

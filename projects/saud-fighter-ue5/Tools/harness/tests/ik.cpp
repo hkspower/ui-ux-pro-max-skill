@@ -2167,6 +2167,12 @@ static void Plants()
     int Missing = 0, WrongFrames = 0;
     std::vector<std::map<std::string, std::string>> All = Clips;
     All.insert(All.end(), Mocap.begin(), Mocap.end());
+    // ...and his relaxed stand (build_stand_clip.py, 2026-12-22): a loop with both soles flat throughout
+    const auto Easy = ReadCsv("Content/Animation/Saud/DT_SaudStand.csv");
+    All.insert(All.end(), Easy.begin(), Easy.end());
+    const SaudPlants::FClip* EasyFeet = SaudPlants::Find("A_Saud_Stand");
+    Check(Easy.size() == 1 && Easy[0].at("bLoop") == "true" && EasyFeet && !std::strpbrk(EasyFeet->Foot[0], ".b") && !std::strpbrk(EasyFeet->Foot[1], ".b")
+          && EasyFeet->Stride == 0.f, "Saud's relaxed stand keeps both soles flat on the floor");
     for (const auto& R : All)
     {
         const SaudPlants::FClip* P = SaudPlants::Find(R.at("Name").c_str());

@@ -24,6 +24,7 @@
     python3 build_fighters.py --grim-check     the six men's kit, every man's paint, the bodies MASS / LIMBS
                                                make, every jaw, the cauliflower ears, bitten
     python3 build_fighters.py --fabric-check   the cloth's roughness per cut (the jogger, the compression top), bitten
+    python3 build_fighters.py --stand-check    Saud and ZAYOS standing easy (build_saud.STAND) on their saved rigs, bitten
     python3 build_fighters.py --vein-check     every man's forearm veins, Saud's hold, bitten
     python3 build_fighters.py --out DIR        write somewhere else than the project
 
@@ -1101,7 +1102,9 @@ def physique_check():
              ("no oblique", dict(A=dict(OBLIQUE=[])), "no oblique"),
              ("no serratus", dict(A=dict(SERRATUS=[])), "no serratus"),
              ("canonical deltoid", dict(masses=canon_delt), "no deltoid cap"),
-             ("no tie-in", dict(masses=no_tie), "apart"),
+             ("no tie-in", dict(masses=no_tie, A=dict(BLEND=A.BLEND[1:])), "apart"),   # (the blend alone closes the gap)
+             # 2026-12-22: the joins as they were, the arm's tube cut flat
+             ("the shoulder unblended", dict(A=dict(BLEND=A.BLEND[1:], LEAN_UPPER=A.LEAN_UPPER[2:])), "a notch"),
              # 2026-10-01 ("more fitted muscle"): the limbs and the abs
              ("no arm bellies", dict(A=dict(LIMB_BELLIES=legs_only)), "no groove"),
              ("the swollen arm", dict(A=dict(LEAN_UPPER=swollen)), "a sleeve"),
@@ -1592,8 +1595,45 @@ def posture_bite():
     bites.done()
 
 
+def stand_check():
+    """--stand-check (2026-12-22): build_saud.STAND on the saved rigs of Saud
+    and of ZAYOS, the largest man, under check_stand; then broken five ways on
+    Saud, each caught by its own rule."""
+    import bpy, build_saud as L, rig_full_ik as CR
+    S = L.STAND
+    def aims(**kw):
+        g = dict(S)
+        for k, (x, y, z) in kw.items():
+            g[k + "_l"] = (x, y, z); g[k + "_r"] = (-x, y, z)
+        return g
+    cases = [("feet together", aims(thigh=(-0.01, -0.03, -1), calf=(-0.01, 0.03, -1)), "hip width"),
+             ("arms wide", aims(upperarm=(0.70, 0, -0.70), lowerarm=(0.70, 0, -0.70)), "arms not down"),
+             ("one arm forward", dict(S, lowerarm_l=(0.04, -0.5, -0.85)), "unlike the other"),
+             ("arms through him", aims(upperarm=(-0.10, 0.03, -0.99), lowerarm=(-0.15, -0.19, -0.98)), "in his body")]
+    bad = 0
+    for name in ("Zayos", "Saud"):
+        bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "rigs", name + ".blend"))
+        rig = next(o for o in bpy.data.objects if o.type == "ARMATURE"); mesh = bpy.data.objects[name]
+        CR.strip_for_export(rig, mesh); L.add_ik(rig)
+        L.stand(rig, mesh)
+        print("  %-18s clean   %s" % (name, "  ".join("%s %.2f" % kv for kv in L.check_stand(rig, mesh).items())))
+    for label, fk, word in cases + [("off the floor", None, "off the floor")]:
+        L.stand(rig, mesh, fk)
+        if fk is None:
+            rig.location.z += 0.02; bpy.context.view_layer.update()
+        try:
+            L.check_stand(rig, mesh); why = "NOT caught"
+        except AssertionError as e:
+            why = ("caught  " if word in str(e) else "WRONG CHECK  ") + str(e)
+        bad += not why.startswith("caught"); print("  %-18s %s" % (label, why))
+    print("  %d of 5 stand sabotages caught" % (5 - bad))
+    return bad
+
+
 def main():
     argv = sys.argv[1:]
+    if "--stand-check" in argv:
+        sys.exit(1 if stand_check() else 0)
     if "--posture-bite" in argv:
         posture_bite()
         return

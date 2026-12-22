@@ -2842,17 +2842,19 @@ namespace SaudIK
 	    mix that is motion capture (Saud's free walk and run, which no guard
 	    was built into: Gait), straight: the stance's sideways leans are a
 	    fighting crouch's, not a walk's. The twist is the stance's always (it
-	    is only corrected standing). Size: his against the clips' man. */
-	inline FPostureFaults StanceRef(const SaudStances::FStance& S, float Gait, float Size = 1.f)
+	    is only corrected standing) -- less the share of his relaxed stand
+	    (Stand, 2026-12-22), which is square: hips and shoulders level and over
+	    his feet. Size: his against the clips' man. */
+	inline FPostureFaults StanceRef(const SaudStances::FStance& S, float Gait, float Size = 1.f, float Stand = 0.f)
 	{
-		const float K = 1.f - FMath::Clamp(Gait, 0.f, 1.f);
+		const float K = 1.f - FMath::Clamp(Gait + Stand, 0.f, 1.f);
 		FPostureFaults R;
 		R.HipRoll = S.HipRoll * K;
 		R.ShoulderRoll = S.ShoulderRoll * K;
 		R.TrunkTilt = S.TrunkTilt * K;
 		R.HeadOff = S.HeadOff * K * Size;
 		R.EyeRoll = S.EyeRoll * K;
-		R.Twist = S.Twist;
+		R.Twist = S.Twist * (1.f - FMath::Clamp(Stand, 0.f, 1.f));
 		return R;
 	}
 
@@ -2953,6 +2955,7 @@ namespace SaudIK
 		bool bTwist = false;                  // standing, no turn clip
 		float FeetShare = 0.f;                // the feet's share (the legs are solved after the hips)
 		float Gait = 0.f;                     // the mix's share of motion capture
+		float Stand = 0.f;                    // ...and of his relaxed stand
 		float Size = 1.f;                     // his size against the clips' man (SaudIK::BodyScale)
 	};
 
@@ -2967,7 +2970,7 @@ namespace SaudIK
 		St.Twist.Step(In.bOn && In.bTwist, Dt, TwistOnSeconds, TwistOffSeconds);
 		const float W = St.Share.Value();
 		Fix.Share = W;
-		const FPostureFaults Ref = StanceRef(Stance, In.Gait, In.Size);
+		const FPostureFaults Ref = StanceRef(Stance, In.Gait, In.Size, In.Stand);
 		Fix.Before = Departure(MeasurePosture(J, In.BodyUp, In.Up), Ref);
 		if (W <= 0.f)
 		{

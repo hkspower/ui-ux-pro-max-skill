@@ -46,7 +46,7 @@ int main()
 
     Check(RingWidthPx > 0.f && RingWidthPx < RingPx, "the ring has a width and a hollow");
     Check(DotPx < RingPx - RingWidthPx - InkPx, "a held foot's dot clears the ring's inner ink");
-    Check(InkPx > 0.f, "the ring has an ink line");
+    Check(InkPx == 0.f, "the ring has no ink line");
 
     if (Fails) { std::printf("%d ikview check(s) failed\n", Fails); return 1; }
     std::printf("all ikview checks passed\n");

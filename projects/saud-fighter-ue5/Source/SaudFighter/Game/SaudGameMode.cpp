@@ -132,6 +132,11 @@ void ASaudGameMode::PlaceArrivingPlayer()
 	const FString H = UGameplayStatics::ParseOption(OptionsString, TEXT("Health"));
 	const FString S = UGameplayStatics::ParseOption(OptionsString, TEXT("Stamina"));
 	const FString R = UGameplayStatics::ParseOption(OptionsString, TEXT("Rage"));
+	const FString K = UGameplayStatics::ParseOption(OptionsString, TEXT("Kits"));
+	if (!K.IsEmpty())
+	{
+		Player->SetRepairKits(FCString::Atoi(*K));
+	}
 	if (!H.IsEmpty())
 	{
 		Player->SetCondition(FCString::Atof(*H), S.IsEmpty() ? Player->GetStamina() : FCString::Atof(*S));

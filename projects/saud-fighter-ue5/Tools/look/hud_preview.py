@@ -39,7 +39,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-SLOTS = {0: "name", 1: "count", 2: "hits", 3: "boss", 4: "title"}
+SLOTS = {0: "name", 1: "count", 2: "hits", 3: "boss", 4: "title", 5: "kits"}
 # a window's heading by its value (SaudHud::ETitle), as SaudHUD.cpp words it
 TITLES = {0: "STATUS", 1: "COMBO", 2: "WARNING"}
 
@@ -134,10 +134,10 @@ class Raster:
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7071, .7071), (-.7071, .7071), (.7071, -.7071),
                        (-.7071, -.7071)):
             d.text((x + dx * st, y + dy * st), s, font=font, fill=255)
-        # the ink is full under a text at half its opacity or more, and fades
+        # the edge is full under a text at half its opacity or more, and fades
         # with a text fading in below that (SaudHUD.cpp's DrawText)
         m = np.asarray(mask, np.float32)[..., None] / 255.0 * min(1.0, 2.0 * item["rgba"][3])
-        self.lin = self.lin * (1 - m) + np.array([0.0026, 0.0016, 0.0033], np.float32) * m   # Colour::Ink
+        self.lin = self.lin * (1 - m) + np.array([0.0110, 0.0052, 0.0144], np.float32) * m   # Colour::Panel
         fill = Image.new("L", mask.size, 0)
         ImageDraw.Draw(fill).text((x, y), s, font=font, fill=255)
         f = np.asarray(fill, np.float32)[..., None] / 255.0 * item["rgba"][3]
@@ -160,7 +160,7 @@ def draw(exe, bg, w, h, state, out):
             r.tri(t)
         done = item["after"]
         slot = SLOTS[item["slot"]]
-        r.text(str(item["value"]) if slot == "count" else TITLES[item["value"]] if slot == "title" else names[slot], item)
+        r.text(str(item["value"]) if slot in ("count", "kits") else TITLES[item["value"]] if slot == "title" else names[slot], item)
     for t in d["tris"][done:]:
         r.tri(t)
     r.image().save(out)

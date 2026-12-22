@@ -315,6 +315,7 @@ bool FSaudMotionProxy::Evaluate(FPoseContext& Output)
 			PIn.bTwist = Frame.bPostureTwist;
 			PIn.FeetShare = bFeet ? Plan.Alpha : 0.f;
 			PIn.Gait = Frame.PostureGait;
+			PIn.Stand = Frame.PostureStand;
 			PIn.Size = Frame.BodyScale;
 			const SaudIK::FPostureFix Fix = SaudIK::StepPosture(Posture, PIn, J, *Frame.Stance, Dt);
 			// every bone the reads above left in component space, which would not follow
@@ -628,6 +629,7 @@ void USaudMotionAnimInstance::NativeInitializeAnimation()
 	ClipTurnYaw.Reset();
 	ClipTurnDone.Reset();
 	ClipGaits.Reset();
+	ClipStands.Reset();
 	StanceSet = NAME_None;
 	bStanceLooked = false;
 	StanceOf = nullptr;
@@ -671,6 +673,7 @@ void USaudMotionAnimInstance::Play(UAnimSequence* Sequence, bool bLoop, bool bRe
 		ClipTurnYaw.Add(bTurn ? TurnStartYaw : 0.f);
 		ClipTurnDone.Add(bTurn ? TurnDoneBefore : 0);
 		ClipGaits.Add(Sequence->GetName().Contains(TEXT("_Mocap_")));
+		ClipStands.Add(Sequence->GetName().EndsWith(TEXT("_Stand")));
 	}
 	Fade.Play(Id, Sequence->GetPlayLength(), bLoop, bRestart, CutSeconds, bMatchPhase, ShareShift, StartShare);
 }
@@ -683,6 +686,17 @@ const SaudPlants::FClip* USaudMotionAnimInstance::NewestPlants() const
 bool USaudMotionAnimInstance::NewestTurns() const
 {
 	return Fade.Num > 0 && ClipTurns.IsValidIndex(Fade.Layers[0].Clip) && ClipTurns[Fade.Layers[0].Clip];
+}
+
+float USaudMotionAnimInstance::StandShare() const
+{
+	float Share = 0.f;
+	for (int32 I = 0; I < Fade.Num; ++I)
+	{
+		const int32 C = Fade.Layers[I].Clip;
+		if (ClipStands.IsValidIndex(C) && ClipStands[C]) Share += Fade.Layers[I].Weight;
+	}
+	return FMath::Clamp(Share, 0.f, 1.f);
 }
 
 UAnimSequence* USaudMotionAnimInstance::GetPlaying() const
@@ -1352,7 +1366,8 @@ void USaudMotionAnimInstance::UpdateGuard(AFighterBase* Fighter, float DeltaSeco
 		const bool bThrowing = Limb == SaudIK::ELimb::Arm && Side == (S ? 'r' : 'l');
 		GuardRamp[S].Step(bHandsOnContact && (bStanding || (bSwinging && !bThrowing)), DeltaSeconds,
 		                  SaudIK::ContactLeadOut, SaudIK::ContactLeadOut);
-		Frame.GuardAlpha[S] = GuardRamp[S].Value();
+		// (arms hanging by his sides are not carried round with his face)
+		Frame.GuardAlpha[S] = GuardRamp[S].Value() * (1.f - StandShare());
 	}
 }
 
@@ -1387,4 +1402,5 @@ void USaudMotionAnimInstance::UpdatePosture(AFighterBase* Fighter)
 		if (ClipGaits.IsValidIndex(C) && ClipGaits[C]) Gait += Fade.Layers[I].Weight;
 	}
 	Frame.PostureGait = FMath::Clamp(Gait, 0.f, 1.f);
+	Frame.PostureStand = StandShare();
 }

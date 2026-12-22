@@ -57,7 +57,8 @@ TANKS = {
         # without it the tank climbed the trapezius behind the neck to
         # 1.561, 30-90 mm off the midline -- a stand-up collar at the nape
         # once the head turned; 1.51-1.55 with it, the straps over the traps
-        scoops=(("back", 1.580, 0.085, 0.070),), offset=0.0030, fold=0.0006, binding=0.008),
+        scoops=(("back", 1.580, 0.085, 0.070),), offset=0.0030, fold=0.0006, binding=0.008,
+        relax=80),       # 2026-12-22 ("scan saud body then fix"): his neck and armholes were a saw edge at 12 passes
     "singlet": dict(
         armhole=[(1.3270, 0.2050), (1.3462, 0.1635), (1.3653, 0.1491), (1.3845, 0.1400), (1.4037, 0.1343),
                  (1.4228, 0.1310), (1.4420, 0.1300), (1.4612, 0.1310), (1.4803, 0.1343), (1.4995, 0.1400),
@@ -127,7 +128,7 @@ def top_region(top):
     """The region test for a top ('tee' or a TANKS cut)."""
     return tee_region if top == "tee" else (lambda c: tank_region(c, top))
 
-def shell(body, name, region, offset, thickness, fold=0.0, fold_size=0.14):
+def shell(body, name, region, offset, thickness, fold=0.0, fold_size=0.14, relax=12):
     """Duplicate the faces in `region`, push them out, thicken, and fold."""
     bm = bmesh.new(); bm.from_mesh(body.data)
     keep = [f for f in bm.faces if region(f.calc_center_median())]
@@ -136,7 +137,7 @@ def shell(body, name, region, offset, thickness, fold=0.0, fold_size=0.14):
     # The region's edge is a staircase of voxel faces; a hem is a line.
     # Relax each boundary vertex toward its two boundary neighbours.
     bnd = {v for v in bm.verts if any(e.is_boundary for e in v.link_edges)}
-    for _ in range(12):
+    for _ in range(relax):
         new = {}
         for v in bnd:
             nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
@@ -229,6 +230,31 @@ def soles():
         out.append(o)
     return out
 
+def even_edges(g, passes, body=None, need=0.0):
+    """A garment's open edges relaxed along themselves once it is fitted
+    (2026-12-22): the drape and the push off the skin move each vertex on
+    its own, and left Saud's armholes and neck a fine saw edge. Each pass
+    puts the edge back `need` off `body` where it cut the corner into the
+    skin. Returns how far the edge moved at most, metres."""
+    from mathutils.bvhtree import BVHTree
+    skin = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()) if body is not None else None
+    bm = bmesh.new(); bm.from_mesh(g.data)
+    nb = {}
+    for v in bm.verts:
+        q = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if len(q) == 2: nb[v] = q
+    was = {v: v.co.copy() for v in nb}
+    for _ in range(passes):
+        new = {v: v.co * 0.5 + (a.co + b.co) * 0.25 for v, (a, b) in nb.items()}
+        for v, co in new.items():
+            v.co = co
+            if skin is not None:
+                q, nrm, _, d = skin.find_nearest(co)
+                if (d if (co - q).dot(nrm) > 0 else -d) < need: v.co = q + nrm * need
+    moved = max(((v.co - c).length for v, c in was.items()), default=0.0)
+    bm.to_mesh(g.data); bm.free(); g.data.update()
+    return moved
+
 def dress(body, tee=True, top="tee", bottom="track"):
     """The top (`top`: 'tee', or a TANKS cut) and the trousers (`bottom`:
     'track' or 'jogger', LEG_FIT) on the body, fitted and checked.
@@ -248,7 +274,8 @@ def dress(body, tee=True, top="tee", bottom="track"):
     assert bottom in LEG_FIT, "no such trousers: %r (%s)" % (bottom, ", ".join(LEG_FIT))
     # (a tank's shell sits closer and folds less: TANKS' offset and fold)
     off, fold = (0.006, 0.0010) if top == "tee" else (TANKS[top]["offset"], TANKS[top]["fold"])
-    t = shell(body, "Tee", top_region(top) if tee else (lambda c: False), off, 0.0025, fold=fold, fold_size=0.16)
+    t = shell(body, "Tee", top_region(top) if tee else (lambda c: False), off, 0.0025, fold=fold, fold_size=0.16,
+              relax=TANKS[top].get("relax", 12) if top in TANKS else 12)
     pants = shell(body, "Pants", pants_region, 0.010 if bottom == "track" else JOGGER_OFFSET, 0.003, fold=0.0012, fold_size=0.20)
     # fit() is called (g, kind, body) for the tee and the track trousers,
     # as always; the cut goes as a keyword only when it is not those
@@ -261,6 +288,8 @@ def dress(body, tee=True, top="tee", bottom="track"):
             print("cloth     : %-5s draped %d verts (up to %.0f mm), folds to %.1f mm, %d held off the skin%s"
                   % (cut, info["moved"], info["drape_max"] * 1000, info["fold_max"] * 1000, info["pushed"],
                      ", %d relaxed where it lay back on itself" % info["unfolded"] if info.get("unfolded") else ""))
+    if tee and top in TANKS and TANKS[top].get("relax"):
+        print("cloth     : %s edges evened, up to %.1f mm" % (top, even_edges(t, 12, body, CLEAR.get(top, CLEAR["tee"])) * 1000))
     if check_cloth_in_dress:
         ck = check_cloth(t, pants, body, top=top, bottom=bottom)
         print("cloth     : " + "  ".join("%s %.4f" % kv for kv in ck.items()))

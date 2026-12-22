@@ -32,8 +32,9 @@ nothing stands in a scene that the level does not put there.
                               lantern as a light where spawn_night puts it -- under
                               WORLD_RIG's moon. Its renders: the whole ring and each
                               district.
-  scenes/Prologue.blend       L_Prologue, from build_prologue.plan(): the floor, the
-                              cage's seven posts, the two stands, its own sun.
+  scenes/Prologue.blend       L_Prologue, from build_prologue.plan(): the cage, the
+                              stands, the gym, the street and the hole, its lamps
+                              and its own sun.
   scenes/MonkeyIsland.blend   L_MonkeyIsland, from build_monkey_island_level.plan():
                               the landscape from its 16-bit heightmap, 2 m a vertex,
                               made by Geometry Nodes at load (the file stays small),
@@ -88,7 +89,7 @@ CHECKED (--check, on the saved scenes; --bite breaks each once):
   - every piece the plan places is in its scene: per district, the
     primitives, the souq's rows, the city's sectors; the animals and their
     parts; the boat; every fire and lantern light, each ending where the
-    engine ends it; the prologue's ten; the island's three props and every
+    engine ends it; the prologue's meshes and lamps; the island's three props and every
     plant (instance by instance, mesh and place), its ground equal to the
     heightmap at every vertex, the sea; its night -- one light per planned
     fire at its flame, the world's power, the fire's colour (its
@@ -101,7 +102,7 @@ CHECKED (--check, on the saved scenes; --bite breaks each once):
   - every camera has its target inside the middle 80 % of its frame, and
     the first thing it sees along that line is near the target, not
     something in front of it;
-  - the rendered views: the frame mostly world, not sky; ink drawn; a
+  - the rendered views: the frame mostly world, not sky; no ink drawn; a
     middle grey neither black nor blown; and a view of a lit district, or
     of the island with a fire in its frame, has its pools (somewhere on its
     ground a fire out-lights the moon) -- bitten on a small render of the
@@ -119,15 +120,13 @@ would draw both in its default material; here the sea is the world's water
 colour and the animals their species colour through the world's weathering);
 the stone island's last beach step tops out at its plateau's own height,
 so the engine would z-fight the two over the whole plateau (here the step
-is drawn 5 mm under); the prologue's posts are drawn upright, where its
-Rotator(0, yaw, 0) would
-stand them on their sides (CLAUDE.md, "Known, not fixed"), and its cubes in
-a plain grey for the engine's default material; the stone island in the
+is drawn 5 mm under); the stone island in the
 world has no water surface (its shallows are its seabed, painted as water);
 the parked cars are not here (the Unity tool that builds them has never run,
 so there is no mesh to place).
 """
 
+import contextlib
 import json
 import math
 import os
@@ -159,7 +158,7 @@ IN_FRAME = 0.10              # a camera's target this far inside every edge of i
 SEEN = 0.85                  # ... and the first thing along that line no nearer than this share of the way
 GROUND_SHARE = 0.30          # a rendered view: at least this much of the frame is world, not sky
 GREY_BAND = (0.06, 0.75)     # ... its median display value inside this
-INK_SHARE = 0.003            # ... ink on at least this share of it
+INK_SHARE = 0.0              # ... no ink on it (2026-12-22; at least 0.003 while the look drew lines)
 HOLE_L = 16.0                # ... and no more than HOLE_SHARE of it a black hole: drawn under
 HOLE_SHARE = 0.05            #     this L* and neither sky nor ink (a line, a hatch, a dot) --
                              #     the dark night settled 2026-10-04, "night, no black holes".
@@ -863,48 +862,110 @@ def world_cameras(BW, P):
 
 # ============================================================ the prologue
 def build_prologue(out=None):
+    """The first level as its plan has it: its own meshes where the Mesh rows
+    put them, its lamps and its sun. The hidden cubes are not drawn, here or
+    in the game."""
     import bpy
-    import bmesh
     import build_prologue as BP
+    from mathutils import Vector
     t0 = time.time()
     _fresh()
+    BW = _bw()
     acts = BP.plan()
-    grey = _flat("M_EngineDefault", (ENGINE_GREY,) * 3, 0.5)
     coll = _coll("L_Prologue")
-    n = 0
+    kinds = {}
     for a in acts:
-        if a["kind"] not in ("Floor", "Wall"):
+        if a["kind"] != "Mesh":
             continue
-        s = a["props"]["scale"]
-        bm = bmesh.new()
-        # the yaw the plan means, about +Z: the level's Rotator(0, yaw, 0)
-        # puts it in the pitch instead (CLAUDE.md, "Known, not fixed")
-        _shape(bm, "box", (a["x"] / 100, a["y"] / 100, a["z"] / 100), (s[0], s[1], s[2]), a["props"].get("rotationYaw", 0.0), 0)
-        o = _mesh_object(a["name"], bm, [grey], coll)
-        o["actor"] = a["kind"]
-        n += 1
+        p = a["props"]
+        if p["mesh"] not in kinds:
+            kinds[p["mesh"]] = import_mesh(os.path.join(MODELS, "Prologue", p["mesh"] + ".fbx"))
+        o = _place(kinds[p["mesh"]], a["name"], (a["x"] / 100, a["y"] / 100, a["z"] / 100), p["yaw"], (1, 1, 1), coll)
+        o["actor"] = "Mesh"
+        o["view"] = "inside" if a["name"] in PROLOGUE_INSIDE else "all"
+        o.visible_shadow = p["mesh"] not in BP.NO_SHADOW          # as the level sets it
+    _dedupe()
+    _stems()
+    _bare_slots()
+    _burning()
     sun = next(a for a in acts if a["kind"] == "Sun")
     rig = dict(pitch=sun["props"]["pitch"], yaw=sun["props"]["yaw"])
-    _sun("Sun", rig_travel(rig), sun["props"]["color"], MOON_ENERGY * sun["props"]["lux"] / _bw().WORLD_RIG["lux"],
-         ENGINE_SUN_ANGLE)
+    k = MOON_ENERGY / BW.WORLD_RIG["lux"]                     # the scenes' watts to a lux
+    _sun("Sun", rig_travel(rig), sun["props"]["color"], k * sun["props"]["lux"], ENGINE_SUN_ANGLE)
+    for a in acts:
+        if a["kind"] != "Spot":
+            continue
+        p = a["props"]
+        L = bpy.data.lights.new(a["name"], "SPOT")
+        L.energy = 4.0 * math.pi * p["cd"] * k
+        L.color = p["color"]
+        L.spot_size = math.radians(2.0 * p["cone"]); L.spot_blend = 0.4; L.shadow_soft_size = 0.2
+        L.use_shadow = False                                   # as the level sets it
+        _engine_falloff(L, p["reach"] / 100.0)
+        o = bpy.data.objects.new(a["name"], L)
+        o.location = (a["x"] / 100, a["y"] / 100, a["z"] / 100)
+        o["actor"] = "Spot"
+        coll.objects.link(o)
     sky = next(a for a in acts if a["kind"] == "SkyLight")["props"]["intensity"]
     fog = next(a for a in acts if a["kind"] == "Fog")["props"]["color"]
-    BW = _bw()
     _sky(fog, BW.SOUQ.MOON["sky_strength"] * sky / BW.WORLD_RIG["sky"])
     # the view: the cage between its stands, from over the near stand's
-    # corner -- what stands on the floor framed, the floor's bare margin out
+    # corner. The gym's walls and roof have an inside only, so in the game a
+    # view from over them looks in; Cycles does not cull a back, so the two
+    # it looks through are kept out of this camera's sight (PROLOGUE_INSIDE)
     pts = []
     for a in acts:
-        if a["kind"] == "Wall":
+        if a["name"] in ("Stand_Near", "Stand_Far") or a["name"].startswith("CageSide_"):
             sx, sy, sz = (v * 50.0 for v in a["props"]["scale"])
-            pts += [((a["x"] + i * sx) / 100, (a["y"] + j * sy) / 100, (a["z"] + k * sz) / 100)
-                    for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+            t = math.radians(a["props"]["rotationYaw"])
+            pts += [((a["x"] + i * sx * math.cos(t) - j * sy * math.sin(t)) / 100, (a["y"] + i * sx * math.sin(t) + j * sy * math.cos(t)) / 100,
+                     (a["z"] + q * sz) / 100) for i in (-1, 1) for j in (-1, 1) for q in (-1, 1)]
     tgt = (BP.CAGE_CENTRE[0] / 100, 0.0, 0.0)
     eye = _fit(_dir(-62.0, 34.0), tgt, pts, 30.0, margin=0.05)
     _camera("Cam_Prologue", eye, tgt, 30.0, "Prologue", coll=_coll("Cameras"))
     out = _save_to(out, "prologue")
-    print("prologue: %s, %d pieces, %.0f s (%s Riyadh)" % (out, n, time.time() - t0, _now()))
+    print("prologue: %s, %d meshes of %d kinds, %.0f s (%s Riyadh)" % (out, sum(a["kind"] == "Mesh" for a in acts), len(kinds), time.time() - t0, _now()))
     return out
+
+
+PROLOGUE_INSIDE = ("Gym_Roof", "Gym_South_Mesh")
+
+
+def prologue_key():
+    """The first level's key as the game has it, in the scene's own light.
+    The level sets a manual exposure (build_prologue's PostProcess), so what
+    is bright does not follow the view, and no share of a frame may stand in
+    for it: a lux is k of the scene's watts, and the engine's exposed value
+    of it is 2 ** bias / 1.2 (lighting.py's rule for the world)."""
+    import build_prologue as BP
+    bias = (next(a for a in BP.plan() if a["kind"] == "PostProcess")["props"]["exposure"] - 1.0) * 2.0
+    return MOON_ENERGY / _bw().WORLD_RIG["lux"] * 1.2 / 2.0 ** bias
+
+
+@contextlib.contextmanager
+def _prologue_exposure():
+    import anime_preview as AP
+    was = AP.key_of
+    AP.key_of = lambda got, exposure: (prologue_key() * exposure, "the level's exposure")
+    try:
+        yield
+    finally:
+        AP.key_of = was
+
+
+def _burning():
+    """What burns, given the light its surface carries in the engine
+    (surfaces.constants): an FBX slot named for a set brings no emission."""
+    import bpy
+    import surfaces as SF
+    for name, c in SF.constants().items():
+        m = bpy.data.materials.get("M_" + name)
+        if m is None or not any(c["emissive"]):
+            continue
+        b = m.node_tree.nodes["Principled BSDF"]
+        top = max(c["emissive"])
+        b.inputs["Emission Color"].default_value = tuple(v / top for v in c["emissive"]) + (1.0,)
+        b.inputs["Emission Strength"].default_value = top
 
 
 # ======================================================= the monkey island
@@ -1244,7 +1305,8 @@ def _open(scene):
 
 def check_cameras(miss):
     """Every camera's target inside its frame, and seen: the first surface
-    along the line to it no nearer than SEEN of the way."""
+    along the line to it no nearer than SEEN of the way. What has an inside
+    only (the gym's near wall and roof, "view") is looked through."""
     import bpy
     from bpy_extras.object_utils import world_to_camera_view
     from mathutils import Vector
@@ -1262,7 +1324,9 @@ def check_cameras(miss):
             continue
         o = cam.matrix_world.translation
         v = t - o
-        hit, loc, *_ = sc.ray_cast(dg, o, v.normalized(), distance=v.length * 1.5)
+        hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, o, v.normalized(), distance=v.length * 1.5)
+        while hit and ob.get("view") == "inside":
+            hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, loc + v.normalized() * 0.01, v.normalized(), distance=v.length * 1.5)
         if hit and (loc - o).length < SEEN * v.length:
             miss.append("%s: its target is behind something %.0f m short of it (%.0f m away)"
                         % (cam.name, v.length - (loc - o).length, v.length))
@@ -1425,7 +1489,7 @@ def check_prologue(miss=None):
     import build_prologue as BP
     miss = [] if miss is None else miss
     bpy.context.view_layer.update()        # every object's matrix as it stands now, not as last evaluated
-    acts = [a for a in BP.plan() if a["kind"] in ("Floor", "Wall")]
+    acts = [a for a in BP.plan() if a["kind"] in ("Mesh", "Spot")]
     objs = {o.name: o for o in bpy.data.objects if "actor" in o}
     if sorted(objs) != sorted(a["name"] for a in acts):
         miss.append("the prologue: %s in the scene, the plan has %s" % (sorted(objs), sorted(a["name"] for a in acts)))
@@ -1433,9 +1497,14 @@ def check_prologue(miss=None):
         o = objs.get(a["name"])
         if o is None:
             continue
-        c = sum((o.matrix_world @ v.co for v in o.data.vertices), o.location * 0) / len(o.data.vertices)
+        c = o.matrix_world.translation
         if (c.x - a["x"] / 100) ** 2 + (c.y - a["y"] / 100) ** 2 + (c.z - a["z"] / 100) ** 2 > 0.01 ** 2:
             miss.append("the prologue: %s is not where the plan puts it" % a["name"])
+        if a["kind"] == "Mesh":
+            if o.data.name != a["props"]["mesh"]:
+                miss.append("the prologue: %s is drawn as %s" % (a["name"], o.data.name))
+            if abs(math.remainder(o.matrix_world.to_euler().z - math.radians(a["props"]["yaw"]), 2 * math.pi)) > 0.001:
+                miss.append("the prologue: %s is not turned as the plan turns it" % a["name"])
     if not any(o.type == "LIGHT" and o.data.type == "SUN" for o in bpy.data.objects):
         miss.append("the prologue has no sun")
     return check_cameras(miss)
@@ -1688,7 +1757,7 @@ def hole_share(pic, m, got):
 
 
 def picture_misses(name, pic, m, got, exposure, lit):
-    """A rendered view: mostly world, ink drawn, a middle grey neither black
+    """A rendered view: mostly world, no ink drawn, a middle grey neither black
     nor blown, no more than HOLE_SHARE of it a black hole; a lit district's
     pools (a fire out-lighting the moon)."""
     import numpy as np
@@ -1704,8 +1773,8 @@ def picture_misses(name, pic, m, got, exposure, lit):
     if not GREY_BAND[0] <= med <= GREY_BAND[1]:
         out.append("%s: its middle grey is %.2f, want %.2f-%.2f" % (name, med, GREY_BAND[0], GREY_BAND[1]))
     ink = float((m["ink"] >= 0.5).mean())
-    if ink < INK_SHARE:
-        out.append("%s: ink on %.2f %% of it, want %.1f %%" % (name, ink * 100, INK_SHARE * 100))
+    if ink > INK_SHARE:
+        out.append("%s: ink on %.2f %% of it, want none" % (name, ink * 100))
     holes = hole_share(pic, m, got)
     if holes > HOLE_SHARE:
         out.append("%s: black holes on %.1f %% of it (under L* %.0f, not ink, not sky), want %.0f %% at most"
@@ -1752,10 +1821,12 @@ def render(scenes=("world", "prologue", "island"), size=SIZE, samples=SAMPLES, o
             if only and cam["view"] not in only:
                 continue
             t0 = time.time()
-            import contextlib
+            import anime_preview as AP   # first: it puts Tools/look on the path
             import anime_look as AL
-            import anime_preview as AP
-            grade = AP._look_over(**AL.ISLAND_GRADE) if s == "island" else contextlib.nullcontext()
+            for o in bpy.data.objects if s == "prologue" else ():
+                o.visible_camera = o.get("view") != "inside"
+            grade = (AP._look_over(**AL.ISLAND_GRADE) if s == "island" else _prologue_exposure() if s == "prologue"
+                     else contextlib.nullcontext())
             with grade:
                 pic, m, got, exposure = render_view(cam, size, samples, groups=s != "prologue")
             out = os.path.join(RENDERS, "map-%s-anime.png" % cam["view"])
@@ -1872,6 +1943,9 @@ def bite():
     def power_drift():
         island_light().energy *= 1.3
 
+    def door_turned():
+        bpy.data.objects["CageDoor_North"].rotation_euler.z += 0.5
+
     def white_fire():
         island_light().use_temperature = False
 
@@ -1892,6 +1966,7 @@ def bite():
     case("a souq row moved", "world", souq_row_moved, "where the plan puts it")
     case("the animals gone", "world", no_animals, "animals")
     case("a cage post moved", "prologue", post_moved, "not where the plan puts it")
+    case("the cage's door turned", "prologue", door_turned, "not turned as the plan")
     case("a prop moved", "island", prop_moved, "not where the plan puts it")
     case("the streets' tops on one plane", "world", None, "share a plane", rebuild="shared_planes")
     case("the fires never end", "world", None, "engine's end", rebuild="no_window")

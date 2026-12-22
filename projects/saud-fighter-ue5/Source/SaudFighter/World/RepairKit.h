@@ -8,9 +8,12 @@ class USphereComponent;
 class UStaticMeshComponent;
 
 /**
- * A repair kit on the ground. Walking into it gives the player back a third of
- * his full health (SaudRepair::Heal) and the kit is used up. Unverified: this
- * has not been compiled, because no engine has ever built this project.
+ * A repair kit on the ground. Walking into it adds it to the ones the player
+ * carries (at most SaudRepair::MaxCarried); with no room, or dead, he leaves it
+ * where it is. The button uses one (ASaudCharacter::Input_Repair). One stands
+ * in each district of the open world (Tools/levels/build_world.py), and is back
+ * when the level is loaded again. Unverified: this has not been compiled,
+ * because no engine has ever built this project.
  */
 UCLASS()
 class SAUDFIGHTER_API ARepairKit : public AActor

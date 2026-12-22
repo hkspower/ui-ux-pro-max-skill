@@ -403,7 +403,7 @@ KIT = {
 # darker), his arms bare to the shoulder in the tank.
 VEINS = {
     "saud":    dict(vein_style="contour", vein_k=1.0, vein_scale=32.0, vein_width=0.020, vein_stretch=6.0,
-                    vein_lines=1, vein_height=0.00055, vein_darken=0.10, vein_seed=33.0,
+                    vein_lines=1, vein_height=0.00055, vein_darken=0.10, vein_seed=29.0,
                     hold=dict(crossings=(2.0, 4.0), peak=0.00045)),
     "thug":    dict(vein_style="contour", vein_k=0.95),
     "brawler": dict(vein_style="contour", vein_k=0.55),
@@ -1071,6 +1071,11 @@ def build_fighter(spec, argv=None):
     legacy.print_pose_report("kick", ("l",), report)
     legacy.pose(rig, legacy.KICK, targets, poles, drop=report.get("body_drop", 0.0)); R.close_fists(rig)
     shot("kick", (3.00 * hh, -2.45 * hh, 1.22 * hh), (0.14 * hh, 0, 0.96 * hh), 58)
+    # how he stands out of a fight (2026-12-22); the A-pose below stays the rest
+    legacy.stand(rig, mesh)
+    st = legacy.check_stand(rig, mesh)
+    print("stand     : " + "  ".join("%s %.2f" % kv for kv in st.items()))
+    shot("stand", (0.35 * hh, -3.60 * hh, 1.05 * hh), (0, 0, look_z), 58)
     legacy.mute_ik(rig, True); legacy.pose(rig, {}); R.close_fists(rig, 0.0)
     shot("apose", (0.35 * hh, -3.60 * hh, 1.05 * hh), (0, 0, look_z), 58)
     # lens 85 -> 120 at the same aim: the head fills 69 % of the frame

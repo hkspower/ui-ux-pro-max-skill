@@ -1,4 +1,5 @@
 #include "Combat/SaudCharacter.h"
+#include "Combat/SaudRepair.h"
 #include "Combat/SaudArena.h"
 #include "Combat/SaudIK.h"
 #include "Combat/SaudMenu.h"
@@ -230,6 +231,7 @@ void ASaudCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 		if (!KickAction)  KickAction  = Bindings->Action(EAction::Kick);
 		if (!BlockAction) BlockAction = Bindings->Action(EAction::Block);
 		if (!RageAction)  RageAction  = Bindings->Action(EAction::Rage);
+		if (!RepairAction) RepairAction = Bindings->Action(EAction::Repair);
 		if (!DashAction)  DashAction  = Bindings->Action(EAction::Dash);
 		if (!PauseAction) PauseAction = Bindings->Action(EAction::Pause);
 	}
@@ -244,6 +246,7 @@ void ASaudCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 		if (PunchAction) Input->BindAction(PunchAction, ETriggerEvent::Started, this, &ASaudCharacter::Input_Punch);
 		if (KickAction)  Input->BindAction(KickAction,  ETriggerEvent::Started, this, &ASaudCharacter::Input_Kick);
 		if (RageAction)  Input->BindAction(RageAction,  ETriggerEvent::Started, this, &ASaudCharacter::Input_Rage);
+		if (RepairAction) Input->BindAction(RepairAction, ETriggerEvent::Started, this, &ASaudCharacter::Input_Repair);
 		if (LookAction)
 		{
 			Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASaudCharacter::Input_Look);
@@ -692,6 +695,31 @@ void ASaudCharacter::Input_Rage()
 		Cam.StartOrbit(SaudCamera::EOrbit::Finisher);
 		BP_OnRageReleased();
 	}
+}
+
+bool ASaudCharacter::PickUpRepairKit()
+{
+	if (!SaudRepair::CanPickUp(RepairKits, IsAlive()))
+	{
+		return false;
+	}
+	++RepairKits;
+	return true;
+}
+
+void ASaudCharacter::SetRepairKits(int32 Count)
+{
+	RepairKits = SaudRepair::HoldCount(Count);
+}
+
+void ASaudCharacter::Input_Repair()
+{
+	if (!SaudRepair::CanUse(RepairKits, IsAlive(), IsBusy(), GetHealth(), MaxHealth))
+	{
+		return;
+	}
+	--RepairKits;
+	SetCondition(SaudRepair::Heal(GetHealth(), MaxHealth), GetStamina());
 }
 
 void ASaudCharacter::OnHitLanded(AFighterBase* Victim, const FHitResultData& Hit)

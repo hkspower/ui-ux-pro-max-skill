@@ -647,6 +647,15 @@ static void Cases()
 
 /** Saud's free walk and run (motion capture, no guard built into them):
     straight, as a walk is, every frame; and the wobble frame to frame. */
+static void RelaxedStand()
+{
+    const FStance& S = Stance("Saud");
+    const FPostureFaults G = StanceRef(S, 0.f), E = StanceRef(S, 0.f, 1.f, 1.f), H = StanceRef(S, 0.f, 1.f, 0.5f);
+    Check(std::fabs(E.Twist) + std::fabs(E.HipRoll) + std::fabs(E.ShoulderRoll) + std::fabs(E.TrunkTilt) + std::fabs(E.HeadOff) + std::fabs(E.EyeRoll) < 1e-4f,
+          "posture: his relaxed stand is square, not his guard's blade");
+    Check(std::fabs(G.Twist - S.Twist) < 1e-4f && std::fabs(H.Twist - 0.5f * S.Twist) < 1e-4f, "posture: his guard keeps its blade, and a mix goes between");
+}
+
 static void Gaits()
 {
     std::printf("GAITS  (Saud's motion capture, every frame: straight, not his crouch)\n");
@@ -925,7 +934,7 @@ static void Knees()
 
 int main()
 {
-    Stances(); Faults(); Limits(); Gate(); Cases(); Gaits(); Carried(); Knees();
+    Stances(); Faults(); Limits(); Gate(); Cases(); RelaxedStand(); Gaits(); Carried(); Knees();
     std::printf(Fails ? "\n%d FAILED\n" : "\nall posture checks passed\n", Fails);
     return Fails ? 1 : 0;
 }

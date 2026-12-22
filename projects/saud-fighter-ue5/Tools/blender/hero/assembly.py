@@ -1075,6 +1075,7 @@ def build(voxel_scale=1.0, face_scale=None, hair_style="quiff", arm_scale=1.0, g
         trees[g] = BVHTree.FromBMesh(bm); bm.free()
     body = union_remesh([base, hands] + face + defn + hair + fringe, 0.0035 * vs, "Body")
     A.smooth(body, 0.5, 2)
+    A.blend_joins(body, physique)
     from . import sculpt
     subdivide_eyes(body)
     scale, shift = sculpt.with_nose(face_scale, noses)

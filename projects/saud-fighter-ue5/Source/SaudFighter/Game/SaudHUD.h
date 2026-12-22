@@ -100,13 +100,14 @@ private:
 	void FlushMenu(int32 From, int32 To);
 	/** The System's list, the same way. */
 	void EmitSystem();
-	/** The eight-offset ink stroke and the fill, for either list's text. */
+	/** The eight-offset plum edge and the fill, for either list's text. */
 	void DrawText(const SaudHud::FPoint& At, float Height, const SaudHud::FRgba& Colour, float Stroke, bool bCentre,
-	              const FString& S);
+	              const FString& S, float RasterHeight = 0.f);
 	/** ...and set left, centred on At, or flush right to it (the System's
-	    rewards). */
+	    rewards). Letters are rastered at RasterHeight (0: at Height, which is
+	    every text but the punching combo count) and scaled from there. */
 	void DrawTextAligned(const SaudHud::FPoint& At, float Height, const SaudHud::FRgba& Colour, float Stroke,
-	                     SaudSystem::EAlign Align, const FString& S);
+	                     SaudSystem::EAlign Align, const FString& S, float RasterHeight = 0.f);
 	/** The string a menu text slot and value stand for (the table in
 	    Combat/SaudMenu.h); a ControlsText slot through SaudControls'. */
 	static FString MenuString(const SaudMenu::FMenuText& Item);

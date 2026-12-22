@@ -31,10 +31,8 @@ much each one matters:
   it is lit and inked, not in a bigger head or bigger eyes.
 - **Flat tones with a hard terminator.** Lit, shadow, deep shadow; a sharp
   highlight where sweat catches. Not a gradient.
-- **Heavy ink.** A thick silhouette round every fighter, a finer line on
-  every fold -- jaw, lip, muscle edge -- and a lighter line on the world
-  that thins with distance.
-- **Hatching in the deepest shadow**, crossed where it is darkest.
+- **No ink.** Asked 2026-12-22 ("remove all ink"): no outline, no fold line,
+  no hatching, no dots. See "The gloss, and the last of the ink", at the end.
 - **Grounded, muted colour.** Kuwait's own palette -- sand, concrete, dusk,
   neon over water -- a little desaturated and dust-warm. The saturated
   colours are the blood-red of the HUD and the neon; nothing else shouts.
@@ -1002,9 +1000,8 @@ ground; the older exit and stage-clear rules. Each new rule was broken once and
 caught (six sabotages). **Not verified:** the editor half (nothing here built the
 level; the new slabs use the same `Floor` spawn as before); no fade or fall
 animation was added -- he walks into the gap and falls under the engine's own
-gravity until the exit's trigger takes him; and `unreal.Rotator(0, yaw, 0)` in
-this file's `spawn` still puts a cage post's yaw in its pitch (the known
-positional-Rotator bug under "Known, not fixed").
+gravity until the exit's trigger takes him. (The yaw this file's `spawn` put in the
+pitch is fixed since 2026-12-22, when the level was built for real: see the end.)
 
 ## The first area is built, and the men in it are rigged
 
@@ -6526,3 +6523,137 @@ a state-0 mark) with three sabotages (`ik_always`, `ik_oval`,
 names, the ring) with a state swap caught; the harness passes.
 **Not verified:** no engine has built the material or compiled the C++; no
 preview picture of the rings was rendered.
+
+## The repair kit in the game -- 2026-12-22 (Riyadh)
+
+Not `Tools/unreal/repair_kit/`, which mends the project on a PC ("The repair
+kit -- 2026-11-01"). This is an item Saud carries, asked for the Unreal build
+only: the browser has no such item and no number for it.
+
+- **Rule** (`Combat/SaudRepair.h`, `tests/repair.cpp`): a kit gives back a third
+  of full health. He carries three at most (chosen here); a fourth stays on the
+  ground. It is used only when he is alive, free to act and hurt.
+- **Button**: d-pad up, or R (`SaudControls.h`; the controls screen lists it).
+- **HUD**: a cream cross and the count in STATUS's heading, nothing at none.
+- **Where**: one in each of the ring's eight districts, none in the arena
+  (`build_world.py`: `place_kits`, `check_kits`), on the street, clear of every
+  fight, gate, door, car and solid thing. A kit taken is back when the level is
+  loaded again. The count travels between levels (`?Kits=`) and is not saved.
+- **Prop**: `SM_RepairKit` (`Tools/blender/build_repair_kit.py`), 164 triangles,
+  three plain materials, the cross glowing.
+
+**Not verified:** nothing here has been compiled or imported. No sound or
+animation plays on a pick-up or a use: none was asked for.
+
+## The gloss, and the last of the ink -- 2026-12-22 (Riyadh)
+
+Asked as "fix gloss game" and "remove all ink", both in the Unreal look
+(`Tools/look/anime_look.py`).
+
+- **The gloss was a lamp rule.** A pixel far brighter than its paint counts as
+  a lamp and is drawn raw. A glint on dark leather or dark trousers is that
+  too, so the shoes read as chrome. A man is never a lamp now, so his kit stays
+  in the flat tones. Lamps and fires in the world are unchanged.
+- **Ink set to nothing:** the shadow dots (`TONE_ALPHA`), the moon's ring, the
+  hit mark's edge, the IK view's ring lines (`SaudIKView.h` too). The outlines,
+  hatching and fire line were already off.
+- **Speed lines** are bone, and the System's cerise over very light ground
+  (`SPEED_LIGHT_BELOW` 0.45); none is black.
+- **The impact frame's black** ("scan ink then clean all ink render", the same
+  day): its dark half is `IMPACT_DARK`, a dark plum #4A1C55, and no ink is
+  flung round the blow (`SPLAT_N` 0). It is still exactly two colours, and the
+  focus lines still flip it.
+- **The lettering's edge** (HUD and menus) is the windows' plum
+  (`Colour::Panel`), 7:1 under text and 4.5:1 under a heading. The IK sheet's
+  halo too. The pictured controller's button faces stay near black: they are
+  the buttons' own colour, not a line.
+- `build_map_scenes.py`'s picture check now fails on any ink (it used to ask
+  for some). Every saved picture that goes through the look was struck again.
+- Each has a check and a sabotage that puts it back (`heavy_dots`, `inked_men`,
+  `moon_inked`, `mark_inked`, `ik_inked`, `men_are_lamps`, `ink_impact`,
+  `splatter`).
+
+**Not verified:** no engine has built the materials or compiled the header.
+
+## Saud's body, his stand and the relaxed clip -- 2026-12-22
+
+- **Body** ("scan saud body then fix"): the shoulder's notch is blended out
+  (`anatomy.BLEND`, `blend_joins`, lean physique only; `PHYSIQUE_RULES["notch"]`
+  6 mm at most, 11.4 before and 3.6 now), the ab rows joined, the oblique's edge
+  eased, the forearm veins re-seeded (one short stray piece, not five), and the
+  compression top's neck and armholes evened after the fit
+  (`garments.even_edges`, never closer to the skin than `CLEAR`).
+- **`build_saud.STAND`**: how he stands out of a fight -- arms down, ankles
+  hip width apart. A pose, never the rest: the A-pose stays what every clip and
+  the retarget are keyed to. `build_fighters.py --stand-check` holds it on Saud
+  and ZAYOS (5 sabotages); a build renders `saud-stand-3d.png`.
+- **`A_Saud_Stand`** (`build_stand_clip.py`, its own `DT_SaudStand.csv`, so
+  build_motion never rewrites it): STAND breathing, 5.24 s, a loop. After
+  changing it run `measure_plants.py`, one after the other, never together.
+  `motion_package.py --mocap` imports it with the motion capture.
+- **When it plays** (`SaudFeel::Pick`): Saud's set, standing, `IsMovingFree`
+  (no living opponent near) -- so under the title too. In over 0.45 s, back to
+  his guard over 0.25. Turning on the spot from it plays no turn clip: those are
+  struck on his guard and would throw his fists up. The posture stage holds him
+  square in it (`StanceRef`'s Stand) and his arms are not carried with his face
+  (`StandShare`). Not imported, he stands in his guard as before.
+
+**Not verified:** never compiled or played in Unreal.
+
+## The first level is built, not blocked out -- 2026-12-22
+
+Asked as "use blender render first level", then "yes" to a real cage, crowd
+stands, gym walls and lights, a proper street and a deep dark hole. L_Prologue
+was twenty-odd plain cubes in the open.
+
+- **Where things stand** is `Tools/levels/build_prologue.py`'s `plan()`: the
+  fight's circle, the champion's way in, the exit and the spawn have not moved.
+  `Floor` and `Wall` rows are hidden cubes that are walked on and into; `Mesh`
+  rows are what is seen and stop nobody; `Spot` rows are the lamps. The cage is
+  an octagon, corners at 12.5 m, its door open toward the street.
+- **What they look like** is `Tools/blender/build_prologue_gym.py`: 20 meshes,
+  about 17,000 triangles, in the city's own surfaces and four new ones
+  (`Content/Textures/Prologue`). Each mesh is modelled at its row's origin,
+  faces +X, and has the same outline either side, so an FBX's turned-over Y
+  cannot move it. Change a size in `build_prologue.py` and run it again
+  (`--build`).
+- **The sun is the room's work lights**, as before, so the roof and the lamps
+  cast no shadow (`NO_SHADOW`). Eight lamps in the hall, two in the street.
+- **The hole** goes asphalt, concrete, brick, then black to 9 m. Its black is
+  under the souq's floor for colours on purpose (`DARK_MAX`).
+- **Held:** `check_room()` (the circle and his way in clear, nothing hangs into
+  the fight's camera, he can walk from the cage to the hole and never off an
+  edge, every mesh on its collision) -- six rules broken by hand, all caught;
+  `build_prologue_gym.py --bite` 8 of 8. The map picture is drawn at the
+  level's own fixed exposure (`build_map_scenes.prologue_key`).
+
+**Not verified:** no engine has built the level or imported a mesh. No crowd is
+in the stands: none was asked for.
+
+## The blur -- 2026-12-22
+
+Asked as "scan game fix blury". Three readers over the text, the render
+settings and the textures, each claim then tried against the code by another.
+What blurred the game, and what it is now:
+
+- **Every text was a small font stretched up.** `GetLargeFont()` is 10 points
+  unless a project names another, and `FCanvasTextItem.Scale` only enlarges
+  those letters: 2x for a label at 1080p, over 20x for the title at 4K.
+  `SaudHUD.cpp` makes the letters at the size they are drawn
+  (`SaudHud::FontPoints`), on whole pixels. The combo count is made at its
+  rest size and only its punch is scaled.
+- **Windows stretched the window** on any screen scaled over 100 %:
+  `bAllowHighDPIInGameMode` is on in `DefaultEngine.ini`.
+- **Medium softened whatever moved.** `FGraphicsPreset` has an `AntiAlias`
+  column: 3 on Medium (it was Base, 1). Low 1, High and Ultra 3.
+- **Ground and walls seen at a slant**: `Config/DefaultScalability.ini`,
+  anisotropy 8 on Medium and 16 on High and Ultra (the engine's 4 and 8).
+- **Monkey island's ground was one tile over 400 m.** A landscape's
+  `mapping_scale` counts quads, not centimetres: `GROUND_TILE_QUADS`, 4 m.
+
+**Held:** `anime` and `menu` in the harness; three sabotages, all caught.
+**Not verified:** no engine has compiled or drawn any of it; the engine's side
+was read from public copies of its source and from memory, not from 5.4's own.
+**Left as it is:** Low is soft on purpose (85 % render scale); the seven city
+districts' floors have no texture; the souq's and city's wood is painted
+smooth; a district can be soft for a moment after a door.

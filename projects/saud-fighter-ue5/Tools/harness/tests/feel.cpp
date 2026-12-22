@@ -537,8 +537,25 @@ static void Loco360()
         int Flips = 0; EClip Cur = EClip::WalkLeft;
         for (int I = 0; I < 200; ++I) { const EClip N = At(Line * (1.f + 0.05f * std::sin(I * 0.7f)), Cur); Flips += N != Cur; Cur = N; }
         Check(Flips <= 1, "a speed held at the tiers' line does not flicker between walk and run");
-        Check(Pick(Moving(F, 0.f, 39.f, false, false)) == EClip::Guard && Pick(Moving(F, 0.f, 39.f, true, true)) == EClip::Guard,
-              "under WalkThreshold he stands in his guard, free or fighting");
+        Check(Pick(Moving(F, 0.f, 39.f, false, false)) == EClip::Guard && Pick(Moving(F, 0.f, 39.f, true, false)) == EClip::Guard,
+              "under WalkThreshold he stands in his guard");
+        // 2026-12-22, his relaxed stand
+        Check(Pick(Moving(F, 0.f, 39.f, true, true)) == EClip::Stand && Pick(Moving(F, 0.f, 0.f, true, true, EClip::GaitWalk)) == EClip::Stand,
+              "Saud with no one to fight stands easy");
+        Check(Pick(Moving(F, 0.f, 0.f, false, true, EClip::Stand)) == EClip::Guard && Pick(Moving(F, 0.f, 60.f, false, true, EClip::Stand)) == EClip::WalkFwd,
+              "a man near and his guard is up again");
+        FMotionInput M = Moving(F, 0.f, 0.f, true, true, EClip::Stand);
+        FMotionInput B = M; B.bBlocking = true; FMotionInput A = M; A.State = SAttack; FMotionInput H = M; H.State = SHit; FMotionInput W = M; W.Victory = 1.f;
+        Check(Pick(B) == EClip::Block && Pick(A) == EClip::Attack && KindOf(Pick(H)) == EKind::Reel && Pick(W) == EClip::Victory,
+              "easy, he still blocks, strikes, reels and wins");
+        FMotionInput T = M; T.Turn = SaudSteer::ETurn::L90;
+        FMotionInput TG = T; TG.Current = EClip::Guard; FMotionInput TF = T; TF.bFree = false; FMotionInput TP = T; TP.Turn = SaudSteer::ETurn::Pivot180; TP.Speed = 300.f;
+        Check(Pick(T) == EClip::Stand && Pick(TG) == EClip::TurnL90 && Pick(TF) == EClip::TurnL90 && Pick(TP) == EClip::Pivot180,
+              "turning on the spot from his stand he keeps his arms down");
+        Check(Loops(EClip::Stand) && KindOf(EClip::Stand) == EKind::Stand && Fallback(EClip::Stand) == EClip::Guard && std::strcmp(ClipSuffix(EClip::Stand), "Stand") == 0,
+              "the stand is a loop, and his guard where it is not imported");
+        Check(Near(CutBetween(EClip::GaitWalk, EClip::Stand, false).Seconds, CutRelax) && Near(CutBetween(EClip::Stand, EClip::Guard, false).Seconds, CutAlert)
+              && CutAlert < CutRelax && CutBetween(EClip::Stand, EClip::Block, false).Seconds <= CutIntoBlock, "his fists come down slowly and go up fast");
     }
 
     // ---- free: straight ahead his own way, off it the strafe of the angle
@@ -683,7 +700,7 @@ static const EClip EveryClip[] = { EClip::Guard, EClip::WalkFwd, EClip::WalkBack
     EClip::GaitWalkSlow, EClip::GaitWalk, EClip::GaitWalkBrisk, EClip::GaitJog, EClip::GaitRun,
     EClip::WalkFwdLeft, EClip::WalkBackLeft, EClip::WalkBackRight, EClip::WalkFwdRight,
     EClip::RunFwd, EClip::RunFwdLeft, EClip::RunLeft, EClip::RunBackLeft, EClip::RunBack, EClip::RunBackRight, EClip::RunRight, EClip::RunFwdRight,
-    EClip::TurnL90, EClip::TurnR90, EClip::Turn180, EClip::Pivot180 };
+    EClip::TurnL90, EClip::TurnR90, EClip::Turn180, EClip::Pivot180, EClip::Stand };
 
 static std::vector<std::vector<std::string>> CsvRows(const char* Path)
 {
@@ -806,7 +823,7 @@ static void FreeGaits()
     Check(GaitAt(200.f, EClip::Guard) == EClip::GaitWalkBrisk, "2 m/s is the brisk walk");
     Check(GaitAt(270.f, EClip::Guard) == EClip::GaitJog, "2.7 m/s is the jog");
     Check(GaitAt(341.f, EClip::Guard) == EClip::GaitRun, "his full speed (341 cm/s, Player.json) is the run");
-    Check(GaitAt(30.f, EClip::Guard) == EClip::Guard, "under WalkThreshold he stands");
+    Check(GaitAt(30.f, EClip::Guard) == EClip::Stand, "under WalkThreshold he stands");
 
     // held across a line, not flickering
     const float Line = std::sqrt(Gaits[2].SpeedCm * Gaits[3].SpeedCm);

@@ -1,0 +1,310 @@
+{
+ "units": "centimetres, Z up; each mesh at its row's origin in Tools/levels/build_prologue.py, facing +X",
+ "meshes": {
+  "SM_Prologue_Mat": {
+   "tris": 38,
+   "verts": 72,
+   "materials": [
+    "M_Prologue_Mat",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    2302.3,
+    2302.3,
+    0.0
+   ]
+  },
+  "SM_Prologue_Post": {
+   "tris": 176,
+   "verts": 96,
+   "materials": [
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    32,
+    32,
+    224.5
+   ]
+  },
+  "SM_Prologue_Fence": {
+   "tris": 600,
+   "verts": 1088,
+   "materials": [
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    16.0,
+    956.7,
+    201.0
+   ]
+  },
+  "SM_Prologue_Gate": {
+   "tris": 376,
+   "verts": 640,
+   "materials": [
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    16.0,
+    478.4,
+    201.0
+   ]
+  },
+  "SM_Prologue_Stand": {
+   "tris": 4304,
+   "verts": 2840,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Seat",
+    "M_City_Steel"
+   ],
+   "size_cm": [
+    300.0,
+    1400.0,
+    302.0
+   ]
+  },
+  "SM_Prologue_WallEnd": {
+   "tris": 988,
+   "verts": 664,
+   "materials": [
+    "M_City_Brick",
+    "M_City_Concrete",
+    "M_City_Glass",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    25.0,
+    3740.0,
+    830.0
+   ]
+  },
+  "SM_Prologue_WallSide": {
+   "tris": 724,
+   "verts": 488,
+   "materials": [
+    "M_City_Brick",
+    "M_City_Concrete",
+    "M_City_Glass",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    25.0,
+    2820.0,
+    830.0
+   ]
+  },
+  "SM_Prologue_Front": {
+   "tris": 732,
+   "verts": 508,
+   "materials": [
+    "M_City_Brick",
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_Prologue_Pad"
+   ],
+   "size_cm": [
+    90.0,
+    3740.0,
+    852.0
+   ]
+  },
+  "SM_Prologue_Floor": {
+   "tris": 98,
+   "verts": 196,
+   "materials": [
+    "M_City_Concrete",
+    "M_Prologue_Asphalt"
+   ],
+   "size_cm": [
+    2880.0,
+    3800.0,
+    0.9
+   ]
+  },
+  "SM_Prologue_Roof": {
+   "tris": 1630,
+   "verts": 996,
+   "materials": [
+    "M_City_Corrugated",
+    "M_City_Steel"
+   ],
+   "size_cm": [
+    2850.0,
+    3808.0,
+    130.0
+   ]
+  },
+  "SM_Prologue_Truss": {
+   "tris": 2880,
+   "verts": 1696,
+   "materials": [
+    "M_City_Lamp",
+    "M_City_Steel"
+   ],
+   "size_cm": [
+    861.2,
+    861.2,
+    208.6
+   ]
+  },
+  "SM_Prologue_StreetLamp": {
+   "tris": 152,
+   "verts": 88,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Lamp",
+    "M_City_Steel"
+   ],
+   "size_cm": [
+    172.0,
+    32,
+    527.5
+   ]
+  },
+  "SM_Prologue_HallLamp": {
+   "tris": 140,
+   "verts": 76,
+   "materials": [
+    "M_City_Lamp",
+    "M_City_Steel"
+   ],
+   "size_cm": [
+    76,
+    76,
+    208.2
+   ]
+  },
+  "SM_Prologue_Street": {
+   "tris": 1076,
+   "verts": 1274,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_Prologue_Asphalt",
+    "M_Prologue_Dark"
+   ],
+   "size_cm": [
+    1430.0,
+    1400.0,
+    16.6
+   ]
+  },
+  "SM_Prologue_Hole": {
+   "tris": 366,
+   "verts": 480,
+   "materials": [
+    "M_City_Brick",
+    "M_City_Concrete",
+    "M_City_Steel",
+    "M_Prologue_Asphalt",
+    "M_Prologue_Dark"
+   ],
+   "size_cm": [
+    480.0,
+    480.0,
+    902.0
+   ]
+  },
+  "SM_Prologue_Building_End": {
+   "tris": 1392,
+   "verts": 928,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Lit",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_City_Wood"
+   ],
+   "size_cm": [
+    88.0,
+    1424.0,
+    1540.0
+   ]
+  },
+  "SM_Prologue_Building_S0": {
+   "tris": 288,
+   "verts": 192,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Lit",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_City_Wood"
+   ],
+   "size_cm": [
+    1200.0,
+    715.0,
+    900.0
+   ]
+  },
+  "SM_Prologue_Building_S1": {
+   "tris": 432,
+   "verts": 288,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Lit",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_City_Wood"
+   ],
+   "size_cm": [
+    1200.0,
+    715.0,
+    1220.0
+   ]
+  },
+  "SM_Prologue_Building_N0": {
+   "tris": 432,
+   "verts": 288,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_City_Wood"
+   ],
+   "size_cm": [
+    1200.0,
+    715.0,
+    1220.0
+   ]
+  },
+  "SM_Prologue_Building_N1": {
+   "tris": 288,
+   "verts": 192,
+   "materials": [
+    "M_City_Concrete",
+    "M_City_Corrugated",
+    "M_City_Glass",
+    "M_City_Plaster",
+    "M_City_Steel",
+    "M_City_Wood"
+   ],
+   "size_cm": [
+    1200.0,
+    715.0,
+    900.0
+   ]
+  }
+ }
+}

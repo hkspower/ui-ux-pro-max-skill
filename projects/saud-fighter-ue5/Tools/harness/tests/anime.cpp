@@ -573,10 +573,10 @@ static void Hud()
                 const FBox B = GroupBox(X.Group);
                 TextIn = TextIn && X.At.X >= B.X0 && X.At.X <= B.X1 && X.At.Y >= B.Y0 && X.At.Y + X.Height <= B.Y1 + 0.5f;
                 Legible = Legible && X.Height >= MinTextShare * P.ScreenH - 0.01f;
-                // every letter stroked in ink; a heading (cerise, or danger's
+                // every letter edged in the HUD's plum; a heading (cerise, or danger's
                 // vermilion) at least 4.5:1 against it, the rest 7:1
                 Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
-                                  && Contrast(X.Colour, Colour::Ink) >= (X.Slot == EHudText::Title ? 4.5f : 7.f);
+                                  && Contrast(X.Colour, Colour::Panel) >= (X.Slot == EHudText::Title ? 4.5f : 7.f);
             }
             // the three groups apart, and nothing in the fight (the middle
             // 40 % across, 60 % down)
@@ -633,7 +633,7 @@ static void Hud()
     Check(Apart, "the player's corner, the combo and the boss's banner never overlap");
     Check(Clear, "nothing is drawn in the fight (the middle 40 % across, 60 % down)");
     Check(Legible, "no text the player reads is under 1/36 of the screen");
-    Check(Stroked, "every text has an ink stroke of 2 screen px at 720 lines, 7:1 against its fill");
+    Check(Stroked, "every text has an plum edge of 2 screen px at 720 lines, 7:1 against its fill");
     Check(Wound, "no triangle is inverted or degenerate");
     Check(Edged, "every window has a solid edge and a glow fading out from it to nothing");
 
@@ -682,6 +682,48 @@ static void Hud()
         std::printf("  worst case: %d triangles (%d without the street bars), capacity %d\n",
                     List.NumTris, Worst99, MaxTris);
         Check(!List.bOverflow && List.NumTris * 4 <= MaxTris * 3, "the worst case fits the draw list with room to spare");
+    }
+
+    // the repair kits: nothing with none; with some, the cross and its count
+    // inside STATUS's heading, right of the word, at every screen shape
+    {
+        bool None = true, Drawn = true, Inside = true, Read = true;
+        const float Shapes[4][2] = {{1920, 1080}, {1280, 720}, {1024, 768}, {3440, 1440}};
+        for (const auto& Sh : Shapes)
+        {
+            const FPage P = FPage::For(Sh[0], Sh[1]);
+            const FLayout L = Lay(P);
+            for (int K = 0; K <= 3; ++K)
+            {
+                FHudState S; S.Kits = K;
+                Build(P, S, List);
+                int Tris = 0, Texts = 0;
+                float CrossRight = 0.f;
+                for (int t = 0; t < List.NumTris; ++t)
+                {
+                    if (List.Tris[t].Part != EHudPart::Kit) continue;
+                    ++Tris;
+                    for (const FHudVert& V : List.Tris[t].V)
+                    {
+                        CrossRight = std::fmax(CrossRight, V.P.X);
+                        if (V.P.X < L.PlayerTitle.X + 6.f * 0.7f * P.Px(TitleText) || V.P.X > L.Player.X + L.Player.W
+                            || V.P.Y < L.Player.Y || V.P.Y > L.Player.Y + P.Px(HeadH)) Inside = false;
+                    }
+                }
+                for (int t = 0; t < List.NumTexts; ++t)
+                {
+                    const FHudText& T = List.Texts[t];
+                    if (T.Slot != EHudText::Kits) continue;
+                    ++Texts;
+                    Read = Read && T.Value == K && T.Height >= MinTextShare * P.ScreenH - 0.01f && T.At.X > CrossRight
+                           && T.At.X + 0.7f * T.Height <= L.Player.X + L.Player.W;
+                }
+                if (K == 0) None = None && Tris == 0 && Texts == 0;
+                else Drawn = Drawn && Tris == 6 && Texts == 1;
+            }
+        }
+        Check(None, "no kit carried draws nothing");
+        Check(Drawn && Inside && Read, "carried kits show a cross and their count inside STATUS's heading, legible");
     }
 
     // danger: at 30 % health or under the player's window is edged in
@@ -828,6 +870,21 @@ static void Hud()
         }
         Check(Only && Between, "the COMBO window shows from two hits, its count between its heading and HITS");
     }
+    // text is rastered at the size it is drawn: the line within half an em
+    // pixel of the height asked, the em a whole number of pixels
+    for (float Line : {105.f, 117.f, 136.f})
+    {
+        bool Fits = true, Whole = true;
+        for (float H = 8.f; H < 400.f; H += 0.37f)
+        {
+            const float Em = FontPoints(H, Line) / 0.75f;
+            Fits = Fits && FMath::Abs(Em * Line / 100.f - H) <= 0.5f * Line / 100.f + 0.01f;
+            Whole = Whole && FMath::Abs(Em - static_cast<float>(static_cast<int>(Em + 0.5f))) < 0.001f;
+        }
+        Check(Fits, "a text's font is as tall as the text");
+        Check(Whole, "a text's font is a whole number of pixels");
+    }
+    Check(FontPoints(0.f, 0.f) >= 0.75f, "a text of no height still has a font");
     Check(Near(ComboPunch(0.f), 1.35f) && ComboPunch(1.f) < 1.001f, "the count punches and settles");
 }
 

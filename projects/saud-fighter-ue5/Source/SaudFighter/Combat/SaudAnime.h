@@ -711,14 +711,27 @@ namespace SaudHud
 {
 	constexpr float PageW = 1920.f;
 	constexpr float PageH = 1080.f;
+	/** The font size, in points at 96 dpi, whose line is LineHeight pixels
+	    tall: the em a whole number of pixels. LinePer100 is the face's own
+	    line height at a 100 px em (75 points). Text is rastered at this size
+	    and drawn 1:1, never stretched up from a small one (2026-12-22). */
+	inline float FontPoints(float LineHeight, float LinePer100)
+	{
+		const float Em = LineHeight * 100.f / (LinePer100 > 1.f ? LinePer100 : 1.f);
+		const int Whole = static_cast<int>(Em + 0.5f);
+		return 0.75f * static_cast<float>(Whole > 1 ? Whole : 1);
+	}
 	constexpr float Safe = 0.05f;               // title-safe margin, each side
 	constexpr float Ink = 3.f;                  // a bar's ink keyline, page px (2 until 2026-09-28, 5 until 2026-09-26)
 	/** Bars lean this share of their height: 0, square, since the System
 	    (2026-10-03; 0.55 for the dark seinen's slashes, 0.45 before). */
 	constexpr float Lean = 0.f;
-	constexpr float TextStroke = 3.f;           // the ink round every letter, page px: 2 screen px at 720 lines
+	constexpr float TextStroke = 3.f;           // the plum edge round every letter, page px: 2 screen px at 720 lines
 
 	constexpr float NameText = 38.f;            // page pixels, cap height class (36 until 2026-09-28, 46 until the System)
+	/** The combo count at rest, as a share of ComboText; it punches up from
+	    here. The HUD rasters it at this size and scales only the punch. */
+	constexpr float ComboRest = 0.8f;
 	constexpr float ComboText = 96.f;           // (112 in the splat, 104 before)
 	constexpr float BossNameText = 52.f;        // (56, 40)
 	constexpr float HitsText = 32.f;            // "HITS"
@@ -771,7 +784,7 @@ namespace SaudHud
 	    values, so every line that draws with them draws the data's. */
 	namespace Defaults
 	{
-		constexpr FRgba Ink{0.0026f, 0.0016f, 0.0033f, 1.f};     // #09050B, the ink round every letter: aubergine black (the look's)
+		constexpr FRgba Ink{0.0026f, 0.0016f, 0.0033f, 1.f};     // #09050B: aubergine black (the look's)
 		constexpr FRgba Bone{0.5923f, 0.5127f, 0.4169f, 1.f};    // #CABEAD, a parry's tone: warm cream (the look's)
 		constexpr FRgba Blood{0.4564f, 0.0070f, 0.0273f, 1.f};   // #B4142E, the wound (2.33:1 on the trough: no bar is drawn in it)
 		constexpr FRgba Ember{0.7094f, 0.1860f, 0.0725f, 1.f};   // #DB774C, a burning punch's tone: salmon (the look's)
@@ -897,6 +910,9 @@ namespace SaudHud
 	constexpr float BracketPx = 26.f, BracketW = 3.f;   // the corner marks outside the uncut corners
 	constexpr float PadPx = 22.f;
 	constexpr float PlayerW = 620.f, PlayerH = 134.f;   // STATUS: his name, rage, stamina, health
+	/** The repair kits he carries, at the right of STATUS's heading: a cross
+	    this wide, its bars this thick, the count KitTextGap right of it. */
+	constexpr float KitCross = 24.f, KitBar = 8.f, KitTextGap = 14.f;
 	/** Every window stands this far in from the safe lines, so its glow and
 	    corner marks end on them, not past them. */
 	constexpr float WindowInset = EdgePx + GlowPx;
@@ -924,6 +940,7 @@ namespace SaudHud
 	{
 		FRect Player;
 		FPoint PlayerTitle, Name;
+		FPoint Kits;                                    // the carried repair kits: the cross's centre
 		FRect Rage[RageBlocks];
 		FRect Stamina;
 		FRect Health;
@@ -943,6 +960,7 @@ namespace SaudHud
 		L.Player = {X, Y, P.Px(PlayerW), P.Px(PlayerH)};
 		L.PlayerTitle = {X + Pad, Y + 0.5f * (Head - P.Px(TitleText))};
 		L.Name = {X + Pad, Y + Head + P.Px(6.f)};
+		L.Kits = {X + P.Px(PlayerW) - Pad - P.Px(KitTextGap + KitCross), Y + 0.5f * Head};
 		for (int i = 0; i < RageBlocks; ++i)
 		{
 			L.Rage[i] = {X + P.Px(300.f + 58.f * static_cast<float>(i)), Y + Head + P.Px(18.f), P.Px(48.f), P.Px(16.f)};
@@ -1055,12 +1073,12 @@ namespace SaudHud
 	    it (the backing for coverage, the rim, the drips, the fill). */
 	enum class EHudPart : unsigned char
 	{
-		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill
+		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill, Kit
 	};
 	/** Which string a text item is: SaudHUD.cpp has the strings (the name,
 	    the count, "HITS", the boss's DisplayName, a window's heading by
 	    ETitle); none is invented here. */
-	enum class EHudText : unsigned char { Name, Count, Hits, BossName, Title };
+	enum class EHudText : unsigned char { Name, Count, Hits, BossName, Title, Kits };
 	/** A window's heading, by Value of an EHudText::Title. */
 	enum class ETitle : unsigned char { Status, Combo, Warning };
 
@@ -1073,7 +1091,7 @@ namespace SaudHud
 		FPoint At;                   // top left, or top centre when bCentre
 		float Height = 0.f;          // screen px
 		FRgba Colour;
-		float Stroke = 0.f;          // the ink round it, screen px
+		float Stroke = 0.f;          // the plum edge round it, screen px
 		bool bCentre = false;
 		EHudGroup Group = EHudGroup::Player;
 		int TrisBefore = 0;          // drawn after this many triangles: order is kept
@@ -1158,6 +1176,7 @@ namespace SaudHud
 		bool bPlayer = true;
 		float Health = 1.f, Ghost = 1.f, Stamina = 1.f, Rage = 0.f;
 		bool bRageReady = false;
+		int Kits = 0;                      // repair kits carried; none draws nothing
 		int Combo = 0;
 		float SinceCombo = 1000.f;         // seconds since the count last went up
 		bool bBoss = false;
@@ -1180,7 +1199,7 @@ namespace SaudHud
 	}
 	/** The System's colour for a LINE of lettering (HITS, a status, a reward,
 	    a section), as opposed to a heading: the cerise lifted LineLift of the
-	    way to cream. The cerise itself is 5.83:1 on its ink stroke -- enough
+	    way to cream. The cerise itself is 5.83:1 on ink (5.3 on its plum edge) -- enough
 	    for a heading (4.5:1), not for a line (7:1); lifted it is 8.08:1. Its
 	    shapes (an edge, a bar's fill) stay the cerise itself. */
 	constexpr float LineLift = 0.20f;
@@ -1358,6 +1377,20 @@ namespace SaudHud
 			Window(Out, P, L.Player, Edge, Glow, G);
 			Out.Text(EHudText::Title, static_cast<int>(ETitle::Status), L.PlayerTitle, P.Px(TitleText), Edge, Stroke, false, G);
 			Out.Text(EHudText::Name, 0, L.Name, P.Px(NameText), Colour::Ice, Stroke, false, G);
+			// the repair kits he carries: a cream cross and their count
+			if (S.Kits > 0)
+			{
+				const float H = 0.5f * P.Px(KitCross), B = 0.5f * P.Px(KitBar);
+				const FPoint K = L.Kits;
+				const FPoint Tall[4] = {{K.X - B, K.Y - H}, {K.X + B, K.Y - H}, {K.X + B, K.Y + H}, {K.X - B, K.Y + H}};
+				const FPoint West[4] = {{K.X - H, K.Y - B}, {K.X - B, K.Y - B}, {K.X - B, K.Y + B}, {K.X - H, K.Y + B}};
+				const FPoint East[4] = {{K.X + B, K.Y - B}, {K.X + H, K.Y - B}, {K.X + H, K.Y + B}, {K.X + B, K.Y + B}};
+				Out.Quad(Tall, Colour::Ice, G, EHudPart::Kit);
+				Out.Quad(West, Colour::Ice, G, EHudPart::Kit);
+				Out.Quad(East, Colour::Ice, G, EHudPart::Kit);
+				Out.Text(EHudText::Kits, S.Kits, {K.X + H + P.Px(KitTextGap) - B, K.Y - 0.5f * P.Px(TitleText)}, P.Px(TitleText),
+				         Colour::Ice, Stroke, false, G);
+			}
 			// rage: five cells in the rage's own colour (Gold, amber); full, they pulse toward cream
 			const float RP = S.bRageReady ? Pulse(S.Clock, RagePulseHz) : 0.f;
 			const FRgba RageC = S.bRageReady ? LerpColour(Colour::Gold, Colour::Ice, 0.35f * RP) : Colour::Gold;
@@ -1377,7 +1410,7 @@ namespace SaudHud
 			Out.Text(EHudText::Title, static_cast<int>(ETitle::Combo), L.ComboTitle, P.Px(TitleText), Colour::System, Stroke, true, G);
 			// the count centred between the heading and HITS, growing about
 			// its middle as it punches
-			const float H = P.Px(ComboText) * 0.8f * Punch;
+			const float H = P.Px(ComboText) * ComboRest * Punch;
 			const float HitsY = L.Combo.Y + L.Combo.H - P.Px(HitsText) - P.Px(12.f);
 			const float Mid = 0.5f * (L.Combo.Y + P.Px(HeadH) + HitsY);
 			Out.Text(EHudText::Count, S.Combo, {L.Count.X, Mid - 0.5f * H}, H, Colour::Ice, Stroke, true, G);
