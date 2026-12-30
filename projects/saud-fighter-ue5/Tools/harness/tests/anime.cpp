@@ -277,6 +277,17 @@ static void PowerUp()
     Check(Near(C.Clock, 0.75f) && C.Level == 0.f, "its clock runs in real time whether it burns or not");
     Check(SaudStencil == 1 && EyeApartCm > 5.f && EyeApartCm < 8.f && EyeForwardCm > 6.f && EyeForwardCm < 12.f,
           "the stencil the look reads, and his eyes a face's width apart in front of the head joint");
+    // his eyes' light by the way his face is turned: all of it to a camera in
+    // front, none to one behind, the head's own turn away smooth
+    bool bFades = EyesSeen(1.f) == 1.f && EyesSeen(0.35f) == 1.f && EyesSeen(-0.05f) == 0.f && EyesSeen(-1.f) == 0.f;
+    float Seen = 1.f;
+    for (int Deg = 0; Deg <= 180; ++Deg)
+    {
+        const float Now = EyesSeen(std::cos(static_cast<float>(Deg) * 3.14159265f / 180.f));
+        bFades = bFades && Now <= Seen + 1e-6f && Seen - Now < 0.08f;
+        Seen = Now;
+    }
+    Check(bFades, "his eyes' light goes out smoothly as he turns his face away, and none shows through the back of his head");
     Check(std::strcmp(SaudAnime::Param::Aura, "Aura") == 0 && std::strcmp(SaudAnime::Param::AuraTime, "AuraTime") == 0
               && std::strcmp(SaudAnime::Param::EyeScale, "EyeScale") == 0
               && std::strcmp(SaudAnime::Param::SystemColour, "SystemColour") == 0,
@@ -362,7 +373,8 @@ static void SystemEvents()
               && std::strcmp(SaudAnime::Param::SysBurstHawk, "SysBurstHawk") == 0
               && std::strcmp(SaudAnime::Param::SysFlashScale, "SysFlashScale") == 0
               && std::strcmp(SaudAnime::Param::TrailX[5], "TrailX5") == 0
-              && std::strcmp(SaudAnime::Param::TrailY[0], "TrailY0") == 0,
+              && std::strcmp(SaudAnime::Param::TrailY[0], "TrailY0") == 0
+              && std::strcmp(SaudAnime::Param::TrailBurn, "TrailBurn") == 0,
           "the System's parameter names (anime_look.py checks the other side)");
 }
 
@@ -378,6 +390,9 @@ static void Trail()
     Check(TrailFor(true, true, false) && !TrailFor(false, true, false) && !TrailFor(true, false, false)
               && !TrailFor(true, true, true),
           "the trail is on Saud's own heavy blows, never a light, a parried or an enemy's");
+    Check(TrailFor(true, false, false, true) && TrailFor(true, true, false, true) && !TrailFor(false, false, false, true)
+              && !TrailFor(true, false, true, true),
+          "...and on every burning punch of his that was not parried, a light one's too");
     FTrail R;
     R.Push(FVector(0.0, 0.0, 150.0), 0.f);
     const bool bOne = !R.Capture() && R.Age < 0.f;
@@ -413,6 +428,19 @@ static void Trail()
         T += 1.f / 240.f;
     }
     Check(Runs && Near(T, 0.36f, 1.5f / 240.f), "it shows for 0.36 s in real time");
+    {
+        FTrail G;
+        auto Swing = [&G](bool bBurning)
+        {
+            G.Forget();
+            for (int i = 0; i <= 6; ++i) G.Push(FVector(8.0 * i, 0.0, 150.0), static_cast<float>(i) / 60.f);
+            return G.Capture(bBurning);
+        };
+        const bool bCold = Swing(false) && !G.bFire;
+        const bool bHot = Swing(true) && G.bFire;
+        const bool bColdAgain = Swing(false) && !G.bFire;
+        Check(bCold && bHot && bColdAgain, "a burning punch's trail is of fire, and the next cold one's is not");
+    }
     FTrail F;
     F.Push(FVector(0.0, 0.0, 0.0), 0.f);
     F.Push(FVector(10.0, 0.0, 0.0), 0.05f);
@@ -1001,10 +1029,11 @@ static void Palette()
     std::printf("  the live palette: %d slots; a danger set through it drawn, and each bar in its own\n", PaletteSlotCount);
 }
 
-// The shock (2026-12-22): what a clean blow throws off the contact, by
-// its tier -- sparks on a light hit, a ring on a heavy one, the full burst
-// on a super hit (the finisher, a burning punch). The numbers written here
-// are the spec's, not read back from the header.
+// The shock (2026-12-22): what a blow throws off the contact, by its tier --
+// sparks on a light hit, more on a heavy one, the full burst on a super hit
+// (the finisher, a burning punch), and in the realistic look (2026-12-23) a
+// few off a guard that stops it and a ring of light off a parry. The numbers
+// written here are the spec's, not read back from the header.
 static void ShockFx()
 {
     using namespace SaudAnime;
@@ -1016,10 +1045,12 @@ static void ShockFx()
     const FBlowLook Super = ForBlow(true, false, false, false, false, true);
     Check(Light.ShockTier == 1 && Heavy.ShockTier == 2 && Down.ShockTier == 2 && Super.ShockTier == 3,
           "every clean blow throws a shock: light 1, heavy and knockdown 2, super 3");
-    Check(Block.ShockTier == 0 && Parry.ShockTier == 0
-              && ForBlow(true, true, false, false, false, true).ShockTier == 0
-              && ForBlow(true, false, true, false, false, true).ShockTier == 0,
-          "a block and a parry throw no shock, a finisher's included");
+    const int WantBlock = bAnimeStyle ? 0 : 4, WantParry = bAnimeStyle ? 0 : 5;
+    Check(Block.ShockTier == WantBlock && Parry.ShockTier == WantParry
+              && ForBlow(true, true, false, false, false, true).ShockTier == WantBlock
+              && ForBlow(true, false, true, false, false, true).ShockTier == WantParry
+              && ForBlow(false, true, true, false).ShockTier == WantParry,
+          "a stopped blow throws no landed one's shock: a guard its own, a parry its own, a finisher's included");
     Check(Light.Impact.Seconds == 0.f && Light.SpeedSeconds == 0.f && Light.MarkLife == 0.f,
           "a light hit's shock is all it gets: no frame, no lines, no mark");
     Check(Near(Super.Impact.Seconds, 2.f / 24.f) && Super.Impact.bInvertSecond && !Super.Impact.bInvertFirst
@@ -1029,6 +1060,8 @@ static void ShockFx()
     Check(Near(Shock::Seconds(1), 0.25f) && Near(Shock::Seconds(2), 0.42f) && Near(Shock::Seconds(3), 0.75f)
               && Shock::Seconds(0) == 0.f,
           "the shock lasts 0.25, 0.42 and 0.75 s by tier");
+    Check(Near(Shock::Seconds(4), 0.24f) && Near(Shock::Seconds(5), 0.40f) && Shock::Seconds(6) == 0.f,
+          "...a guard's stop 0.24 s, a parry 0.40");
 
     // In real time, from 0, gone at its tier's length; a new seed each.
     FState S;
@@ -1067,10 +1100,30 @@ static void ShockFx()
     B2.Tick(0.02f);
     B2.Add(Light);
     Check(bStill && B2.ShockAge() == 0.f && B2.ShockTierValue() == 1.f, "once a shock is over, any blow throws the next");
+    {
+        // by weight, not by number: a guard's stop is a light hit's, a
+        // parry a finisher's
+        FBlowLook Stop, Turned;
+        Stop.ShockTier = 4;
+        Turned.ShockTier = 5;
+        auto After = [](const FBlowLook& First, const FBlowLook& Then)
+        {
+            FState X;
+            X.Add(First);
+            X.Tick(0.05f);
+            X.Add(Then);
+            return static_cast<int>(X.ShockTierValue());
+        };
+        Check(After(Heavy, Stop) == 2 && After(Super, Stop) == 3 && After(Turned, Stop) == 5 && After(Turned, Heavy) == 5,
+              "a guard's stop never cuts a landed heavy one off, and nothing small cuts a parry's");
+        Check(After(Stop, Light) == 1 && After(Light, Stop) == 4 && After(Stop, Heavy) == 2 && After(Super, Turned) == 5
+                  && After(Turned, Super) == 3,
+              "...a blow of its own weight or more starts again over either");
+    }
 
     // A burning punch: the shock the same blow just threw is a super hit's,
     // in the fire's colours; one already running is left alone, and a
-    // blocked burning punch has none to turn.
+    // burning punch that was stopped keeps the guard's, or the parry's.
     FState F;
     F.Add(Light);
     F.MarkBurning();
@@ -1081,12 +1134,19 @@ static void ShockFx()
     F2.Add(Heavy);
     F2.Tick(0.05f);
     F2.MarkBurning();
-    FState F3;
-    F3.Add(Block);
+    FState F3, F5;
+    FBlowLook OnGuard, OnParry;
+    OnGuard.ShockTier = 4;
+    OnParry.ShockTier = 5;
+    F3.Add(OnGuard);
     F3.MarkBurning();
+    F5.Add(OnParry);
+    F5.MarkBurning();
     Check(bLit && bFull, "a burning punch's shock is a super hit's, in the fire's colours");
-    Check(F2.ShockTierValue() == 2.f && F2.ShockEmberValue() == 0.f && F3.ShockAge() < 0.f,
-          "a shock already running is not turned to fire, and a blocked burning punch throws none");
+    Check(F2.ShockTierValue() == 2.f && F2.ShockEmberValue() == 0.f,
+          "a shock already running is not turned to fire");
+    Check(F3.ShockTierValue() == 4.f && F3.ShockEmberValue() == 0.f && F5.ShockTierValue() == 5.f && F5.ShockEmberValue() == 0.f,
+          "a burning punch that was stopped keeps the guard's shock, or the parry's");
     FState F4;
     F4.Add(Light);
     F4.MarkBurning();
@@ -1112,11 +1172,58 @@ static void ShockFx()
     Check(bNames, "the shock's twelve scalars are written under their own names");
 }
 
+// Which way a blow goes on the screen (2026-12-23), against a camera worked
+// out here: a pinhole 5 m away, 70 degrees wide at 16:9, half a metre of the
+// blow's own direction projected as the subsystem does it.
+static void ScreenWays()
+{
+    std::printf("THE BLOW'S WAY ON THE SCREEN\n");
+    const float Aspect = 16.f / 9.f, Tan = std::tan(35.f * 3.14159265f / 180.f), Cm = 50.f, CmPerPx = 180.f / 148.f;
+    // ahead of the camera (depth), to its right, up; out: viewport share, Y down
+    auto OnScreen = [&](const FVector& P, float& X, float& Y)
+    {
+        X = 0.5f + 0.5f * static_cast<float>(P.Y / P.X) / Tan;
+        Y = 0.5f - 0.5f * static_cast<float>(P.Z / P.X) / Tan * Aspect;
+    };
+    auto Way = [&](const FVector& At, const FVector& Dir, float& OutX, float& OutY)
+    {
+        float X = 0.f, Y = 0.f, AX = 0.f, AY = 0.f;
+        OnScreen(At, X, Y);
+        OnScreen(At + Dir * Cm, AX, AY);
+        const float Scale = 0.5f * Aspect / Tan / static_cast<float>(At.X) * CmPerPx;      // one figure pixel, of the viewport's height
+        ScreenWay((AX - X) * Aspect, AY - Y, Cm, CmPerPx, Scale, OutX, OutY);
+    };
+    const FVector At(500.f, 0.f, 0.f);
+    float X = 0.f, Y = 0.f;
+    Way(At, FVector(0.f, 1.f, 0.f), X, Y);
+    const bool bAcross = Near(X, 1.f, 1e-3f) && Near(Y, 0.f, 1e-3f);
+    Way(At, FVector(0.f, 0.f, 1.f), X, Y);
+    const bool bUp = Near(X, 0.f, 1e-3f) && Near(Y, -1.f, 1e-3f);
+    Check(bAcross && bUp, "a blow across the picture is a whole one, along it, up and across alike whatever the picture's shape");
+    Way(At, FVector(1.f, 0.f, 0.f), X, Y);
+    const float Away = std::sqrt(X * X + Y * Y);
+    Way(At, FVector(-1.f, 0.f, 0.f), X, Y);
+    const float Toward = std::sqrt(X * X + Y * Y);
+    Way(At, FVector(0.f, 0.f, 0.f), X, Y);
+    Check(Away < 1e-3f && Toward < 1e-3f && X == 0.f && Y == 0.f, "one straight at the camera, straight away from it or with no way at all is none");
+    bool bShare = true;
+    for (int Deg = 5; Deg < 90; Deg += 5)                 // turned from across to straight away: its share is its cosine
+    {
+        const float A = static_cast<float>(Deg) * 3.14159265f / 180.f;
+        Way(At, FVector(std::sin(A), std::cos(A), 0.f), X, Y);
+        bShare = bShare && std::fabs(X - std::cos(A)) < 0.10f && Near(Y, 0.f, 1e-3f) && X * X + Y * Y <= 1.f + 1e-5f;
+        Way(At, FVector(-std::sin(A), std::cos(A), 0.f), X, Y);   // towards the camera: a little longer, never over 1
+        bShare = bShare && X > std::cos(A) - 0.01f && X * X + Y * Y <= 1.f + 1e-5f;
+    }
+    Check(bShare, "...and between the two it is as long as it is side-on, never longer than one");
+}
+
 int main()
 {
     Blows();
     State();
     ShockFx();
+    ScreenWays();
     PowerUp();
     SystemEvents();
     Trail();

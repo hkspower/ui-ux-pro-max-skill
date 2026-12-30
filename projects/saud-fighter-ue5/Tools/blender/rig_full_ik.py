@@ -98,6 +98,10 @@ SIDES = ("l", "r")
 # to the same place, so the solved pole angle still holds
 POLES = {"CTRL_elbow": ("lowerarm", "Pole_Elbow", "ik_hand"), "CTRL_knee": ("calf", "Pole_Knee", "ik_foot")}
 HEEL_ROLL, TOE_ROLL = math.radians(35.0), math.radians(55.0)
+# how far over the floor the toe roll turns, under the ball joint. On the floor
+# for a shoe; build_saqr raises it for his bare foot, whose ball joint is twice
+# as high (rolled about the floor, his toes went 2.3 cm under it)
+TOE_PIVOT = 0.0
 # The mesh is built as a loose fist -- anatomy.hand() curls the fingers
 # 72/109/36 degrees and lays the thumb along the index finger -- and at
 # fist=1 the slider closes it to build_saud's FIST_CURL / FIST_THUMB, the
@@ -290,7 +294,7 @@ def build(rig, mesh):
         # 4.6 cm on a full roll and the toes went with it.
         h = Vector((heel[s].x, heel[s].y, 0.0))
         at("MCH_heel_%s" % s, h, h + Vector((0, -0.10, 0)), "CTRL_foot_%s" % s)
-        t = Vector((ball[s].x, ball[s].y, 0.0))
+        t = Vector((ball[s].x, ball[s].y, TOE_PIVOT))
         at("MCH_toe_%s" % s, t, t + Vector((0, 0.10, 0)), "MCH_heel_%s" % s)
         copy_of("MCH_ankle_%s" % s, "foot_%s" % s, "MCH_toe_%s" % s)
         copy_of("MCH_toes_%s" % s, "ball_%s" % s, "MCH_heel_%s" % s)

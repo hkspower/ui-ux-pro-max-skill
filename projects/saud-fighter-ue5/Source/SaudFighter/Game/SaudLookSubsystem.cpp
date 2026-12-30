@@ -122,14 +122,11 @@ void USaudLookSubsystem::OnBlow(const AFighterBase* InVictim, const FHitResultDa
 	// lands on anyone but the player is the player's (GatherTargets).
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
 	const ASaudCharacter* Saud = PC ? Cast<ASaudCharacter>(PC->GetPawn()) : nullptr;
-	if (Saud && SaudAnime::SystemFx::TrailFor(InVictim && !bVictimIsPlayer, bHeavy, Hit.bParried))
+	const bool bBurning = Saud && Saud->IsAttackBurning();
+	if (Saud && SaudAnime::SystemFx::TrailFor(InVictim && !bVictimIsPlayer, bHeavy, Hit.bParried, bBurning))
 	{
-		FVector Tip = FVector::ZeroVector;
-		if (StrikingTip(Saud, Tip))
-		{
-			Trail.Push(Tip, RealClock);     // where the tip is as it lands
-		}
-		Trail.Capture();
+		Trail.Push(Hit.ImpactPoint, RealClock);     // where the tip is as it lands (the pose is a frame short of him)
+		Trail.Capture(bBurning);
 	}
 
 	// A super hit: the rage finisher ("Special") landing on anyone but him.
@@ -145,16 +142,15 @@ void USaudLookSubsystem::OnBlow(const AFighterBase* InVictim, const FHitResultDa
 	Look.Add(L);
 	if (Look.ShockSerial != ShockBefore && InVictim)
 	{
-		// the shock stays where the blow landed on him; the blow came from
-		// the side of him the contact is on, so it travels from there to
-		// his middle
+		// the shock stays where the blow landed on him, and is thrown the way
+		// the blow was going there
 		ShockVictim = InVictim;
 		ShockOffset = Hit.ImpactPoint - InVictim->GetActorLocation();
-		ShockDir = FVector(-ShockOffset.X, -ShockOffset.Y, 0.f).GetSafeNormal();
+		ShockDir = Hit.ImpactDir;
 	}
 	if (L.Impact.Seconds <= 0.f && L.SpeedSeconds <= 0.f)
 	{
-		return;     // a light hit: its sparks and nothing else
+		return;     // a light hit, or a guard's stop: its sparks and nothing else
 	}
 	Victim = InVictim;
 	if (L.MarkLife > 0.f && InVictim)
@@ -165,13 +161,20 @@ void USaudLookSubsystem::OnBlow(const AFighterBase* InVictim, const FHitResultDa
 	}
 }
 
-void USaudLookSubsystem::OnBurn(const AFighterBase* InVictim)
+void USaudLookSubsystem::OnBurn(const AFighterBase* InVictim, const FHitResultData& Hit)
 {
-	Burned = InVictim;
+	OnBlast(InVictim, Hit);
 	// ASaudCharacter::OnHitLanded calls this after AFighterBase::ReceiveHit
 	// has handed the same blow to OnBlow (anime_look.py checks that order in
 	// the source): the impact frame it started is on its first tick.
 	Look.MarkBurning();
+}
+
+void USaudLookSubsystem::OnBlast(const AFighterBase* InVictim, const FHitResultData& Hit)
+{
+	Burned = InVictim;
+	BurnOffset = InVictim ? Hit.ImpactPoint - InVictim->GetActorLocation() : FVector::ZeroVector;
+	BurnDir = Hit.ImpactDir;
 }
 
 void USaudLookSubsystem::OnSystemEvent(SaudAnime::ESystemFx Fx, const AActor* Where, EAbility Skill)
@@ -345,11 +348,11 @@ bool USaudLookSubsystem::StrikingTip(const ASaudCharacter* Saud, FVector& OutTip
 
 void USaudLookSubsystem::RecordTrail(const ASaudCharacter* Saud)
 {
-	// Through a heavy swing of his, the striking tip's path, stamped in real
-	// time; a new swing, or none, forgets the last one's. (The trail already
-	// showing is left alone: it is where it was.)
+	// Through a heavy swing of his, or a punch that burns, the striking tip's
+	// path, stamped in real time; a new swing, or none, forgets the last
+	// one's. (The trail already showing is left alone: it is where it was.)
 	const FAttackDef* Attack = Saud ? Saud->GetCurrentAttack() : nullptr;
-	const FName Row = (Attack && Attack->bHeavy && Saud->State == EFighterState::Attack)
+	const FName Row = (Attack && (Attack->bHeavy || Saud->IsAttackBurning()) && Saud->State == EFighterState::Attack)
 		? Saud->GetCurrentAttackRow() : NAME_None;
 	if (Row != TrailRow)
 	{
@@ -396,6 +399,7 @@ void USaudLookSubsystem::WriteTrail()
 			}
 			Set(SaudAnime::Param::TrailDepth, Near);
 			Set(SaudAnime::Param::TrailScale, Scale);
+			Set(SaudAnime::Param::TrailBurn, Trail.bFire ? 1.f : 0.f);
 		}
 	}
 	Write(ESlot::TrailAge, SaudAnime::Param::TrailAge, Age);
@@ -424,10 +428,16 @@ void USaudLookSubsystem::WritePower(const ASaudCharacter* Saud, float RealSecond
 			Set(SaudAnime::Param::AuraDepth, Depth);
 			Set(SaudAnime::Param::AuraScale, Scale);
 			// His eyes, from the head joint (at the eye line; there are no
-			// eye bones): forward along his facing, apart across it.
+			// eye bones): forward the way his face is turned, apart across
+			// it, and none of their light once the camera is behind it (the
+			// finisher's spin turns the body under the actor's own facing).
 			const FVector Head = Body->GetSocketLocation(TEXT("head"));
-			const FVector Fwd = Saud->GetActorForwardVector();
-			const FVector Right = Saud->GetActorRightVector();
+			const FQuat Turn = SaudMark::HeadTurn(Body);
+			const FVector Fwd = Turn.RotateVector(Saud->GetActorForwardVector());
+			const FVector Right = Turn.RotateVector(Saud->GetActorRightVector());
+			const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+			const FVector CamAt = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Head + Fwd * 100.f;
+			const float Seen = SaudAnime::Power::EyesSeen(static_cast<float>(FVector::DotProduct(Fwd, (CamAt - Head).GetSafeNormal())));
 			const FVector Mid = Head + Fwd * SaudAnime::Power::EyeForwardCm;
 			const FVector Half = Right * (0.5f * SaudAnime::Power::EyeApartCm);
 			float X0 = 0.f, Y0 = 0.f, D0 = 0.f, S0 = 0.f, X1 = 0.f, Y1 = 0.f, D1 = 0.f, S1 = 0.f;
@@ -438,7 +448,7 @@ void USaudLookSubsystem::WritePower(const ASaudCharacter* Saud, float RealSecond
 				Set(SaudAnime::Param::EyeX1, X1);
 				Set(SaudAnime::Param::EyeY1, Y1);
 				Set(SaudAnime::Param::EyeDepth, FMath::Min(D0, D1));
-				Set(SaudAnime::Param::EyeScale, 0.5f * (S0 + S1));
+				Set(SaudAnime::Param::EyeScale, 0.5f * (S0 + S1) * Seen);
 			}
 			else
 			{
@@ -533,17 +543,23 @@ void USaudLookSubsystem::WriteFire(const ASaudCharacter* Saud)
 	const AFighterBase* V = Burned.Get();
 	if (Saud && V && Saud->GetFire().Bursting())
 	{
-		// At the burst's height up the man: half his figure, the actor's
-		// own location (SaudFire::BurstUpPx).
+		// Where the punch landed on him, thrown the way it was going (the
+		// flat ring stands at his middle: SaudFire::BurstUpPx).
+		const FVector At = V->GetActorLocation() + (SaudAnime::bAnimeStyle ? FVector::ZeroVector : BurnOffset);
 		float BX = 0.f, BY = 0.f, BDepth = 0.f, BScale = 0.f;
-		if (Project(V->GetActorLocation(), BX, BY, BDepth, BScale))
+		if (Project(At, BX, BY, BDepth, BScale))
 		{
+			float DirX = 0.f, DirY = 0.f;
+			WayOnScreen(At, BurnDir, BX, BY, BScale, DirX, DirY);
+			Set(SaudFire::Param::BurnDirX, DirX);
+			Set(SaudFire::Param::BurnDirY, DirY);
 			Age = Saud->GetFire().BurstAge;
 			Set(SaudFire::Param::BurnX, BX);
 			Set(SaudFire::Param::BurnY, BY);
 			Set(SaudFire::Param::BurnDepth, BDepth);
 			Set(SaudFire::Param::BurnScale, BScale);
 			Set(SaudFire::Param::BurnSeed, Saud->GetFire().BurstSeed);
+			Set(SaudFire::Param::BurnRage, Saud->GetFire().bRage ? 1.f : 0.f);
 		}
 	}
 	Write(ESlot::BurnAge, SaudFire::Param::BurnAge, Age);
@@ -563,27 +579,15 @@ void USaudLookSubsystem::WriteShock()
 	}
 	if (Age >= 0.f)
 	{
-		// The blow's direction on the screen: half a metre along it,
-		// projected, less the contact; the aspect applied and Y down, as
-		// the material measures. Straight at the camera (or unknown) it
-		// is the screen's right, and the fan is wide enough not to care.
-		float DirX = 1.f, DirY = 0.f;
-		float AX = 0.f, AY = 0.f, ADepth = 0.f, AScale = 0.f;
-		const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
-		int32 W = 0, H = 0;
-		if (PC)
+		float DirX = 0.f, DirY = 0.f;
+		WayOnScreen(At, ShockDir, X, Y, Scale, DirX, DirY);
+		if (SaudAnime::bAnimeStyle)
 		{
-			PC->GetViewportSize(W, H);
-		}
-		if (!ShockDir.IsNearlyZero() && H > 0 && Project(At + ShockDir * 50.f, AX, AY, ADepth, AScale))
-		{
-			const FVector2D D((AX - X) * static_cast<float>(W) / static_cast<float>(H), AY - Y);
-			if (D.SizeSquared() > 1e-8)
-			{
-				const FVector2D N = D.GetSafeNormal();
-				DirX = static_cast<float>(N.X);
-				DirY = static_cast<float>(N.Y);
-			}
+			// the flat fan wants a whole direction: straight at the camera (or
+			// unknown) it is the screen's right
+			const float Len = FMath::Sqrt(DirX * DirX + DirY * DirY);
+			DirX = Len > 0.05f ? DirX / Len : 1.f;
+			DirY = Len > 0.05f ? DirY / Len : 0.f;
 		}
 		// The ground under him: his capsule's foot. Off the screen, the
 		// contact's own place stands in (the ring is then simply round it).
@@ -609,6 +613,29 @@ void USaudLookSubsystem::WriteShock()
 		Write(ESlot::ShockFootY, SaudAnime::Param::ShockFootY, FY);
 	}
 	Write(ESlot::ShockAge, SaudAnime::Param::ShockAge, Age);
+}
+
+void USaudLookSubsystem::WayOnScreen(const FVector& At, const FVector& Way, float X, float Y, float Scale, float& OutX, float& OutY) const
+{
+	// Half a metre along it, projected, less its start; the aspect applied
+	// and Y down, as the material measures. (Not through Project: the far end
+	// may lie off the picture and still say which way.)
+	constexpr float Cm = 50.f;
+	OutX = OutY = 0.f;
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	int32 W = 0, H = 0;
+	if (PC)
+	{
+		PC->GetViewportSize(W, H);
+	}
+	FVector2D To;
+	if (Way.IsNearlyZero() || W <= 0 || H <= 0 || !PC->ProjectWorldLocationToScreen(At + Way * Cm, To, true))
+	{
+		return;
+	}
+	const float Aspect = static_cast<float>(W) / static_cast<float>(H);
+	SaudAnime::ScreenWay((static_cast<float>(To.X) / static_cast<float>(W) - X) * Aspect, static_cast<float>(To.Y) / static_cast<float>(H) - Y,
+	                     Cm, SaudFire::CmPerFigurePx, Scale, OutX, OutY);
 }
 
 void USaudLookSubsystem::WriteMark()

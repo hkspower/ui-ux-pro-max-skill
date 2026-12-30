@@ -78,7 +78,7 @@ def frames_of(path, rig):
 def timeline(saud, victim):
     """One entry a video frame: (saud pose, victim pose, place, blows).
     `place` is DT_Pairs' row (where the man hit stands for this move);
-    `blows` the (tier, age in frames) of every blow still on the screen."""
+    `blows` the (tier, age in frames, move) of every blow still on the screen."""
     pairs = rows()
     guard = frames_of(saud_clip("Guard"), saud)
     vguard = frames_of(street_clip("Guard"), victim)
@@ -92,7 +92,7 @@ def timeline(saud, victim):
         for i in range(lead):
             out.append((guard[i % len(guard)], vguard[i % len(vguard)], row, ()))
         for i in range(max(len(a), len(v))):
-            blows = tuple((TIER[n], i - c) for c, n in zip(contacts, names) if c <= i)
+            blows = tuple((TIER[n], i - c, n) for c, n in zip(contacts, names) if c <= i)
             out.append((a[min(i, len(a) - 1)], v[min(i, len(v) - 1)], row, blows[-1:]))
     for i in range(10):
         out.append((guard[i % len(guard)], out[-1][1], out[-1][2], ()))
@@ -144,7 +144,7 @@ def passes(got, saud, victim, blows):
     curve -- no anime passes -- its depth in cm, and each blow's shock."""
     return dict(pic=(AP.AL.to_display(got["Image"][..., :3] * EXPOSURE) * 65535.0).astype("uint16"),
                 depth=(got["Depth"][..., 0] * 100.0).astype("float32"),
-                blows=json.dumps([AP.shock_of(victim, saud, tier=tier, age=age / FPS) for tier, age in blows]))
+                blows=json.dumps([AP.shock_of(victim, saud, tier=tier, age=age / FPS, row=row) for tier, age, row in blows]))
 
 
 def shown(p):
@@ -305,7 +305,7 @@ def stills(out, only):
             place(saud, victim, row, at, yaw)
             got, e = AP.render_scene(camera=cam, size=(1280, 720), samples=32, groups=False)
             keep(os.path.join(out, "level-%s.png" % name),
-                 passes(got, saud, victim, ((TIER[row["Blows"].split()[0]], 2),)))
+                 passes(got, saud, victim, ((TIER[row["Blows"].split()[0]], 2, row["Blows"].split()[0]),)))
             print("level %s (%s)" % (name, move), flush=True)
 
 

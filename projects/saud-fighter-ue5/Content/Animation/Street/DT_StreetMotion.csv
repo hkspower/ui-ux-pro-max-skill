@@ -54,3 +54,6 @@ A_Street_Pair_Saud_Knee,Street,,A_Street_Pair_Saud_Knee.fbx,0.467,14,4,,false,fa
 A_Street_Pair_Saud_Special,Street,,A_Street_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Street_Pair_Saud_Combo_Jab_Cross,Street,,A_Street_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Street_Pair_Saud_Combo_Jab_Cross_Hook,Street,,A_Street_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook
+A_Street_Block_Hit_Light,Street,,A_Street_Block_Hit_Light.fbx,0.200,6,-1,,false,false,Block,,
+A_Street_Block_Hit_Heavy,Street,,A_Street_Block_Hit_Heavy.fbx,0.300,9,-1,,false,false,Block,,
+A_Street_Parried,Street,,A_Street_Parried.fbx,0.460,14,-1,,false,false,Hit,,

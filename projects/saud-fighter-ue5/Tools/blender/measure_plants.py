@@ -17,7 +17,8 @@ DOWN on a frame when its ball is within BallDown of where that man's ball
 sits in his own guard, and FLAT when its ankle is within AnkleDown of where
 his ankle sits there too (the heel on the floor). One-frame flickers are
 smoothed out (a contact or a lift shorter than two frames is the frames
-either side's).
+either side's), and a walk's foot is down only once it has stopped coming in
+(landed(), 2026-12-23).
 
 THE REFERENCE. Not the importer's rest pose: for an armature-only FBX that is
 the clip's own first frame (ik_sheet.py found this the hard way). Each set's
@@ -66,6 +67,7 @@ import csv
 import json
 import math
 import os
+import statistics
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +85,7 @@ BallDown = 1.5
 AnkleDown = 1.5
 SAUD_LEG = 88.2
 MIN_RUN = 2           # frames: a contact or a lift shorter than this is noise
+LANDED = 0.8          # of the loop's own speed: a landing ball slower than this is still coming in
 
 
 def engine(v):
@@ -168,27 +171,66 @@ def classify(frames, rest, scale):
     return marks
 
 
+def distinct(frames, seconds):
+    """A loop's own frames: one less in the island's n + 1 keying, whose last frame is the first again."""
+    n = len(frames)
+    return n - 1 if n == round(seconds * FPS) + 1 else n
+
+
+def steps_of(frames, marks, n):
+    """Every step of a planted ball to the loop's next frame, cm a second."""
+    v = []
+    for s in ("l", "r"):
+        for f in range(n):
+            g = (f + 1) % n
+            if marks[s][f] != "." and marks[s][g] != ".":
+                a, b = frames[f]["ball_" + s], frames[g]["ball_" + s]
+                v.append(((b[0] - a[0]) * FPS, (b[1] - a[1]) * FPS))
+    return v
+
+
+def landed(frames, marks, seconds):
+    """A walking loop's marks without the frames a foot is still coming in on
+    (2026-12-23). A ball comes under BallDown a frame before it stops: AL-SAQR's,
+    AL-WAHSH's and ZAYOS's runs forward and back had it down at half the
+    speed of its stance. The game takes hold of a foot on its first down
+    frame, so that foot was held 5 to 8 cm short of where the clip puts it
+    for the whole stance; and that one slow step read the loop's speed up to
+    6 % low. A foot is down from the frame it goes at LANDED of the loop's
+    speed (the middle of its planted steps), along the loop's way."""
+    n = distinct(frames, seconds)
+    v = steps_of(frames, marks, n)
+    if not v:
+        return marks
+    mx, my = statistics.median(p[0] for p in v), statistics.median(p[1] for p in v)
+    speed = math.hypot(mx, my)
+    if speed <= 20.0:
+        return marks                    # a guard's sway is not a walk
+    out = {}
+    for s in ("l", "r"):
+        m = list(marks[s][:n])
+        for f in [i for i in range(n) if marks[s][i] != "." and marks[s][i - 1 if i else n - 1] == "."]:
+            while m[f] != ".":
+                a, b = frames[f]["ball_" + s], frames[(f + 1) % n]["ball_" + s]
+                if ((b[0] - a[0]) * mx + (b[1] - a[1]) * my) * FPS >= LANDED * speed * speed:
+                    break
+                m[f] = "."
+                f = (f + 1) % n
+        out[s] = "".join(m) + (m[0] if n < len(frames) else "")
+    return out
+
+
 def stride_speed(frames, marks, seconds, loop):
     """How fast a planted ball travels back under a looping walk: the clip's
     own ground speed, cm/s, along whichever way it travels. Zero for a clip
     that does not loop, or whose planted balls do not travel (a guard)."""
     if not loop:
         return 0.0
-    dt = 1.0 / FPS
-    v = []
-    n = len(frames)
-    if n == round(seconds * FPS) + 1:
-        n -= 1                      # the island's n + 1 keying: the last frame is the first again
-    for s in ("l", "r"):
-        for f in range(n):
-            g = (f + 1) % n
-            if marks[s][f] != "." and marks[s][g] != ".":
-                a, b = frames[f]["ball_" + s], frames[g]["ball_" + s]
-                v.append((b[0] - a[0], b[1] - a[1]))
+    v = steps_of(frames, marks, distinct(frames, seconds))
     if not v:
         return 0.0
-    mx = sum(p[0] for p in v) / len(v) / dt
-    my = sum(p[1] for p in v) / len(v) / dt
+    mx = sum(p[0] for p in v) / len(v)
+    my = sum(p[1] for p in v) / len(v)
     speed = math.hypot(mx, my)
     return speed if speed > 20.0 else 0.0   # a guard's sway is not a walk
 
@@ -221,6 +263,8 @@ def measure(rows):
                 here = {k: min(f[k][2] for f in fr) for k in ("ankle_l", "ankle_r", "ball_l", "ball_r")}
             marks = classify(fr, here, scale)
             loop = r["bLoop"].strip().lower() == "true"
+            if loop:
+                marks = landed(fr, marks, float(r["Seconds"]))
             clips.append(dict(name=r["Name"], seconds=float(r["Seconds"]), frames=n, loop=loop,
                               stride=stride_speed(fr, marks, float(r["Seconds"]), loop),
                               l=marks["l"], r=marks["r"], scale=scale))

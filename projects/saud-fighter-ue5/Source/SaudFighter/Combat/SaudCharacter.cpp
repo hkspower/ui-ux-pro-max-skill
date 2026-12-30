@@ -195,12 +195,19 @@ void ASaudCharacter::OnAttackStarted(const FAttackDef& Attack)
 
 float ASaudCharacter::GetAttackReachBonus(const FAttackDef& Attack) const
 {
-	return (bAttackBurning && State == EFighterState::Attack) ? SaudFire::ReachCm : 0.f;
+	return IsAttackBurning() ? SaudFire::ReachCm : 0.f;
 }
 
 float ASaudCharacter::GetAttackKnockbackBonus(const FAttackDef& Attack) const
 {
-	return (bAttackBurning && State == EFighterState::Attack) ? SaudFire::PushCm : 0.f;
+	return IsAttackBurning() ? SaudFire::PushCm : 0.f;
+}
+
+FName ASaudCharacter::GetHitSound(const FAttackDef& Attack) const
+{
+	// "Hit_Heavy with a burst of fire over it", made for it and never played
+	// until 2026-12-23
+	return IsAttackBurning() ? FName(TEXT("Hawk_Hit")) : Super::GetHitSound(Attack);
 }
 
 float ASaudCharacter::GetBlockCostMultiplier(bool bPush) const
@@ -734,7 +741,7 @@ void ASaudCharacter::OnHitLanded(AFighterBase* Victim, const FHitResultData& Hit
 		Fire.Burn();
 		if (USaudLookSubsystem* Look = USaudLookSubsystem::Get(this))
 		{
-			Look->OnBurn(Victim);
+			Look->OnBurn(Victim, Hit);
 		}
 	}
 	else
@@ -745,6 +752,16 @@ void ASaudCharacter::OnHitLanded(AFighterBase* Victim, const FHitResultData& Hit
 	if (Hit.bBlocked || Hit.Damage <= 0.f)
 	{
 		return;
+	}
+
+	// The rage finisher lands with a blast of its own (2026-12-23), thrown
+	// through the man as a burning punch's fire is. The realistic style's.
+	if (!SaudAnime::bAnimeStyle && GetCurrentAttackRow() == FName(TEXT("Special")) && Fire.Blast())
+	{
+		if (USaudLookSubsystem* Look = USaudLookSubsystem::Get(this))
+		{
+			Look->OnBlast(Victim, Hit);
+		}
 	}
 
 	Rage = FMath::Clamp(Rage + Hit.Damage * 0.85f, 0.f, SaudGameplay::RageMax);

@@ -1,81 +1,65 @@
-"""SAUD — Kuwait Fighter :: master the sound effects
+"""SAUD — Kuwait Fighter :: master the 39 sound effects
 ==============================================================================
-The recordings were fine and their preparation was not.
+Asked 2026-12-22 as "improve game master sound", settled as the full master.
 
-Every clip is 48 kHz, 16-bit and unclipped, which is the right format. But
-they came out of generation at whatever level they came out at, and nothing
-ever levelled them: peaks ran from 0.002 to 0.85, a factor of four hundred.
-Six cues were effectively silent — UI_Tap at -54 dBFS, the sound a menu makes
-when you press it; Weapon_Hit, Dash_Leap, Land, Exit_Travel, UI_Denied. A KO,
-the loudest moment in a fight, peaked 14 dB under a footstep.
+Until then (2026-09-17) every clip was set to the same *peak* and the Volume
+column was a guess on top. A peak does not say how loud a sound is, and set
+beside the fight music it showed: the talent sound stood 13 dB over it and the
+crate 10, the light hit 1 dB *under* it, a block 5 under, the knockout level
+with it. And some of it was mostly sound that nobody hears: eight clips
+were 5 to 80 % rumble under 25 Hz, which moves a speaker and gives nothing
+back, and the finisher was one low note under 75 Hz, silent on a television.
 
-The `Lead` column is *not* a defect, and this tool was written believing it
-was. It is the one number in the sound table the *game* depends on rather
-than the mix: `AFighterBase::StartAttack` schedules a swing at
-`startup - lead` so the swish peaks on the first active frame. A first pass
-here measured lead as the first sample reaching a tenth of the peak and
-concluded that twenty-six of forty rows were wrong by up to 489 ms. They were
-not. A tenth of the peak finds where a whoosh's *wind-up* begins, and the
-column holds where the sound *lands* — measured, as `Content/Audio/README.md`
-says, off a 5 ms RMS envelope. Measured that way the committed values agree to
-within two or three milliseconds nearly everywhere. Writing the onsets back
-would have set `Whoosh_Heavy` to 0.001 s and landed every heavy swing's swish
-99 ms after the punch.
+So the level is a plan now, in one place, and it is measured:
 
-So this measures Lead the way the table does, reports any row that disagrees,
-and **does not write the table at all**. Retiming the swings is not what
-"master the audio" means, and a tool that rewrites a data table as a side
-effect is one truncation away from taking rows out of it — which this one did,
-on its first run, to the four music rows.
+  PLAN      how loud each cue is at the speakers, in LUFS: ITU-R BS.1770
+            weighting, the loudest 200 ms, both speakers, every volume at
+            full. The fight music is -19.7 on the same scale. A 200 ms window,
+            because a hit is over before the usual 400 ms has filled.
+  the file  peaks at -1 dBFS, so no cue alone can clip a speaker.
+  Volume    in DT_Sounds.csv is what is left between the two. This tool prints
+            it and fails when the table disagrees; it never writes the table.
+            (An earlier version did, and lost the music rows.)
 
-So it does three things, all of them to the audio and none of them to the
-data:
+A clip is only touched when a measurement says so, and only for what it says:
 
-  * takes the DC offset out of each channel, which is free headroom and a
-    click on playback;
-  * peak-normalises each clip to -1 dBFS, so the *file* carries the headroom
-    and the *table* carries the mix — a cue's loudness is now the Volume
-    column and nothing else;
-  * fades 2 ms in and 8 ms out where a clip starts or ends on a hot sample,
-    which is a click on every play.
+  rumble    more than 5 % of its energy under 25 Hz: cut under 35 Hz. The
+            filter has no phase, so nothing moves in time, and each end is
+            continued past the cut, so a clip that starts in the middle of a
+            wave does not turn into a click. The usual filter raised the
+            knockdown's peak 6 dB; this one, 1.3. No higher than 35: at 40 the
+            heavy swing loses its swell and is heard 33 ms sooner.
+  small     a television or a laptop plays nothing much under 150 Hz. A clip
+            that loses more than 7 dB there is no use on one. The finisher gets
+            overtones that follow its own note (VOICE): the ear hears the low
+            note in them. The light swing loses its 65 Hz thump instead: it is
+            meant to be air.
+  reach     a mono clip can be raised to Volume 1.41 (each speaker then gets
+            the file as it is), a stereo one to 1. A hit that is still under
+            the plan there has its peaks rounded off (press), the way a drum
+            is, until it is not: the knockout, by 5.4 dB.
+  start     a clip whose first sample is already loud clicks: it fades in over
+            2 ms. The finisher's overtones start at full strength.
+  end       a clip cut off while it was still sounding fades over its last
+            30 ms.
 
-None of those moves a transient: gain is uniform, so where a clip peaks is
-where it peaked, and the `Lead` values stay true across a mastering pass. The
-fades touch 2 and 8 ms of the ends, which is why the check re-measures Lead
-afterwards rather than assuming it.
+UI_Back had nothing in it but rumble round 25 Hz. Its row asks for "UI_Tap, lower",
+so that is what it is made from.
 
-Order matters and cost a bug: fading after levelling pulls the peak back down
-whenever the loudest sample sits inside the ramp, so the level is set, the
-edges are faded, and then the level is set again exactly. Levels and onsets
-are read off the loudest channel per frame, not off a mono downmix — a
-downmix of a stereo clip whose sides differ reads quieter than the file is,
-which is what made a first run report a dozen clips as unmastered when they
-were already at -1 dBFS.
-
-It does not touch the music. Those four loops were cut to measured seams and
-levelled against each other, and peak-normalising a loop is the wrong
-operation on one anyway.
-
-It cannot make a recording *sound* better. Nobody here has heard any of these
-— there is no audio output in the environment they were made in — so what is
-improved is what can be measured, and that is said plainly rather than dressed
-up as a remaster. Note that levelling is gain and gain is not free: a clip
-lifted 50 dB brings whatever was under it up 50 dB too, and the `gain` column
-says exactly how far each one was moved.
+A clip that passes is left alone, byte for byte, so a second run changes
+nothing. The clips before this pass are in git at 51fdbd1. The music is not
+this tool's (master_music.py).
 
 RUN IT from the Unreal project root:
 
-    python3 Tools/audio/master.py              # master the clips in place
-    python3 Tools/audio/master.py --check      # measure only; fails if unmastered
-    python3 Tools/audio/master.py --unity      # mirror into the frozen Unity port too
-    python3 Tools/audio/master.py --quiet      # no table, just the verdict
+    python3 Tools/audio/master.py            # master what needs it, in place
+    python3 Tools/audio/master.py --check    # measure only; fails if anything is off
+    python3 Tools/audio/master.py --bite     # break each rule and see it caught
+    python3 Tools/audio/master.py --unity    # mirror into the frozen Unity port too
 
-Unreal only, since 2026-09-19. The clips used to be mirrored into the Unity
-port's Resources so the two builds could not disagree about what a punch
-sounds like; that port is frozen now (see ../CLAUDE.md) and writing into it
-on every run only makes diffs in a tree nobody develops. `--unity` mirrors
-them anyway, for the day it is unfrozen. `DT_Sounds.csv` is hand-authored and
-stays that way; nothing here writes it.
+Nobody has heard any of it: there is no audio output where it was made. What
+is better is what can be measured, and Tools/audio/mix.py measures it in a
+whole fight.
 ==============================================================================
 """
 
@@ -83,9 +67,10 @@ import csv
 import glob
 import math
 import os
-import struct
 import sys
 import wave
+
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -93,282 +78,439 @@ UNITY = os.path.abspath(os.path.join(PROJECT, "..", "ahmed-fighter-unity",
                                      "Assets", "Resources", "Audio"))
 AUDIO = os.path.join(PROJECT, "Content", "Audio")
 TABLE = os.path.join(PROJECT, "Content", "Data", "DT_Sounds.csv")
+SR = 48000
 
-# -1 dBFS. Not 0: a sample at full scale can still overshoot once an engine
-# resamples or encodes it, and a fighting game plays a lot of these at once.
-TARGET_PEAK = 0.891
-# Where a clip's transient is: the middle of its loudest 5 ms, which is how
-# the clips were cut on 2026-09-09 and therefore what the Lead column already
-# holds. Not the first sample over a threshold -- that finds where a whoosh
-# starts winding up, and a swing scheduled off it lands late by the length of
-# its own wind-up.
-TRANSIENT_WINDOW = 0.005
-# Lead is quoted to the millisecond and two measurements of the same clip sit
-# a millisecond or two apart, so only a bigger gap than this is worth a word.
+# ---------------------------------------------------------------- the plan
+# LUFS at the speakers. In a fight the order is the point: knockout, knockdown,
+# heavy, light, block, miss, step. And it has to be the order on a television
+# too, which plays none of a heavy hit's bass: that costs it 4 dB there and the
+# light one nothing, so the light one sits 5 under it and not 2.
+PLAN = {
+    "Rage": -9.5, "KO": -11.5, "Hawk_Hit": -11.8, "Hit_Knockdown": -12.0,
+    "Hit_Heavy": -12.7, "Weapon_Hit": -13.5,
+    "Parry": -15.5, "Hit_Light": -17.5, "Block": -18.5,
+    "Weapon_Swing": -20.0, "Whoosh_Heavy": -20.5, "Whoosh_Light": -22.5,
+    "Footstep": -28.5,
+    "Boss_Enrage": -12.0, "Hawk_Ignite": -16.5, "Weapon_Break": -16.0,
+    "Weapon_Pickup": -18.0, "Dash_Leap": -18.5, "Dash": -20.0, "Land": -21.0,
+    "Wave_Start": -13.5, "Wave_Clear": -15.0,
+    "Gate_Break": -13.5, "Gate_Strike": -15.5, "Gate_Open": -20.0,
+    "Crate_Break": -15.5, "Pickup_Rage": -16.5, "Pickup_Health": -18.0,
+    "Exit_Sealed": -16.0, "Exit_Travel": -18.0,
+    "Talent_Found": -12.5, "Stage_Clear": -12.5, "Stage_Fail": -14.0,
+    "Level_Up": -15.0, "Exp_Cache": -17.0, "Upgrade_Bought": -17.0,
+    "UI_Denied": -19.5, "UI_Tap": -21.5, "UI_Back": -22.5,
+}
+PLAN_TOLERANCE = 0.5            # dB the table may sit off it
+REACH_SHORT = 0.1               # dB a clip may fall short of it at its loudest
+
+# Config/DefaultGame.ini's bus volumes, and what one side gets of a mono sound:
+# DefaultEngine.ini pins MonoChannelUpmixMethod to EqualPower for this.
+BUS = {"Effects": 1.0, "Interface": 0.9, "Music": 0.8}
+MONO = math.sqrt(0.5)
+
+PEAK = 0.891                    # -1 dBFS: room for what a resampler adds
+RUMBLE_HZ, RUMBLE_SHARE, RUMBLE_CUT = 25.0, 0.05, 35.0
+SMALL_HZ, SMALL_LOSS = 150.0, 7.0
+START_DB, START_FADE = -35.0, 0.002
+END_DB, END_FADE = -40.0, 0.030
+SWING_CUT = 100.0               # Whoosh_Light
+BACK_SPEED = 18.0 / 25.0        # UI_Back: UI_Tap at 0.72 of its speed
+# The finisher's overtones: how loud each multiple of its note is, and whether
+# it starts upright (0) or upside down (1). All upright they would make the
+# peak 2.4 times what it was; like this, 1.15 times.
+VOICE = {2: (0.45, 0.0), 3: (0.32, 1.0), 4: (0.23, 1.0), 5: (0.16, 0.0),
+         6: (0.115, 1.0), 7: (0.08, 0.0), 8: (0.06, 1.0)}
+VOICE_TOP = 120.0
+# The swings the fighters start early by their Lead, so the swish meets the
+# first active frame (AFighterBase::StartAttack).
+SWINGS = ("Whoosh_Light", "Whoosh_Heavy")
 LEAD_TOLERANCE = 0.010
-# Edges that are not silent click. These are short enough to be inaudible on
-# anything but the click itself.
-FADE_IN = 0.002
-FADE_OUT = 0.008
-HOT_EDGE = 0.01
 
 
-# ------------------------------------------------------------------- audio
+def db(v):
+    return 20.0 * np.log10(np.maximum(v, 1e-9))
+
+
+def lin(d):
+    return 10.0 ** (d / 20.0)
+
+
+# ------------------------------------------------------------------- files
 
 def read(path):
-    w = wave.open(path, "rb")
-    channels, width, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
-    raw = w.readframes(frames)
-    w.close()
-    if width != 2:
-        raise ValueError("%s is %d-bit; this expects 16" % (path, width * 8))
-    samples = list(struct.unpack("<%dh" % (len(raw) // 2), raw))
-    return samples, channels, rate
+    """(frames, channels), +-1."""
+    with wave.open(path, "rb") as w:
+        if w.getsampwidth() != 2 or w.getframerate() != SR:
+            raise ValueError("%s is not 48 kHz, 16-bit" % path)
+        raw = np.frombuffer(w.readframes(w.getnframes()), "<i2")
+        return raw.astype(np.float64).reshape(-1, w.getnchannels()) / 32768.0
 
 
-def write(path, samples, channels, rate):
-    w = wave.open(path, "wb")
-    w.setnchannels(channels)
-    w.setsampwidth(2)
-    w.setframerate(rate)
-    w.writeframes(struct.pack("<%dh" % len(samples), *samples))
-    w.close()
+def whole(x):
+    """What a 16-bit file keeps of it."""
+    return np.clip(np.round(x * 32768.0), -32768, 32767)
 
 
-def envelope(samples, channels):
-    """The loudest channel, frame by frame.
-
-    Not a mono downmix: a sound that is loud on one side and quiet on the
-    other reads quiet in a downmix, and the *file* is as loud as its loudest
-    sample. Levels, edges and onsets are all properties of the signal, not of
-    which side it happens to be louder on."""
-    if channels == 1:
-        return [abs(x) for x in samples]
-    frames = len(samples) // channels
-    return [max(abs(samples[f * channels + c]) for c in range(channels))
-            for f in range(frames)]
-
-
-def transient(env, rate):
-    """The middle of the loudest 5 ms: where the sound lands.
-
-    A hit's transient and its peak are the same sample, so on those this is
-    just the peak. On a whoosh, which ramps in, it is the swish rather than
-    the start of the ramp -- which is the whole reason the column is not a
-    threshold crossing."""
-    span = min(len(env), max(1, int(TRANSIENT_WINDOW * rate)))
-    step = max(1, span // 2)
-    best, at = -1.0, 0
-    for i in range(0, max(1, len(env) - span + 1), step):
-        energy = sum(float(x) * x for x in env[i:i + span])
-        if energy > best:
-            best, at = energy, i
-    return (at + span * 0.5) / rate
-
-
-def measure(samples, channels, rate):
-    env = envelope(samples, channels)
-    peak = (max(env) / 32768.0) if env else 0.0
-    # DC per channel, worst side: removing one number from both sides of a
-    # stereo clip leaves each of them off-centre.
-    dc = 0.0
-    for c in range(channels):
-        col = samples[c::channels]
-        if col:
-            side = sum(col) / len(col) / 32768.0
-            if abs(side) > abs(dc):
-                dc = side
-    if peak <= 0.0:
-        return dict(peak=0.0, dc=dc, lead=0.0, first=0.0, last=0.0,
-                    secs=len(env) / rate)
-    return dict(peak=peak, dc=dc, lead=transient(env, rate),
-                first=env[0] / 32768.0, last=env[-1] / 32768.0,
-                secs=len(env) / rate)
-
-
-def master(samples, channels, rate):
-    """DC out, level up, edges faded, DC out again, level set again."""
-    n = len(samples)
-    if n == 0:
-        return samples
-
-    # 1. DC offset, one side at a time.
-    work = decentre([float(x) for x in samples], channels)
-
-    # 2. Peak to -1 dBFS. Up as readily as down: a clip that came out quiet
-    #    is the bug this is here to fix.
-    work = level(work)
-
-    # 3. Edges. Only where they are hot, so an attack that starts at full
-    #    scale on the first sample -- which a hit legitimately can -- is not
-    #    softened for nothing.
-    env = envelope(work, channels)
-    if env:
-        if env[0] / 32768.0 > HOT_EDGE:
-            ramp(work, channels, rate, FADE_IN, at_start=True)
-        if env[-1] / 32768.0 > HOT_EDGE:
-            ramp(work, channels, rate, FADE_OUT, at_start=False)
-        # 4. A ramp is a window, and windowing a 90 ms click moves its mean:
-        #    UI_Tap came out of step 3 sitting 4.5e-3 off centre having gone
-        #    in centred. So centre it again -- the shift is far under the
-        #    threshold that made the edge worth fading, so this does not put
-        #    the click back -- and then set the level exactly, because a fade
-        #    over the loudest sample (a hit whose crack is its first frame)
-        #    takes the level back off.
-        work = level(decentre(work, channels))
-
-    return [int(max(-32768, min(32767, round(x)))) for x in work]
-
-
-def decentre(work, channels):
-    """Mean off each channel separately. One number taken off both sides of a
-    stereo clip leaves each of them off-centre, which is the bug this had."""
-    n = len(work)
-    for c in range(channels):
-        col = work[c::channels]
-        offset = sum(col) / float(len(col))
-        for i in range(c, n, channels):
-            work[i] -= offset
-    return work
-
-
-def level(work):
-    peak = max((abs(x) for x in work), default=0.0) or 1.0
-    gain = (TARGET_PEAK * 32768.0) / peak
-    return [x * gain for x in work]
-
-
-def ramp(work, channels, rate, seconds, at_start):
-    frames = max(1, int(seconds * rate))
-    total = len(work) // channels
-    frames = min(frames, total)
-    for f in range(frames):
-        k = (f / frames) if at_start else ((frames - f) / frames)
-        index = f if at_start else (total - frames + f)
-        for c in range(channels):
-            work[index * channels + c] *= k
-
-
-# ------------------------------------------------------------------- table
-
-def clips():
-    """Every sound effect, and where its twin lives in the Unity port. The
-    music is deliberately not here."""
-    found = []
-    for path in sorted(glob.glob(os.path.join(AUDIO, "**", "S_*.wav"), recursive=True)):
-        found.append((path, os.path.join(UNITY, os.path.relpath(path, AUDIO))))
-    return found
+def write(path, x):
+    with wave.open(path, "wb") as w:
+        w.setnchannels(x.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(whole(x).astype("<i2").tobytes())
 
 
 def rows():
-    """The table, with one long-standing typo forgiven.
-
-    `Music_Boss`'s description -- "ZAYOS in the cellar, AL-SAQR, AL-WAHSH" --
-    was written with its commas and without its quotes, so it parses as
-    twelve fields rather than ten and the surplus lands under a `None` key.
-    Nobody noticed because Description is the one column no code reads. It
-    matters here only because writing the table back with that key in it
-    throws, and the first run of this tool threw *after* truncating the file
-    and took the four music rows with it. So: put the description back
-    together, and let the writer quote it properly on the way out."""
     with open(TABLE, newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fields = reader.fieldnames
-        data = []
-        for r in reader:
-            spill = r.pop(None, None)
-            if spill:
-                r["Description"] = ",".join([r["Description"]] + list(spill))
-            data.append(r)
-        return fields, data
+        return {r["Name"]: r for r in csv.DictReader(f)}
 
 
-def cue_of(path, data):
-    """The row whose clip this is. The table names an engine asset path; the
-    file's stem is the last part of it."""
-    stem = os.path.splitext(os.path.basename(path))[0]
-    for r in data:
-        if r["Sound"].split(".")[-1].split("/")[-1] == stem:
-            return r
-    return None
+def path_of(row):
+    return os.path.join(PROJECT, "Content",
+                        row["Sound"].split(".")[0].replace("/Game/", "") + ".wav")
+
+
+# ----------------------------------------------------------------- hearing
+
+def spectrum_size(n):
+    return 1 << int(math.ceil(math.log2(n)))
+
+
+def filtered(x, response, room=SR // 2):
+    """x through a filter given as its response at each frequency."""
+    n = spectrum_size(len(x) + room)
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    return np.fft.irfft(np.fft.rfft(x, n, axis=0) * response(f)[:, None],
+                        n, axis=0)[:len(x)]
+
+
+def _biquad(b, a):
+    def response(f):
+        z = np.exp(-2j * np.pi * f / SR)
+        return ((b[0] + b[1] * z + b[2] * z * z)
+                / (1.0 + a[0] * z + a[1] * z * z))
+    return response
+
+
+_SHELF = _biquad((1.53512485958697, -2.69169618940638, 1.19839281085285),
+                 (-1.69065929318241, 0.73248077421585))
+_HIGH = _biquad((1.0, -2.0, 1.0), (-1.99004745483398, 0.99007225036621))
+
+
+def weighted(x):
+    """BS.1770 K-weighting at 48 kHz: roughly how the ear weighs it."""
+    return filtered(x, lambda f: _SHELF(f) * _HIGH(f))
+
+
+def loudness(x, window=0.2):
+    """LUFS of the loudest `window` of what reaches the two speakers."""
+    quiet = np.zeros((int(0.45 * SR), x.shape[1]))
+    power = np.r_[0.0, np.cumsum((weighted(np.vstack([quiet, x, quiet])) ** 2).sum(1))]
+    n = int(window * SR)
+    return -0.691 + 10.0 * math.log10(max((power[n:] - power[:-n]).max() / n, 1e-12))
+
+
+def heard_at(x):
+    """Seconds to the middle of the 5 ms the ear hears loudest."""
+    n = int(0.005 * SR)
+    lead = np.zeros((SR // 5, x.shape[1]))
+    power = (weighted(np.vstack([lead, x, lead])) ** 2).sum(1)
+    return (np.convolve(power, np.ones(n), "valid").argmax() + n / 2.0) / SR - 0.2
+
+
+def speakers(x):
+    return x if x.shape[1] == 2 else np.repeat(x, 2, axis=1) * MONO
+
+
+def small_speaker(x):
+    """A television or a laptop: 24 dB an octave off under 150 Hz."""
+    def response(f):
+        s, out = 1j * f / SMALL_HZ, 1.0
+        for q in (0.5412, 1.3066):
+            out = out * s * s / (s * s + s / q + 1.0)
+        return out
+    return filtered(x, response)
+
+
+def rumble(x):
+    """The share of a clip's energy that is under 25 Hz."""
+    n = max(1 << 17, spectrum_size(len(x)))
+    power = (np.abs(np.fft.rfft(x - x.mean(0), n, axis=0)) ** 2).sum(1)
+    return power[np.fft.rfftfreq(n, 1.0 / SR) < RUMBLE_HZ].sum() / max(power.sum(), 1e-12)
+
+
+def start_level(x):
+    """The first sample against the clip's peak, dB."""
+    return float(db(np.abs(x[0]).max() / max(np.abs(x).max(), 1e-9)))
+
+
+def end_level(x):
+    """The last 5 ms against the clip's peak, dB."""
+    tail = x[-int(0.005 * SR):]
+    return float(db(math.sqrt((tail ** 2).mean()) / max(np.abs(x).max(), 1e-9)))
+
+
+# -------------------------------------------------------------------- work
+
+def still(x, response):
+    """A filter that moves nothing in time, over a clip cut out of a longer
+    sound: each end is turned about its own last sample and carried on for a
+    quarter of a second, so the filter never meets an edge."""
+    p = min(len(x) - 1, SR // 4)
+    y = np.concatenate([2 * x[:1] - x[p:0:-1], x, 2 * x[-1:] - x[-2:-p - 2:-1]])
+    r = min(p, SR // 20)
+    ramp = (0.5 - 0.5 * np.cos(np.pi * np.arange(r) / r))[:, None]
+    y[:r] *= ramp
+    y[-r:] *= ramp[::-1]
+    return filtered(y, response, SR)[p:p + len(x)]
+
+
+def low_cut(x, hz):
+    return still(x, lambda f: 1.0 / np.sqrt(1.0 + (hz / np.maximum(f, 1e-3)) ** 8))
+
+
+def voice(x):
+    """Overtones on a single low note, each following the note's own pitch and
+    swell. They fade before the note does, as a real one's would."""
+    low = still(x, lambda f: 1.0 / np.sqrt(1.0 + (f / VOICE_TOP) ** 8))
+    n = spectrum_size(len(x) + SR)
+    out = x.copy()
+    for c in range(x.shape[1]):
+        full = np.fft.fft(low[:, c], n)
+        full[1:n // 2] *= 2.0
+        full[n // 2 + 1:] = 0.0
+        note = np.fft.ifft(full)[:len(x)]
+        swell, turn = np.abs(note), np.unwrap(np.angle(note))
+        for k, (level, start) in VOICE.items():
+            fade = (swell / swell.max()) ** (0.5 * (k - 1))
+            out[:, c] += level * swell * fade * np.cos(k * turn + start * np.pi)
+    return out
+
+
+def press(x, d):
+    """x raised by d dB and its peaks rounded off into the same ceiling: what
+    is under half of it stays straight. Done at four times the rate, so what
+    the bend adds does not fold back down."""
+    n = len(x) + 4800
+    n += n % 2
+    up = np.zeros((2 * n + 1, x.shape[1]), complex)
+    up[:n // 2 + 1] = np.fft.rfft(x * lin(d) / PEAK, n, axis=0)
+    y = np.fft.irfft(up * 4.0, 4 * n, axis=0)
+    a = np.abs(y)
+    y = np.sign(y) * np.where(a < 0.5, a, 0.5 + 0.5 * np.tanh((a - 0.5) / 0.5))
+    return np.fft.irfft(np.fft.rfft(y, axis=0)[:n // 2 + 1] / 4.0, n, axis=0)[:len(x)] * PEAK
+
+
+def fade_start(x):
+    n = int(START_FADE * SR)
+    y = x.copy()
+    y[:n] *= (0.5 - 0.5 * np.cos(np.pi * np.arange(n) / n))[:, None]
+    return y
+
+
+def fade_end(x):
+    n = min(int(END_FADE * SR), len(x) // 5)
+    y = x.copy()
+    y[-n:] *= (0.5 + 0.5 * np.cos(np.pi * (np.arange(n) + 1) / n))[:, None]
+    return y
+
+
+def slower(x, speed):
+    """x played at `speed`: lower and longer by the same amount."""
+    n = len(x) + 4800
+    n -= n % 18
+    m = int(round(n / speed))
+    spec = np.fft.rfft(np.vstack([x, np.zeros((4800, x.shape[1]))])[:n], axis=0)
+    up = np.zeros((m // 2 + 1, x.shape[1]), complex)
+    up[:len(spec)] = spec
+    return np.fft.irfft(up * (m / n), m, axis=0)[:int(len(x) / speed)]
+
+
+def level(x):
+    return x / max(np.abs(x).max(), 1e-9) * PEAK
+
+
+# ------------------------------------------------------------------- rules
+
+def loudest_volume(row, x):
+    """The most Volume a clip can take and still peak at -1 dBFS a speaker."""
+    return 1.0 / (BUS[row["Bus"]] * (1.0 if x.shape[1] == 2 else MONO))
+
+
+def wanted_volume(name, row, x):
+    return lin(PLAN[name] - loudness(speakers(x))) / BUS[row["Bus"]]
+
+
+def small_loss(x):
+    s = speakers(x)
+    return loudness(s) - loudness(small_speaker(s))
+
+
+def faults(name, row, x):
+    """What is wrong with a clip, as {rule: words}. Nothing: leave it be."""
+    out = {}
+    peak = float(db(np.abs(x).max()) - db(PEAK))
+    if abs(peak) > 0.1:
+        out["peak"] = "peaks %+.1f dB off -1 dBFS" % peak
+    if np.abs(x.mean(0)).max() > 0.001:
+        out["centre"] = "sits %.4f off centre" % np.abs(x.mean(0)).max()
+    share = rumble(x)
+    if share > RUMBLE_SHARE:
+        out["rumble"] = "%.0f %% of it is under %.0f Hz" % (100 * share, RUMBLE_HZ)
+    lost = small_loss(x)
+    if lost > SMALL_LOSS:
+        out["small"] = "a small speaker loses %.1f dB of it" % lost
+    short = PLAN[name] - loudness(speakers(x)) - db(loudest_volume(row, x) * BUS[row["Bus"]])
+    if short > REACH_SHORT:
+        out["reach"] = "%.1f dB under the plan at the most Volume it can take" % short
+    start = start_level(x)
+    if start > START_DB:
+        out["start"] = "starts on a step, %.0f dB under its peak" % -start
+    end = end_level(x)
+    if end > END_DB:
+        out["end"] = "cut off at %.0f dB, not faded" % end
+    return out
+
+
+def off_table(name, row, x):
+    """What the table has wrong about a clip."""
+    out = {}
+    volume = float(row["Volume"])
+    off = float(db(volume / wanted_volume(name, row, x)))
+    if abs(off) > PLAN_TOLERANCE:
+        out["volume"] = "Volume %.2f is %+.1f dB off the plan: it wants %.2f" % (
+            volume, off, wanted_volume(name, row, x))
+    if volume > loudest_volume(row, x) * 1.005:
+        out["loud"] = "Volume %.2f clips a speaker by itself" % volume
+    if name in SWINGS and abs(heard_at(x) - float(row["Lead"])) > LEAD_TOLERANCE:
+        out["lead"] = "heard at %.3f s, Lead says %.3f" % (heard_at(x), float(row["Lead"]))
+    return out
+
+
+def master(name, row, x, tap):
+    """x put right, and what was done to it. tap: UI_Tap, for UI_Back."""
+    wrong, did = faults(name, row, x), []
+    if not wrong:
+        return x, did
+    if name == "UI_Back" and ("rumble" in wrong or "small" in wrong):
+        x = slower(tap, BACK_SPEED)
+        did.append("made from UI_Tap, lower")
+        wrong = faults(name, row, level(x))
+    x = x - x.mean(0)
+    if name == "Whoosh_Light" and "small" in wrong:
+        x = low_cut(x, SWING_CUT)
+        did.append("cut under %.0f Hz" % SWING_CUT)
+    elif "rumble" in wrong or (name == "Rage" and "small" in wrong):
+        x = low_cut(x, RUMBLE_CUT)
+        did.append("cut under %.0f Hz" % RUMBLE_CUT)
+    if name == "Rage" and "small" in wrong:
+        x = voice(x)
+        did.append("overtones")
+    if start_level(x) > START_DB:
+        x = fade_start(x)
+        did.append("start faded")
+    if end_level(x) > END_DB:
+        x = fade_end(x)
+        did.append("end faded")
+    x = level(x - x.mean(0))
+    most = db(loudest_volume(row, x) * BUS[row["Bus"]])
+    if loudness(speakers(x)) + most < PLAN[name] - REACH_SHORT:
+        lo, hi = 0.0, 12.0
+        for _ in range(14):
+            d = 0.5 * (lo + hi)
+            y = level(press(x, d))
+            lo, hi = (d, hi) if loudness(speakers(y)) + most < PLAN[name] else (lo, d)
+        x = y
+        did.append("peaks rounded %.1f dB" % d)
+    if not did:
+        did.append("level")
+    return whole(x) / 32768.0, did
 
 
 # -------------------------------------------------------------------- main
 
+def bite():
+    """Each rule broken once, on a clip that passes it. Nothing is written."""
+    table = rows()
+    clips = {n: read(path_of(table[n])) for n in
+             ("Hit_Heavy", "Rage", "Whoosh_Heavy", "KO", "Boss_Enrage")}
+    t = np.arange(SR * 3)[:, None] / SR
+    heavy, rage, swing = clips["Hit_Heavy"], clips["Rage"], clips["Whoosh_Heavy"]
+    thin = level(clips["KO"] * np.where(np.abs(clips["KO"]) > 0.4, 1.0, 0.4))
+    late = np.vstack([np.zeros((int(0.02 * SR), 1)), swing])
+    louder = dict(table["Hit_Heavy"], Volume="1.00")
+    clipping = dict(table["Boss_Enrage"], Volume="1.40")
+    cases = [
+        ("peak", "Hit_Heavy", table["Hit_Heavy"], heavy * 0.5),
+        ("centre", "Hit_Heavy", table["Hit_Heavy"], heavy * 0.9 + 0.02),
+        ("rumble", "Hit_Heavy", table["Hit_Heavy"],
+         level(heavy + 0.4 * np.sin(2 * np.pi * 18.0 * t[:len(heavy)]))),
+        ("small", "Rage", table["Rage"],
+         level(still(rage, lambda f: 1.0 / np.sqrt(1.0 + (f / 70.0) ** 8)))),
+        ("reach", "KO", table["KO"], thin),
+        ("start", "Hit_Heavy", table["Hit_Heavy"], heavy[np.abs(heavy).max(1).argmax():]),
+        ("end", "Boss_Enrage", table["Boss_Enrage"], clips["Boss_Enrage"][:int(0.3 * SR)]),
+        ("volume", "Hit_Heavy", louder, heavy),
+        ("loud", "Boss_Enrage", clipping, clips["Boss_Enrage"]),
+        ("lead", "Whoosh_Heavy", table["Whoosh_Heavy"], late),
+    ]
+    caught = 0
+    for rule, name, row, x in cases:
+        whole_row = {**faults(name, table[name], clips[name]),
+                     **off_table(name, table[name], clips[name])}
+        found = {**faults(name, row, x), **off_table(name, row, x)}
+        ok = rule in found and rule not in whole_row
+        caught += ok
+        print("  %-7s %s: %s" % ("caught" if ok else "MISSED", rule,
+                                 found.get(rule, "nothing said")))
+    print("%d of %d sabotages caught" % (caught, len(cases)))
+    return 0 if caught == len(cases) else 1
+
+
 def main():
-    check = "--check" in sys.argv
-    quiet = "--quiet" in sys.argv
-    mirror = "--unity" in sys.argv
-    _, data = rows()
-    found = clips()
-
+    if "--bite" in sys.argv:
+        return bite()
+    check, quiet = "--check" in sys.argv, "--quiet" in sys.argv
+    table, bad, changed = rows(), [], 0
+    cues = [n for n, r in table.items() if r["Bus"] != "Music"]
+    missing = set(cues) ^ set(PLAN)
+    if missing:
+        bad.append("in the plan or in the table, not both: %s" % ", ".join(sorted(missing)))
+    files = {os.path.realpath(path_of(table[n])) for n in cues}
+    for p in glob.glob(os.path.join(AUDIO, "**", "S_*.wav"), recursive=True):
+        if os.path.realpath(p) not in files:
+            bad.append("%s has no row" % os.path.relpath(p, AUDIO))
     if not quiet:
-        print("%-16s %8s %8s %7s   %9s %9s   %6s %6s" %
-              ("cue", "peak", "->", "gain", "dc", "->", "lead", "meas"))
-    changed, problems, drifted, most_gain = 0, [], [], 0.0
-
-    for path, twin in found:
-        samples, channels, rate = read(path)
-        before = measure(samples, channels, rate)
-        # Checking means measuring what is on disk. Mastering a clip again and
-        # comparing that to the table only ever tells you whether the tool
-        # agrees with itself.
-        fixed = samples if check else master(samples, channels, rate)
-        after = before if check else measure(fixed, channels, rate)
-
-        row = cue_of(path, data)
-        name = row["Name"] if row else os.path.basename(path)
-        table_lead = float(row["Lead"]) if row else 0.0
-        measured = round(after["lead"], 3)
-        if abs(table_lead - measured) > LEAD_TOLERANCE:
-            drifted.append("%s: Lead says %.3f s, the loudest 5 ms is at %.3f s"
-                           % (name, table_lead, measured))
-
-        moved = (abs(before["peak"] - after["peak"]) > 0.005
-                 or abs(before["dc"]) > 1e-4)
-        if moved:
-            changed += 1
-        gain_db = (20.0 * math.log10(after["peak"] / before["peak"])
-                   if before["peak"] > 0 and after["peak"] > 0 and not check else 0.0)
-        most_gain = max(most_gain, gain_db)
-        if not quiet and moved:
-            print("%-16s %8.3f %8.3f %+6.1f   %9.5f %9.5f   %6.3f %6.3f" %
-                  (name, before["peak"], after["peak"], gain_db,
-                   before["dc"], after["dc"], table_lead, measured))
-
-        if check:
-            if abs(after["peak"] - TARGET_PEAK) > 0.01:
-                problems.append("%s peaks at %.3f, not -1 dBFS" % (name, after["peak"]))
-            if abs(after["dc"]) > 0.001:
-                problems.append("%s sits %.4f off centre" % (name, after["dc"]))
-            continue
-
-        write(path, fixed, channels, rate)
-        if mirror:
-            os.makedirs(os.path.dirname(twin), exist_ok=True)
-            write(twin, fixed, channels, rate)
-
+        print("%-15s %6s  %6s %6s  %s" % ("cue", "plan", "Volume", "wants", ""))
+    # UI_Tap before UI_Back, which is made from it.
+    tap = None
+    for name in sorted((n for n in cues if n in PLAN), key=lambda n: n != "UI_Tap"):
+        row, did = table[name], []
+        x = read(path_of(row))
+        if not check:
+            y, did = master(name, row, x, tap)
+            if did:
+                write(path_of(row), y)
+                changed += 1
+                x = y
+            if "--unity" in sys.argv:
+                twin = os.path.join(UNITY, os.path.relpath(path_of(row), AUDIO))
+                os.makedirs(os.path.dirname(twin), exist_ok=True)
+                write(twin, x)
+        if name == "UI_Tap":
+            tap = x
+        wrong = {**faults(name, row, x), **off_table(name, row, x)}
+        bad += ["%s: %s" % (name, w) for w in wrong.values()]
+        if not quiet:
+            print("%-15s %6.1f  %6s %6.2f  %s" % (name, PLAN[name], row["Volume"],
+                                                 wanted_volume(name, row, x), ", ".join(did)))
     print()
-    if drifted:
-        print("Lead is not this tool's to set -- these are for a person to look")
-        print("at, and two of them are a cue with two bangs in it:")
-        for d in drifted:
-            print("  " + d)
-        print()
-    if check:
-        for p in problems:
-            print("  " + p)
-        print("%d clips, %d not mastered" % (len(found), len(problems)))
-        return 1 if problems else 0
-
-    print("%d clips mastered to -1 dBFS, DC removed, edges faded; %d moved."
-          % (len(found), changed))
-    print("Loudest lift %+.0f dB -- whatever was under that clip came up with it." % most_gain)
-    print("Unreal written%s. DT_Sounds.csv untouched: Lead still measures true."
-          % (" and mirrored into the frozen Unity port" if mirror else
-             "; Unity not touched (--unity mirrors it)"))
-    print("Nothing here has been listened to: what is fixed is what can be measured.")
-    return 0
+    for b in bad:
+        print("  " + b)
+    if not check:
+        print("%d of %d clips changed" % (changed, len(cues)))
+    print("%d effects, %s" % (len(cues), "all on the plan" if not bad else "%d faults" % len(bad)))
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

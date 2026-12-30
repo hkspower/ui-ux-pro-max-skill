@@ -53,9 +53,9 @@ struct FHitResultData;
  * round the screen's edge, a flash at the gate. Their ages run in real time
  * and Saud and the gate are projected each tick, as the fire's fist is. And
  * a heavy blow of Saud's that lands leaves a thin cerise trail along the path
- * his striking limb took (SystemFx::FTrail): the limb's tip is recorded
- * through every heavy swing of his and the last 0.12 s of it taken when the
- * blow lands.
+ * his striking limb took (SystemFx::FTrail), and a burning punch one of fire
+ * (2026-12-23): the limb's tip is recorded through every such swing of his
+ * and the last 0.12 s of it taken when the blow lands.
  *
  * If the assets are not there (the editor script has not been run), it
  * logs once and does nothing: the game is exactly the game without it.
@@ -71,11 +71,15 @@ public:
 	/** A blow landed on Victim: parried, blocked or clean, as Hit says. */
 	void OnBlow(const AFighterBase* Victim, const FHitResultData& Hit, bool bHeavy);
 
-	/** A burning HAWK FIST punch landed on Victim: the burst is drawn on
-	    him for as long as ASaudCharacter's SaudFire::FState says, and the
-	    impact frame that same blow started (OnBlow runs first, in the same
-	    call) goes ember. */
-	void OnBurn(const AFighterBase* Victim);
+	/** A burning HAWK FIST punch landed on Victim: the burst is drawn where
+	    it landed on him (Hit), thrown the way the punch was going, for as
+	    long as ASaudCharacter's SaudFire::FState says, and the impact frame
+	    that same blow started (OnBlow runs first, in the same call) goes
+	    ember. */
+	void OnBurn(const AFighterBase* Victim, const FHitResultData& Hit);
+	/** The rage finisher's blast (2026-12-23): where it goes off and which
+	    way it is thrown, as a burning punch's fire. */
+	void OnBlast(const AFighterBase* Victim, const FHitResultData& Hit);
 
 	/** The System spoke (the windows track, SaudSystemSubsystem): the picture
 	    shows Fx. Where is what it happened at -- the gate for GateOpened (no
@@ -124,8 +128,12 @@ private:
 	    followed while they last. */
 	TWeakObjectPtr<const AFighterBase> Victim;
 
-	/** Who the last burning punch landed on: the burst is drawn on him. */
+	/** Who the last burning punch landed on, where on him and which way it
+	    was going: the burst is drawn there and thrown that way (2026-12-23; it
+	    stood at his middle). */
 	TWeakObjectPtr<const AFighterBase> Burned;
+	FVector BurnOffset = FVector::ZeroVector;
+	FVector BurnDir = FVector::ZeroVector;
 
 	/** Who the last mark was made on, and where on him the blow landed
 	    (Hit.ImpactPoint less his location): the mark follows him. */
@@ -133,8 +141,8 @@ private:
 	FVector MarkOffset = FVector::ZeroVector;
 
 	/** The shock (2026-12-22): who the blow landed on, where on him, and
-	    which way it was travelling on the ground (unit, or zero): the
-	    sparks are thrown along it and the ground's ring is under his feet. */
+	    which way it was going there (unit, or zero): the sparks are thrown
+	    along it and the ground's dust is under his feet. */
 	TWeakObjectPtr<const AFighterBase> ShockVictim;
 	FVector ShockOffset = FVector::ZeroVector;
 	FVector ShockDir = FVector::ZeroVector;
@@ -166,9 +174,12 @@ private:
 	    (SaudIKView.h), read from the motion instance's last feet. */
 	void WriteIKView(const ASaudCharacter* Saud);
 	void WriteMark();
-	/** The shock a clean blow throws: the contact, the blow's direction on
-	    the screen and the ground under the man hit, projected as the mark is. */
+	/** The shock a blow throws: the contact, the blow's direction on the
+	    screen and the ground under the man hit, projected as the mark is. */
 	void WriteShock();
+	/** Way, a direction in the world at At, as it lies on the screen there
+	    (SaudAnime::ScreenWay); X, Y and Scale are At's own, from Project. */
+	void WayOnScreen(const FVector& At, const FVector& Way, float X, float Y, float Scale, float& OutX, float& OutY) const;
 	/** Saud's aura and eyes: the level from his rage and the finisher, his
 	    middle and his eyes projected as the fire's fist is. */
 	void WritePower(const ASaudCharacter* Saud, float RealSeconds);

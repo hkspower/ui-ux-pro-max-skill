@@ -128,12 +128,12 @@ namespace SaudAnime
 		constexpr const SaudChar* MarkDepth = SAUD_TEXT("MarkDepth");
 		constexpr const SaudChar* MarkScale = SAUD_TEXT("MarkScale");
 		constexpr const SaudChar* MarkSeed = SAUD_TEXT("MarkSeed");
-		/** The shock (2026-12-22): what a clean blow throws -- its age in
-		    real seconds (< 0: none), its tier (SaudAnime::Shock), whether it
-		    is a burning punch's, where the contact is on the screen (0..1 of
-		    the viewport, Y down), the blow's direction there (unit, aspect
-		    applied), how deep and how big a figure pixel is, its seed, and
-		    the ground under the man hit. */
+		/** The shock (2026-12-22): what a blow throws -- its age in real
+		    seconds (< 0: none), its tier (SaudAnime::Shock), whether it is a
+		    burning punch's, where the contact is on the screen (0..1 of the
+		    viewport, Y down), the blow's direction there (ScreenWay: as long
+		    as it is side-on), how deep and how big a figure pixel is, its
+		    seed, and the ground under the man hit. */
 		constexpr const SaudChar* ShockAge = SAUD_TEXT("ShockAge");
 		constexpr const SaudChar* ShockTier = SAUD_TEXT("ShockTier");
 		constexpr const SaudChar* ShockEmber = SAUD_TEXT("ShockEmber");
@@ -191,6 +191,7 @@ namespace SaudAnime
 		constexpr const SaudChar* TrailAge = SAUD_TEXT("TrailAge");
 		constexpr const SaudChar* TrailDepth = SAUD_TEXT("TrailDepth");
 		constexpr const SaudChar* TrailScale = SAUD_TEXT("TrailScale");
+		constexpr const SaudChar* TrailBurn = SAUD_TEXT("TrailBurn");   // 1: a burning punch's, drawn as fire
 		constexpr const SaudChar* TrailX[6] = {SAUD_TEXT("TrailX0"), SAUD_TEXT("TrailX1"), SAUD_TEXT("TrailX2"),
 		                                       SAUD_TEXT("TrailX3"), SAUD_TEXT("TrailX4"), SAUD_TEXT("TrailX5")};
 		constexpr const SaudChar* TrailY[6] = {SAUD_TEXT("TrailY0"), SAUD_TEXT("TrailY1"), SAUD_TEXT("TrailY2"),
@@ -248,24 +249,65 @@ namespace SaudAnime
 	    Heavy (a heavy hit or a knockdown): more of them and a ring. Super
 	    (the rage finisher, or a burning HAWK FIST punch): sparks all round,
 	    two rings, and a ring and dust on the ground under the man hit.
-	    Blocks and parries throw nothing: nothing landed. Its lengths are
-	    the look's (Tools/look/anime_look.py, SHOCK_S, checked). */
+	    Blocks and parries throw nothing in the anime style: nothing landed.
+	    In the realistic one (2026-12-23) a guard's stop throws a few pale
+	    sparks back off the guard, and a parry more of them and a ring of
+	    light. Its lengths are the look's (Tools/look/anime_look.py, SHOCK_S,
+	    and real_fx.py's LIFE; checked). */
 	namespace Shock
 	{
 		constexpr int None = 0;
 		constexpr int Light = 1;
 		constexpr int Heavy = 2;
 		constexpr int Super = 3;
+		constexpr int Block = 4;
+		constexpr int Parry = 5;
 		constexpr float LightSeconds = 0.25f;
 		constexpr float HeavySeconds = 0.42f;
 		constexpr float SuperSeconds = 0.75f;
+		constexpr float BlockSeconds = 0.24f;
+		constexpr float ParrySeconds = 0.40f;
 		/** How long a super hit's speed lines stay: longer than a knockdown's. */
 		constexpr float SuperSpeedSeconds = 0.60f;
 
 		inline float Seconds(int Tier)
 		{
-			return Tier >= Super ? SuperSeconds : (Tier == Heavy ? HeavySeconds : (Tier == Light ? LightSeconds : 0.f));
+			switch (Tier)
+			{
+			case Light: return LightSeconds;
+			case Heavy: return HeavySeconds;
+			case Super: return SuperSeconds;
+			case Block: return BlockSeconds;
+			case Parry: return ParrySeconds;
+			default:    return 0.f;
+			}
 		}
+
+		/** Its weight against another's: a guard's stop is a light hit's, a
+		    parry a super hit's -- the reversal is as big as anything landed. */
+		inline int Rank(int Tier)
+		{
+			return Tier == Block ? Light : (Tier == Parry ? Super : Tier);
+		}
+
+		/** Nothing landed: it was stopped. */
+		inline bool Stopped(int Tier)
+		{
+			return Tier == Block || Tier == Parry;
+		}
+	}
+
+	/** A direction in the world as it lies on the screen (2026-12-23). Dx, Dy:
+	    Cm of it projected, the aspect applied, Y down, in viewport heights;
+	    Scale: one of the browser's figure pixels there, CmPerPx centimetres of
+	    the world, the same way. What comes out points along it and is as long
+	    as it is side-on: 1 across the picture, 0 straight at the camera. */
+	inline void ScreenWay(float Dx, float Dy, float Cm, float CmPerPx, float Scale, float& OutX, float& OutY)
+	{
+		const float Whole = Cm / CmPerPx * Scale;
+		const float Long = FMath::Max(Whole, static_cast<float>(std::sqrt(Dx * Dx + Dy * Dy)));   // (nearer the camera than its start, it is a little longer)
+		OutX = Long > 1e-6f ? Dx / Long : 0.f;
+		OutY = Long > 1e-6f ? Dy / Long : 0.f;
 	}
 
 	/** What one blow asks of the picture. */
@@ -285,7 +327,8 @@ namespace SaudAnime
 	    is the reversal; no mark (nothing landed). Light hits and blocks:
 	    nothing, so the big ones stay big. The wound only when the man hit is
 	    the player (bVictimIsPlayer; defaulted so a caller that does not say
-	    never wounds). Every clean blow throws a shock by its tier; a super
+	    never wounds). Every clean blow throws a shock by its tier, and in the
+	    realistic look what a guard or a parry stopped its own; a super
 	    hit (bSuper: the rage finisher landing clean) is a knockdown's cut
 	    whatever it does to him, with longer speed lines and the full shock. */
 	inline FBlowLook ForBlow(bool bHeavy, bool bBlocked, bool bParried, bool bKnockdown,
@@ -296,10 +339,12 @@ namespace SaudAnime
 		{
 			L.Impact = {2.f * Frame, true, false, ETone::Bone};
 			L.SpeedSeconds = 0.30f;
+			L.ShockTier = bAnimeStyle ? Shock::None : Shock::Parry;
 			return L;
 		}
 		if (bBlocked)
 		{
+			L.ShockTier = bAnimeStyle ? Shock::None : Shock::Block;
 			return L;
 		}
 		if (bSuper)
@@ -362,7 +407,7 @@ namespace SaudAnime
 		{
 			// a smaller shock never replaces a bigger one still running: a
 			// jab after the finisher does not cut the finisher's rings off
-			if (L.ShockTier > Shock::None && (ShockAge() < 0.f || L.ShockTier >= ShockTier))
+			if (L.ShockTier > Shock::None && (ShockAge() < 0.f || Shock::Rank(L.ShockTier) >= Shock::Rank(ShockTier)))
 			{
 				ShockTier = L.ShockTier;
 				ShockElapsed = 0.f;
@@ -416,8 +461,9 @@ namespace SaudAnime
 				Impact.Tone = ETone::Ember;
 			}
 			// ... and the shock the same blow just threw is a super hit's, in
-			// the fire's colours. A blocked burning punch threw none.
-			if (ShockTier > Shock::None && ShockElapsed <= 0.f)
+			// the fire's colours. One that was stopped keeps its own: the
+			// burst on the guard is all its fire.
+			if (ShockTier > Shock::None && !Shock::Stopped(ShockTier) && ShockElapsed <= 0.f)
 			{
 				ShockTier = Shock::Super;
 				bShockEmber = true;
@@ -544,6 +590,15 @@ namespace SaudAnime
 		    bones): this far forward along the face, this far apart. */
 		constexpr float EyeForwardCm = 9.f;
 		constexpr float EyeApartCm = 6.4f;
+
+		/** How much of his eyes' light the camera sees (2026-12-23), by Facing:
+		    his face's direction along the line from him to the camera. All of
+		    it from in front, a glint from the side, none from behind. */
+		inline float EyesSeen(float Facing)
+		{
+			const float T = FMath::Clamp((Facing + 0.05f) / 0.35f, 0.f, 1.f);
+			return T * T * (3.f - 2.f * T);
+		}
 
 		inline float Target(bool bRageReady, bool bFinisher)
 		{
@@ -685,12 +740,12 @@ namespace SaudAnime
 			}
 		};
 
-		/** Which blows leave the trail: Saud's own heavy ones that were not
-		    parried (a parry takes the swing away) -- never a blow an enemy
-		    lands on him. */
-		inline bool TrailFor(bool bAttackerIsPlayer, bool bHeavy, bool bParried)
+		/** Which blows leave the trail: Saud's own heavy ones, and since
+		    2026-12-23 his burning punches, that were not parried (a parry takes
+		    the swing away) -- never a blow an enemy lands on him. */
+		inline bool TrailFor(bool bAttackerIsPlayer, bool bHeavy, bool bParried, bool bBurning = false)
 		{
-			return bAttackerIsPlayer && bHeavy && !bParried;
+			return bAttackerIsPlayer && (bHeavy || bBurning) && !bParried;
 		}
 
 		/** One place the striking limb's tip was, and when (real seconds). */
@@ -716,6 +771,7 @@ namespace SaudAnime
 			int Next = 0;
 			FVector Points[TrailPoints];
 			float Age = -1.f;
+			bool bFire = false;       // the one showing is a burning punch's
 
 			void Push(const FVector& P, float T)
 			{
@@ -757,9 +813,9 @@ namespace SaudAnime
 			}
 
 			/** A blow landed now: the last TrailSpanSeconds of the path become
-			    the trail. False -- and nothing drawn -- with under two samples
-			    or a limb that has not moved. */
-			bool Capture()
+			    the trail, a burning punch's of fire. False -- and nothing drawn --
+			    with under two samples or a limb that has not moved. */
+			bool Capture(bool bBurning = false)
 			{
 				if (Count < 2)
 				{
@@ -775,6 +831,7 @@ namespace SaudAnime
 					return false;
 				}
 				Age = 0.f;
+				bFire = bBurning;
 				return true;
 			}
 

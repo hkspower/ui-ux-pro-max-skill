@@ -713,7 +713,8 @@ static const EClip EveryClip[] = { EClip::Guard, EClip::WalkFwd, EClip::WalkBack
     EClip::GaitWalkSlow, EClip::GaitWalk, EClip::GaitWalkBrisk, EClip::GaitJog, EClip::GaitRun,
     EClip::WalkFwdLeft, EClip::WalkBackLeft, EClip::WalkBackRight, EClip::WalkFwdRight,
     EClip::RunFwd, EClip::RunFwdLeft, EClip::RunLeft, EClip::RunBackLeft, EClip::RunBack, EClip::RunBackRight, EClip::RunRight, EClip::RunFwdRight,
-    EClip::TurnL90, EClip::TurnR90, EClip::Turn180, EClip::Pivot180, EClip::Stand };
+    EClip::TurnL90, EClip::TurnR90, EClip::Turn180, EClip::Pivot180, EClip::Stand,
+    EClip::BlockHitLight, EClip::BlockHitHeavy, EClip::Parry, EClip::Parried };
 
 static std::vector<std::vector<std::string>> CsvRows(const char* Path)
 {
@@ -794,6 +795,159 @@ static void Cuts()
     Check(Restarts(EClip::HitLight, true) && Restarts(EClip::Attack, true) && Restarts(EClip::DashFwd, true) && Restarts(EClip::Victory, true)
           && !Restarts(EClip::Attack, false) && !Restarts(EClip::Guard, true) && !Restarts(EClip::WalkFwd, true) && !Restarts(EClip::Block, true),
           "a second hit, jab, dash or win starts from its first frame; a loop never restarts");
+}
+
+// ------------------------------------------------------------ the defence
+
+/** A clip's Seconds in a motion manifest, -1 if it has no row. */
+static float RowSeconds(const char* Csv, const std::string& Name)
+{
+    for (const auto& Col : CsvRows(Csv)) if (Col.size() > 4 && Col[0] == Name) return static_cast<float>(std::atof(Col[4].c_str()));
+    return -1.f;
+}
+
+static std::string SlurpText(const char* Path)
+{
+    std::string S; FILE* F = std::fopen(Path, "rb"); if (!F) return S;
+    char Buf[4096]; size_t N;
+    while ((N = std::fread(Buf, 1, sizeof Buf, F)) > 0) S.append(Buf, N);
+    std::fclose(F); return S;
+}
+
+/** The number written after `After`, the first time it comes after `From`. */
+static float NumberAfter(const std::string& S, const char* From, const char* After)
+{
+    const size_t A = S.find(From); if (A == std::string::npos) return -1.f;
+    const size_t B = S.find(After, A); if (B == std::string::npos) return -1.f;
+    return static_cast<float>(std::atof(S.c_str() + B + std::strlen(After)));
+}
+
+static void Defence()
+{
+    std::printf("DEFENCE  (a guard that gives under a blow, the parry, the man parried)\n");
+
+    // ---- which clip
+    {
+        FMotionInput M; M.bBlocking = true; M.BlockGive = 0.1f;
+        const bool Light = Pick(M) == EClip::BlockHitLight;
+        M.bBlockGiveHeavy = true; const bool Heavy = Pick(M) == EClip::BlockHitHeavy;
+        M.BlockGive = 0.f; const bool Back = Pick(M) == EClip::Block;
+        Check(Light && Heavy && Back, "a guard gives under the blow it stops, light or heavy, and is the Block again after");
+        M = FMotionInput(); M.BlockGive = 0.1f; M.bBlockGiveHeavy = true;
+        Check(Pick(M) == EClip::Guard, "a give shows nothing once the guard is down");
+    }
+    {
+        FMotionInput M; M.Parry = 0.2f; const bool Down = Pick(M) == EClip::Parry;
+        M.bBlocking = true; M.BlockGive = 0.1f; const bool Up = Pick(M) == EClip::Parry;
+        M.Speed = 300.f; const bool Stepping = Pick(M) == EClip::Parry;
+        Check(Down && Up && Stepping, "the parry he made plays out, guard up or down, standing or stepping");
+        M.State = SAttack; const bool Counter = Pick(M) == EClip::Attack;
+        M.State = SHit; M.LastBlow = BlowOf("Cross"); const bool Struck = Pick(M) == EClip::HitHeadStraight;
+        M.State = SDash; const bool Dash = KindOf(Pick(M)) == EKind::Dash;
+        Check(Counter && Struck && Dash, "his counter, a blow taken or a dash comes before the parry's clip");
+    }
+    {
+        FMotionInput M; M.State = SHit; M.bParried = true; M.bLastHitHeavy = true;
+        const bool Thrown = Pick(M) == EClip::Parried;
+        M.LastBlow = BlowOf("Hook"); const bool Still = Pick(M) == EClip::Parried;
+        M = FMotionInput(); M.State = SHit; M.bLastHitHeavy = true; const bool Blow = Pick(M) == EClip::HitHeavy;
+        M = FMotionInput(); M.bParried = true; const bool Stale = Pick(M) == EClip::Guard;
+        Check(Thrown && Still && Blow && Stale, "a man parried is thrown off his strike, not struck; out of the Hit the mark means nothing");
+    }
+
+    // ---- what the four clips are
+    const EClip Four[] = { EClip::BlockHitLight, EClip::BlockHitHeavy, EClip::Parry, EClip::Parried };
+    Check(std::strcmp(ClipSuffix(EClip::BlockHitLight), "Block_Hit_Light") == 0 && std::strcmp(ClipSuffix(EClip::BlockHitHeavy), "Block_Hit_Heavy") == 0
+          && std::strcmp(ClipSuffix(EClip::Parry), "Parry") == 0 && std::strcmp(ClipSuffix(EClip::Parried), "Parried") == 0, "the defence clips' names");
+    {
+        int Bad = 0;
+        for (EClip C : Four) if (Loops(C) || !Restarts(C, true) || Restarts(C, false) || KindOf(C) != EKind::Reel) ++Bad;
+        Check(Bad == 0, "each defence clip is a one-shot that answers a blow: a second blow starts it again");
+        int Slow = 0, Late = 0;
+        for (EClip C : Four) for (EClip A : EveryClip) for (bool R : { false, true })
+        {
+            if (CutBetween(A, C, R).Seconds >= 0.040f) ++Slow;
+            if (CutBetween(C, EClip::Block, R).Seconds > 0.10f || CutBetween(C, EClip::Attack, R).Seconds > 0.05f) ++Late;
+        }
+        Check(Slow == 0, "a give, a parry and a parried man cut in inside 40 ms, from any clip");
+        Check(Late == 0, "from any of them the Block is back inside 0.10 s and a counter is whole inside 0.05 s");
+    }
+    {
+        auto Is = [](const FClipChain& C, std::initializer_list<EClip> L)
+        {
+            if (C.Num != (int)L.size()) return false;
+            int I = 0; for (EClip E : L) if (C.Clip[I++] != E) return false;
+            return true;
+        };
+        Check(Is(FallbackChain(EClip::BlockHitHeavy, 0.f), { EClip::BlockHitHeavy, EClip::BlockHitLight, EClip::Block })
+              && Is(FallbackChain(EClip::BlockHitLight, 0.f), { EClip::BlockHitLight, EClip::Block })
+              && Is(FallbackChain(EClip::Parry, 0.f), { EClip::Parry, EClip::Block })
+              && Is(FallbackChain(EClip::Parried, 0.f), { EClip::Parried, EClip::HitHeavy }),
+              "a set without them: a heavy give is the light one, then the Block; no parry is the Block; a man parried reels as before");
+        Check(StandsInQuietly(EClip::BlockHitLight) && StandsInQuietly(EClip::BlockHitHeavy) && !StandsInQuietly(EClip::Parry)
+              && !StandsInQuietly(EClip::Parried) && !StandsInQuietly(EClip::Victory) && !StandsInQuietly(EClip::Block),
+              "only a give stands in quietly: a Block already playing plays on");
+    }
+
+    // ---- as long as the game shows them, and on disk for every man who can play them
+    Check(BlockGiveSeconds(false) == BlockGiveLight && BlockGiveSeconds(true) == BlockGiveHeavy && BlockGiveHeavy > BlockGiveLight + 0.05f,
+          "a heavy blow's give is the longer");
+    {
+        struct FSet { const char* Set; const char* Csv; bool bParries; bool bParried; };
+        const FSet Sets[] = { {"Saud", "Content/Animation/Saud/DT_SaudMotion.csv", true, false},
+                              {"Street", "Content/Animation/Street/DT_StreetMotion.csv", false, true},
+                              {"Boss", "Content/Animation/Bosses/DT_BossMotion.csv", false, true},
+                              {"Saqr", "Content/Animation/Bosses/DT_BossMotion.csv", false, true},
+                              {"Zayos", "Content/Animation/Bosses/DT_BossMotion.csv", false, true} };
+        int Missing = 0, Off = 0, Short = 0;
+        for (const FSet& S : Sets)
+        {
+            struct FWant { EClip C; float Seconds; bool bHas; };
+            const FWant Want[] = { {EClip::BlockHitLight, BlockGiveLight, true}, {EClip::BlockHitHeavy, BlockGiveHeavy, true},
+                                   {EClip::Parry, ParrySeconds, S.bParries}, {EClip::Parried, ParriedSeconds, S.bParried} };
+            for (const FWant& W : Want)
+            {
+                if (!W.bHas) continue;
+                const std::string Name = std::string("A_") + S.Set + "_" + ClipSuffix(W.C);
+                if (!OnDisk(OwnPath(S.Set, ClipSuffix(W.C)))) { ++Missing; std::printf("  missing %s.fbx\n", Name.c_str()); }
+                const float Len = RowSeconds(S.Csv, Name);
+                if (std::fabs(Len - W.Seconds) > 0.02f) { ++Off; std::printf("  %s is %.3f s in its manifest, the game shows it %.2f\n", Name.c_str(), Len, W.Seconds); }
+            }
+            if (S.bParried)
+            {
+                const float Heavy = RowSeconds(S.Csv, std::string("A_") + S.Set + "_Hit_Heavy");
+                if (!(Heavy > 0.f && ParriedSeconds > Heavy + 0.05f)) ++Short;
+            }
+        }
+        Check(Missing == 0, "every man who blocks has both gives, Saud his parry and every man he can parry a Parried, on disk");
+        Check(Off == 0, "each defence clip is as long as the game shows it (SaudFeel's seconds, to a frame)");
+        Check(Short == 0, "a man parried is held longer than his heavy hit's clip runs: he has his own");
+        // a creature blocks with no give of its own: its Block plays on
+        Check(Resolve("Monkey", "Block_Hit_Light").empty() && !Resolve("Monkey", "Block").empty()
+              && Resolve("Gorilla", "Block_Hit_Heavy").empty() && !Resolve("Gorilla", "Block").empty(),
+              "the Island's creatures have no give and do have the Block it stands in as");
+    }
+
+    // ---- the game's own lines: the timers are set where the blow is settled, and handed to the pick
+    {
+        const std::string Base = SlurpText("Source/SaudFighter/Combat/FighterBase.cpp"), Comp = SlurpText("Source/SaudFighter/Combat/SaudMotionComponent.cpp");
+        Check(Near(NumberAfter(Base, "// Perfect parry", "InvulnerableRemaining = "), ParrySeconds, 1e-3f),
+              "ParrySeconds is the time nothing can hit him after a parry (AFighterBase::ReceiveHit)");
+        Check(Near(NumberAfter(Base, "// Perfect parry", "Attacker->HitStunRemaining = "), ParriedSeconds, 1e-3f),
+              "ParriedSeconds is the stun a parry gives the attacker (AFighterBase::ReceiveHit)");
+        Check(Base.find("ParryShowRemaining = SaudFeel::ParrySeconds;") != std::string::npos
+              && Base.find("Attacker->bParriedReel     = true;") != std::string::npos
+              && Base.find("BlockGiveRemaining = SaudFeel::BlockGiveSeconds(Attack.bHeavy);") != std::string::npos
+              && Base.find("bBlockGiveHeavy = Attack.bHeavy;") != std::string::npos,
+              "a parry and a blocked blow start their clips where the blow is settled");
+        Check(Comp.find("In.BlockGive = Fighter->BlockGiveRemaining;") != std::string::npos && Comp.find("In.bBlockGiveHeavy = Fighter->bBlockGiveHeavy;") != std::string::npos
+              && Comp.find("In.Parry = Fighter->ParryShowRemaining;") != std::string::npos && Comp.find("In.bParried = Fighter->bParriedReel;") != std::string::npos,
+              "the motion component hands the give, the parry and the parried mark to the pick");
+        // a real blow, or a shove, is never shown as a parry's stagger
+        size_t Clears = 0;
+        for (size_t At = Base.find("bParriedReel = false;"); At != std::string::npos; At = Base.find("bParriedReel = false;", At + 1)) ++Clears;
+        Check(Clears >= 2, "a blow landed and a shove both clear the parried mark");
+    }
 }
 
 // ------------------------------------------- Saud's free walk and run
@@ -981,7 +1135,7 @@ static void BossThemes()
 
 int main()
 {
-    Blows(); Pad(); State(); Camera(); Flash(); Clips(); Loco360(); Cuts(); FreeGaits(); BossThemes();
+    Blows(); Pad(); State(); Camera(); Flash(); Clips(); Loco360(); Cuts(); Defence(); FreeGaits(); BossThemes();
     std::printf(Fails ? "\n%d FAILED\n" : "\nall feel checks passed\n", Fails);
     return Fails ? 1 : 0;
 }

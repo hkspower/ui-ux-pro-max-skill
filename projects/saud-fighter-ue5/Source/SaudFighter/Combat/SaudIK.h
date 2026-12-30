@@ -1329,6 +1329,50 @@ namespace SaudIK
 		return K.Limb;
 	}
 
+	/** Which way a strike's tip is going as it lands: forward, his right, up
+	    (unit), in the striker's own frame (2026-12-23). What the blow throws
+	    -- its sparks, HAWK FIST's fire -- is thrown that way; until then
+	    every blow's went to the screen's right. The jab and the cross go
+	    straight in, the hook round from its own side, the round kick across
+	    and up into the ribs, the knee up into the body, the spinning kick
+	    round and in; from the other side, the mirror of it. The Gorilla's
+	    Special is his fist brought down. Anything else goes straight in.
+
+	    Saud's own round kick and finisher (build_motion.py's ROUND_KICK and
+	    ROUND_FINISH, 2026-12-23) come across at rib height, hardly up at
+	    all: bRound's two rows are their clips' own last step into contact,
+	    measured (A_Saud_Kick 0.48, -0.83, 0.28; A_Saud_Special 0.56, -0.80,
+	    0.20). The other sets' kicks are as they were. */
+	inline FVector StrikeWay(const char* Row, const char* Set = nullptr)
+	{
+		const FStrike K = StrikeOf(Row, Set);
+		auto Is = [Row](const char* S)
+		{
+			int I = 0;
+			while (Row[I] && S[I] && Row[I] == S[I]) ++I;
+			return Row[I] == 0 && S[I] == 0;
+		};
+		auto SetIs = [Set](const char* S)
+		{
+			if (!Set) return false;
+			int I = 0;
+			while (Set[I] && S[I] && Set[I] == S[I]) ++I;
+			return Set[I] == 0 && S[I] == 0;
+		};
+		const float Across = K.Side == 'l' ? 1.f : -1.f;      // from the striking side, over to the other
+		const bool bRound = SetIs("Saud");
+		FVector W(1.f, 0.f, 0.f);
+		if (K.Limb == ELimb::None) return W;
+		if (Is("Hook"))                                      W = FVector(0.90f, 0.42f * Across, -0.08f);
+		else if (Is("Kick") && bRound)                       W = FVector(0.48f, 0.83f * Across, 0.28f);
+		else if (Is("Kick"))                                 W = FVector(0.55f, 0.45f * Across, 0.70f);
+		else if (Is("Knee"))                                 W = FVector(0.45f, 0.f, 0.90f);
+		else if (Is("Special") && K.Limb == ELimb::Leg && bRound) W = FVector(0.56f, 0.80f * Across, 0.20f);
+		else if (Is("Special") && K.Limb == ELimb::Leg)      W = FVector(0.45f, 0.75f * Across, 0.45f);
+		else if (Is("Special"))                              W = FVector(0.55f, 0.f, -0.84f);
+		return W.GetSafeNormal();
+	}
+
 	/** How much of the way to the man the striking limb is drawn, over the
 	    attack: in over the last LeadIn of the startup, whole on the first
 	    active frame, out over ContactLeadOut from there -- the clip's own
@@ -2429,24 +2473,61 @@ namespace SaudIK
 	    atan(v * yawrate / g) -- the angle at which the ground's push and his
 	    weight make the curve -- no further than LeanWalkMaxDeg at his walk
 	    tier's pace and under, LeanRunMaxDeg at his run, straight between; a
-	    start tips it forward and a stop back, atan(dv/dt / g), to
-	    LeanPitchMaxDeg; all of it eased (LeanOmega, a critically damped
+	    start tips it forward and a stop back, to LeanPitchMaxDeg (how far:
+	    LeanBodyOmega, below); all of it eased (LeanOmega, a critically damped
 	    spring: 95 % in 0.47 s), and held in the world's directions, so a
 	    body coming round under it does not swing it -- carried round with
 	    his way as it turns (CarryLean), so a steady curve's lean is whole
-	    and square to it, not trailing the turn. */
+	    and square to it, not trailing the turn. A cut back is no curve
+	    (LeanCarryMaxRate): his lean stays where it is and is eased over. */
 	constexpr float Gravity = 980.f;               // cm/s^2
 	constexpr float LeanWalkMaxDeg = 12.f;
 	constexpr float LeanRunMaxDeg = 20.f;
 	constexpr float LeanPitchMaxDeg = 6.f;
 	constexpr float LeanOmega = 10.f;
+	/** A start and a stop have weight (2026-12-23, "improve motion" /
+	    "improve moving"). The capsule is at his run in 0.06 s and stopped in
+	    less (FighterBase: 6000 cm/s^2 of acceleration, 4000 of braking and
+	    the ground's friction), and the pitch was read off the capsule's own
+	    change of speed, atan(dv/dt / g): all 6 degrees asked for, for the
+	    three or four frames the change lasts, of which the ease let 1.4
+	    through -- this file's own test said so ("a start to 341 cm/s in 4
+	    frames pitches him 1.44 forward") and asked only for more than 1.
+	    A body is not at its feet's speed the frame they are: it is carried
+	    up to it, and leans for as long as that takes. The pitch is read off
+	    how far a BODY velocity -- which follows the capsule's on a
+	    critically damped spring (LeanBodyOmega: 95 % of a change in 0.6 s)
+	    -- is behind it along his way: all of LeanPitchMaxDeg when it is
+	    LeanLagShare of his run behind, in proportion under that. So a start
+	    to his walk tips him less than a start to his run, a cut back the
+	    other way more than either, and a blow's push -- over in a few
+	    frames -- up to two degrees with it, then back as he catches himself
+	    (a lit hook's: 1.1 on AL-WAHSH, who is pushed about half as far, to
+	    3.5 on the slowest street man, whose run it is the most of).
+	    Forward while his feet are ahead of his body (a start: he drives it
+	    up to them), back while his body is ahead of his feet (a stop: he
+	    brakes it), as before. While the lean is off -- in the air, down,
+	    dashing -- and on the first frame anything is known of him, his
+	    body's speed IS the capsule's: nothing is owed when the lean comes
+	    on. */
+	constexpr float LeanBodyOmega = 8.f;
+	constexpr float LeanLagShare = 2.f / 3.f;
 	/** Under this he is standing: no curve is read from a heading that
 	    turns while he barely moves (SaudFeel::WalkThreshold). */
 	constexpr float LeanMinSpeed = 40.f;
+	/** A way that turns faster than this (rad/s) is not a curve he is
+	    running, it is a cut back or a blow's push, and his lean is not
+	    carried round with it: 341 cm/s round a 1 m circle is 3.4. Until
+	    2026-12-23 every turn was carried, and a capsule that goes from +41
+	    cm/s to -59 between two frames read as half a circle: with 3 to 4
+	    degrees of a start still on him, a cut back a quarter of a second
+	    after it turned him over from 3.8 forward to 3.5 back in one frame. */
+	constexpr float LeanCarryMaxRate = 10.f;
 
 	struct FLean
 	{
 		FEase Tilt[2];                         // world X and Y of the tilt, degrees toward that way
+		FEase Body[2];                         // world X and Y of his body's own velocity, cm/s (LeanBodyOmega)
 		FVector LastVelocity = FVector::ZeroVector;
 		bool bKnown = false;
 	};
@@ -2461,8 +2542,9 @@ namespace SaudIK
 	}
 
 	/** The lean he is asked for this frame, world, degrees: toward the
-	    curve's centre by its turn, along his way by his change of speed. */
-	inline FVector LeanWanted(const FVector& Velocity, const FVector& Last, float WalkSpeed, float RunSpeed, float Dt)
+	    curve's centre by its turn, along his way by how far his body (Body:
+	    its own velocity, FLean::Body) is behind his feet. */
+	inline FVector LeanWanted(const FVector& Velocity, const FVector& Last, const FVector& Body, float WalkSpeed, float RunSpeed, float Dt)
 	{
 		const FVector V(Velocity.X, Velocity.Y, 0.f), L(Last.X, Last.Y, 0.f);
 		const float Sp = static_cast<float>(V.Size()), Sl = static_cast<float>(L.Size());
@@ -2478,24 +2560,41 @@ namespace SaudIK
 			const FVector Centre = FVector::CrossProduct(FVector::UpVector, B) * (YawRate >= 0.f ? 1.0 : -1.0);
 			Out += Centre * Roll;
 		}
-		const FVector Way = Sp > 1.f ? V / Sp : (Sl > 1.f ? L / Sl : FVector::ZeroVector);
-		const float Pitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan((Sp - Sl) / Dt / Gravity)), -LeanPitchMaxDeg, LeanPitchMaxDeg);
+		// along his way: his feet ahead of his body tip him forward, his body
+		// ahead of his feet back. Stopped, his way is the way his body still goes.
+		const FVector Bd(Body.X, Body.Y, 0.f);
+		const float Sb = static_cast<float>(Bd.Size());
+		const FVector Way = Sp > 1.f ? V / Sp : (Sb > 1.f ? Bd / Sb : FVector::ZeroVector);
+		const float Behind = static_cast<float>(FVector::DotProduct(V - Bd, Way));
+		const float Pitch = LeanPitchMaxDeg * FMath::Clamp(Behind / (LeanLagShare * FMath::Max(RunSpeed, 1.f)), -1.f, 1.f);
 		Out += Way * Pitch;
 		return Out;
 	}
 
-	/** The eased lean carried round by the turn of his way this frame
-	    (radians, + toward his left), its speed too: a curve's lean turns with
-	    the curve. Under LeanMinSpeed his way has no turn to carry. */
-	inline void CarryLean(FLean& S, const FVector& Velocity)
+	/** Two eased numbers that are one world direction, turned about the
+	    vertical by the angle whose cosine and sine these are, speeds too. */
+	inline void TurnEased(FEase (&E)[2], float C, float Sn)
+	{
+		const float X = E[0].X, Y = E[1].X, VX = E[0].V, VY = E[1].V;
+		E[0].X = X * C - Y * Sn; E[1].X = X * Sn + Y * C;
+		E[0].V = VX * C - VY * Sn; E[1].V = VX * Sn + VY * C;
+	}
+
+	/** The eased lean, and his body's own velocity, carried round by the
+	    turn of his way this frame (radians, + toward his left): a curve's
+	    lean turns with the curve, and a body that goes round it with him is
+	    not behind him (left where it was, it pitched him 1.1 degrees forward
+	    for as long as he ran round 2 m, 3.6 round 1). Under LeanMinSpeed his
+	    way has no turn to carry; past LeanCarryMaxRate it is no curve. */
+	inline void CarryLean(FLean& S, const FVector& Velocity, float Dt)
 	{
 		const FVector V(Velocity.X, Velocity.Y, 0.f), L(S.LastVelocity.X, S.LastVelocity.Y, 0.f);
 		if (!S.bKnown || V.Size() <= LeanMinSpeed || L.Size() <= LeanMinSpeed) return;
 		const float Turn = FMath::Atan2(static_cast<float>(L.X * V.Y - L.Y * V.X), static_cast<float>(L.X * V.X + L.Y * V.Y));
+		if (FMath::Abs(Turn) > LeanCarryMaxRate * Dt) return;
 		const float C = FMath::Cos(Turn), Sn = FMath::Sin(Turn);
-		const float X = S.Tilt[0].X, Y = S.Tilt[1].X, VX = S.Tilt[0].V, VY = S.Tilt[1].V;
-		S.Tilt[0].X = X * C - Y * Sn; S.Tilt[1].X = X * Sn + Y * C;
-		S.Tilt[0].V = VX * C - VY * Sn; S.Tilt[1].V = VX * Sn + VY * C;
+		TurnEased(S.Tilt, C, Sn);
+		TurnEased(S.Body, C, Sn);
 	}
 
 	/** One frame of the lean; bOn: on the ground and standing up (the
@@ -2504,8 +2603,12 @@ namespace SaudIK
 	{
 		if (bTeleported) { const FLean Keep = S; S = FLean(); S.Tilt[0] = Keep.Tilt[0]; S.Tilt[1] = Keep.Tilt[1]; }
 		if (Dt <= 0.f) return;
-		CarryLean(S, Velocity);
-		const FVector Want = bOn && S.bKnown ? LeanWanted(Velocity, S.LastVelocity, WalkSpeed, RunSpeed, Dt) : FVector::ZeroVector;
+		CarryLean(S, Velocity, Dt);
+		// his body's own velocity: carried up to the capsule's while the lean
+		// is on; the capsule's itself while it is off, or nothing is known yet
+		if (bOn && S.bKnown) { S.Body[0].To(static_cast<float>(Velocity.X), LeanBodyOmega, Dt); S.Body[1].To(static_cast<float>(Velocity.Y), LeanBodyOmega, Dt); }
+		else { S.Body[0] = FEase(); S.Body[1] = FEase(); S.Body[0].X = static_cast<float>(Velocity.X); S.Body[1].X = static_cast<float>(Velocity.Y); }
+		const FVector Want = bOn && S.bKnown ? LeanWanted(Velocity, S.LastVelocity, FVector(S.Body[0].X, S.Body[1].X, 0.f), WalkSpeed, RunSpeed, Dt) : FVector::ZeroVector;
 		S.Tilt[0].To(static_cast<float>(Want.X), LeanOmega, Dt);
 		S.Tilt[1].To(static_cast<float>(Want.Y), LeanOmega, Dt);
 		S.LastVelocity = FVector(Velocity.X, Velocity.Y, 0.f);

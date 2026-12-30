@@ -1,6 +1,7 @@
 #include "Game/SaudAudioSubsystem.h"
 #include "Combat/SaudMenu.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Components/AudioComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -8,6 +9,7 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "SubmixEffects/AudioMixerSubmixEffectDynamicsProcessor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSaudAudio, Log, All);
 
@@ -31,6 +33,26 @@ void USaudAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		return;
 	}
 	UE_LOG(LogSaudAudio, Log, TEXT("Sound table loaded: %d cues."), Table->GetRowMap().Num());
+
+	// The core ticker's time is the platform's, so the dip runs through a
+	// freeze frame and a pause.
+	DipTicker = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &USaudAudioSubsystem::TickDip));
+}
+
+void USaudAudioSubsystem::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(DipTicker);
+	DipTicker.Reset();
+	if (Limiter)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(World, Limiter);
+		}
+		Limiter = nullptr;
+	}
+	Super::Deinitialize();
 }
 
 USaudAudioSubsystem* USaudAudioSubsystem::Get(const UObject* WorldContext)
@@ -124,6 +146,7 @@ void USaudAudioSubsystem::PlayResolved(FName Cue, const FSoundCueDef& Row, USoun
 		}
 	}
 	LastPlayed.Add(Cue, Now);
+	FitLimiter(World);
 
 	const float Volume = Row.Volume * GetBusVolume(Row.Bus) * ProfileLevel(Row.Bus);
 	const float Pitch  = FMath::FRandRange(FMath::Min(Row.PitchMin, Row.PitchMax),
@@ -137,6 +160,9 @@ void USaudAudioSubsystem::PlayResolved(FName Cue, const FSoundCueDef& Row, USoun
 	{
 		UGameplayStatics::PlaySound2D(World, Sound, Volume, Pitch);
 	}
+	// By the effects' own level: hits turned down must not pull the music
+	// down as far.
+	Dip.Hit(Row.MusicDip * ProfileLevel(Row.Bus), Row.Lead);
 }
 
 /* ---------------------------------------------------------------- music */
@@ -174,8 +200,8 @@ void USaudAudioSubsystem::PlayMusic(FName Cue)
 	// a level transition: a new world starts its own (BeginFight / the
 	// title). CreateSound2D under this marks it a UI sound, so it keeps
 	// playing while the game is paused.
-	Music = UGameplayStatics::SpawnSound2D(World, Sound, Row->Volume * GetBusVolume(ESoundBus::Music)
-	                                       * ProfileLevel(ESoundBus::Music), 1.f, 0.f,
+	FitLimiter(World);
+	Music = UGameplayStatics::SpawnSound2D(World, Sound, MusicGain(*Row), 1.f, 0.f,
 	                                       nullptr, false, false);
 	PlayingMusic = IsValid(Music) ? Cue : NAME_None;
 	if (IsValid(Music))
@@ -216,9 +242,56 @@ void USaudAudioSubsystem::RefreshMusic()
 	{
 		if (const FSoundCueDef* Row = Find(Wanted))
 		{
-			Music->SetVolumeMultiplier(Row->Volume * GetBusVolume(ESoundBus::Music) * ProfileLevel(ESoundBus::Music));
+			Music->SetVolumeMultiplier(MusicGain(*Row));
 		}
 	}
+}
+
+/* -------------------------------------------------------- the final mix */
+
+float USaudAudioSubsystem::MusicGain(const FSoundCueDef& Row) const
+{
+	return Row.Volume * GetBusVolume(ESoundBus::Music) * ProfileLevel(ESoundBus::Music)
+		* SaudMix::Gain(Dip.Db);
+}
+
+bool USaudAudioSubsystem::TickDip(float DeltaSeconds)
+{
+	const float Was = Dip.Db;
+	Dip.Tick(DeltaSeconds);
+	if (Dip.Db != Was && IsValid(Music))
+	{
+		if (const FSoundCueDef* Row = Find(PlayingMusic))
+		{
+			Music->SetVolumeMultiplier(MusicGain(*Row));
+		}
+	}
+	return true;		// again next frame
+}
+
+void USaudAudioSubsystem::FitLimiter(UWorld* World)
+{
+	if (Limiter || !World)
+	{
+		return;
+	}
+	FSubmixEffectDynamicsProcessorSettings S;
+	S.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
+	S.PeakMode        = ESubmixEffectDynamicsPeakMode::Peak;
+	// both sides together, or a hit on the left would pull the music right
+	S.LinkMode        = ESubmixEffectDynamicsChannelLinkMode::Peak;
+	S.ThresholdDb     = SaudMix::LimitThresholdDb;
+	S.KneeBandwidthDb = SaudMix::LimitKneeDb;
+	S.LookAheadMsec   = SaudMix::LimitLookAheadMs;
+	S.AttackTimeMsec  = SaudMix::LimitAttackMs;
+	S.ReleaseTimeMsec = SaudMix::LimitReleaseMs;
+	S.bAnalogMode     = false;		// its slower attack lets a peak through
+	Limiter = NewObject<USubmixEffectDynamicsProcessorPreset>(this);
+	// Settings is what the effect starts from, SetSettings what a running one
+	// is told.
+	Limiter->Settings = S;
+	Limiter->SetSettings(S);
+	UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(World, Limiter);
 }
 
 /* --------------------------------------------------------------- lookup */

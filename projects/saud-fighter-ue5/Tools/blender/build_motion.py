@@ -78,6 +78,8 @@ what would read them is left alone and named here instead.
 import sys, os, csv, math, json, time
 import motion_hits as H          # the hits; it reads this module back as H.B
 H.B = sys.modules[__name__]
+import motion_guard as G         # the defence (2026-12-23): a guard that gives, the parry, the man parried
+G.B, G.H = sys.modules[__name__], H
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -177,14 +179,13 @@ TORSO = ("spine_01", "spine_02", "spine_03", "neck_01", "head")
 # turn with the stride, the swing clears the runtime's plant band, the
 # sideways walk rises as the bound it is, and the dash leaves the floor --
 # and whose clips every new check in verify() is applied to. Saud alone:
-# every other set's walks are authored exactly as before and rebuild byte
-# for byte (the Street and boss walks lock their knees the same way; "every
-# other man keeps what he has").
+# every other set's walks were left as they were, their knees locked straight
+# on every stride, until 2026-12-23 (MEN_STEPS, held by men_steps_check).
 STEPS_SETS = {"mma"}
 # The stances whose stepping knees go over to knee_track_pole and whose
-# planted knees are held over their toes (knee_toe_check): Saud's, and the
-# three bosses' (2026-10-03). Their walks are otherwise authored as before.
-KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "peekaboo", "heavy"}
+# planted knees are held over their toes (knee_toe_check): Saud's, the three
+# bosses' (2026-10-03) and the street men's (2026-12-23) -- every man's now.
+KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "peekaboo", "heavy", "boxer"}
 
 
 # Each boss's own strike (2026-10-03, "improve all bosses' fight style"):
@@ -210,6 +211,82 @@ SIGNATURE = {
 
 
 KICK_LOWER = {"peekaboo": 0.24, "kickboxer": 0.17}
+
+
+# ---- Saud's round kick and his finisher (2026-12-23, "fix wronge kick pose")
+#
+# What was wrong, measured on the clips: the kick was a straight leg swung UP
+# across his front (its last frame before contact went 5 cm forward, 13
+# across and 72 up, and it met his man at the neck, 55 cm to one side), with
+# the hips and chest facing front (-8 degrees), the support foot pointing at
+# the man on a locked knee, the lead fist out in front and the rear arm
+# hanging. The finisher was the same leg on a turn, both arms spread.
+#
+# What a round kick is, and what each entry below is for:
+#   - the knee comes up FIRST, folded, out to his right ("via": the leg's
+#     aims at the chamber, half way along its path), and the shin then goes
+#     ROUND, level, into the ribs;
+#   - the hips turn right over (pelvis -20 -> +88 degrees, the kicking hip at
+#     the man), the chest after them (+55) and the face stays on the man;
+#   - the support foot turns out on its ball, heel to the man, and that knee
+#     stays soft;
+#   - the pelvis tips so the kicking hip rides up and the body leans away
+#     over the standing leg, one line from head to foot ("tilt": degrees,
+#     and which way the top goes on the floor);
+#   - the lead fist stays at the chin ("cover"), and the kicking side's arm
+#     swings down and back past the hip.
+# The aims are the pose AS IT LANDS, in the world. "carried" names the aims
+# that turn with the chest instead (both collarbones, the covering arm).
+# "feel" is FEEL's row and, after it, the leg's own path: the share of the
+# startup it leaves the floor at, the share it is chambered at, and how
+# sharply it goes from there.
+def _turned(v, a):
+    c, s = math.cos(a), math.sin(a)
+    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
+
+
+ROUND_SETS = {"mma"}
+ROUND_CARRIED = ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "palm_l", "clavicle_r")
+ROUND_KICK = dict(
+    thigh_r=(-0.10, -0.955, 0.255), calf_r=(-0.29, -0.90, 0.285), foot_r=(0.34, -0.82, 0.22),
+    thigh_l=(0.16, 0.06, -0.985), calf_l=(-0.16, 0.10, -0.98), foot_l=(0.888, 0.078, -0.454),
+    spine_01=(0.0, 0.03, 1.0), spine_02=(0.0, 0.05, 1.0), spine_03=(0.0, 0.02, 1.0),
+    neck_01=(0.0, 0.06, 1.0), head=(0.0, -0.12, 0.99),
+    upperarm_r=(-0.44, 0.58, -0.69), lowerarm_r=(-0.40, 0.34, -0.85), hand_r=(-0.36, 0.26, -0.90),
+    palm_r=(0.78, 0.62, 0.0),
+    via=dict(thigh_r=(-0.55, -0.80, 0.15), calf_r=(-0.80, 0.45, -0.25), foot_r=(-0.97, -0.09, -0.12)),
+    tilt=(22.0, (0.0, 1.0)), cover="l", carried=ROUND_CARRIED,
+    feel=(0.085, 0.06, 0.05, 0.030, 0.012, (0.20, 0.64, 1.20)))
+ROUND_TWIST = {"pelvis": 1.885, "spine_01": (-0.366, 0.175), "spine_02": (-0.366, 0.175), "spine_03": (-0.366, 0.175)}
+# The finisher is that kick carried right round: the same pose as it lands,
+# leaning further, the kicking arm folded in at the ribs for the turn, and
+# the leg held out through the sweep. The clip turns him about the support
+# ball, so author_strike takes the turn he has made by his contact back out
+# of the shape (unspun), and his head stays on the man until the turn takes
+# it, then comes round ahead of the body (spin_look).
+ROUND_FINISH = dict(
+    ROUND_KICK,
+    upperarm_r=(-0.42, 0.16, -0.89), lowerarm_r=(0.66, -0.46, 0.42), hand_r=(0.70, -0.44, 0.40),
+    palm_r=(0.30, 0.95, 0.0), tilt=(24.0, (0.0, 1.0)),
+    feel=(0.10, 0.05, 0.00, 0.060, 0.000, (0.20, 0.60, 1.12)))
+
+
+def unspun(shape, twist, turn, folded):
+    """A shape written as it lands, for a clip that has turned the whole man
+    `turn` radians by then (and `folded` by the chamber): the same shape
+    before that turn."""
+    out = {}
+    for n, v in shape.items():
+        if n == "via":
+            v = {b: _turned(a, -folded) for b, a in v.items()}
+        elif n == "tilt":
+            v = (v[0], _turned((v[1][0], v[1][1], 0.0), -turn)[:2])
+        elif isinstance(v, tuple) and len(v) == 3 and n not in shape.get("carried", ()):
+            v = _turned(v, -turn)
+        out[n] = v
+    tw = dict(twist)
+    tw["pelvis"] = tw["pelvis"] - turn
+    return out, tw
 
 
 def _strikes(base=None, stance=None):
@@ -362,6 +439,11 @@ def _strikes(base=None, stance=None):
                 if n in shape and n in G and tuple(shape[n]) != tuple(G[n]):
                     q = Vector(L.GUARD[n]).normalized().rotation_difference(Vector(shape[n]).normalized())
                     shape[n] = tuple((q @ Vector(G[n]).normalized()).normalized())
+    if stance in ROUND_SETS and "old_kick" not in SABOTAGE:
+        # written whole, as they land: after RELATIVE_TORSO, which is for the
+        # shapes written on another man's guard
+        S["Kick"] = (dict(G, **ROUND_KICK), dict(ROUND_TWIST))
+        S["Special"] = (dict(G, landed=True, **ROUND_FINISH), dict(ROUND_TWIST))
     if "palms" in SABOTAGE:
         for shape, _tw in S.values():
             for k in L.PALMS:
@@ -683,6 +765,9 @@ def plan(who=("bosses", "saud", "street")):
             clips += _hero_clips(spec["key"], FOLDER[set_], fighters, attacks)
     # the hits: reactions by blow, falls, combos, and both sides of a blow
     clips += H.plan(clips, who)
+    # the defence (motion_guard): after everything else, so no clip that was
+    # here before it moves in its manifest
+    clips += G.plan(clips, who)
     return clips
 
 
@@ -882,6 +967,8 @@ def check(clips):
             "SaudSteer.h's WalkShare is %s; this strikes the walk tier at %.2f" % (steer["WalkShare"], WALK_SHARE))
     # 12. the hits (motion_hits.check)
     H.check(clips)
+    # 14. the defence (motion_guard.check)
+    G.check(clips)
     return True
 
 
@@ -1036,7 +1123,12 @@ def _wind_until(tc):
     return min(0.60, 1.8 / n)
 
 
-def strike_curves(t, su, ac, rc, tc, move):
+def feel_of(shape, move):
+    """FEEL's row for a strike, or the shape's own."""
+    return shape.get("feel") or FEEL.get(move, (0.0, 0.0, 0.0, 0.0, 0.0))
+
+
+def strike_curves(t, su, ac, rc, tc, move, feel=None):
     """Where each part of the body is at t seconds into a strike: a dict of
     hips, chest and limb (0 the guard, 1 the contact pose; under 0 wound
     back, over 1 carried through) and load (0-1, the wind-up alone, for the
@@ -1054,7 +1146,8 @@ def strike_curves(t, su, ac, rc, tc, move):
     if "one_curve" in SABOTAGE:
         k = blend_k(t, su, ac, rc)
         return dict(hips=k, chest=k, limb=k, load=0.0)
-    wind, drive, through, _sink, _back = FEEL.get(move, (0.0, 0.0, 0.0, 0.0, 0.0))
+    feel = feel or FEEL.get(move, (0.0, 0.0, 0.0, 0.0, 0.0))
+    wind, drive, through = feel[:3]
     if "no_windup" in SABOTAGE:
         wind = 0.0
     if "no_drive" in SABOTAGE:
@@ -1062,7 +1155,7 @@ def strike_curves(t, su, ac, rc, tc, move):
     end = max(tc, su + ac)
     arrive = blend_k(tc, su, ac, rc)
     if t < tc:
-        out = _startup_curves(t / tc, tc, wind, move)
+        out = _startup_curves(t / tc, tc, wind, move, feel[5] if len(feel) > 5 else None)
         return {n: (v * arrive if n != "load" else v) for n, v in out.items()}
     if t < end:
         w = (t - tc) / (end - tc)
@@ -1079,14 +1172,20 @@ def strike_curves(t, su, ac, rc, tc, move):
                 limb=(1.0 + through) * (1.0 - ease(v / back)), load=0.0)
 
 
-def _startup_curves(u, tc, wind, move):
+def _startup_curves(u, tc, wind, move, path=None):
     """strike_curves' startup, u from 0 at the guard to 1 at the contact
-    frame."""
+    frame. `path` (a chambered kick's, ROUND_KICK): the share it leaves the
+    floor at, the share it is chambered at (half way, 0.5) and the power it
+    goes on from there with."""
     uw = _wind_until(tc) if wind else 0.0
     load = math.sin(math.pi * u / uw) if (uw and u < uw) else 0.0
     h0 = 0.5 * uw                       # the hips start for the target as the wind-up peaks
     l0 = h0 + 0.15
     limb = max(0.0, (u - l0) / (1.0 - l0)) ** WHIP.get(MOVES.get(move, (0, 0, 0, 0, None))[4], 1.8)
+    if path:
+        leave, fold, whip = path
+        limb = 0.0 if u <= leave else 0.5 * (u - leave) / (fold - leave) if u < fold else \
+            0.5 + 0.5 * ((u - fold) / (1.0 - fold)) ** whip
     if "slow_snap" in SABOTAGE:
         limb = ease(u)
     if "no_sequence" in SABOTAGE:
@@ -1109,17 +1208,100 @@ def channel_aims(base, strike, cv, limb, stance):
     # kicking pose bent 10 cm deeper and put the other foot under the floor
     a_h = aims_at(base, strike, max(0.0, cv["hips"]), stance)
     a_c = aims_at(base, strike, max(0.0, cv["chest"]), stance)
-    a_l = aims_at(base, strike, max(0.0, cv["limb"]), stance)
+    k = max(0.0, cv["limb"])
+    via = strike.get("via") if "no_chamber" not in SABOTAGE else None
+    if via and k < 0.5:
+        a_l = aims_at(base, via, 2.0 * k, stance)                    # up to the chamber
+    elif via:
+        a_l = aims_at(dict(base, **via), strike, 2.0 * k - 1.0, stance)     # and round from it
+    else:
+        a_l = aims_at(base, strike, k, stance)
     mine = LIMB_BONES.get(limb, ())
-    return {n: (a_l if n in mine else a_h if n in HIPS_CHAIN else a_c)[n] for n in base}
+    out = {n: (a_l if n in mine else a_h if n in HIPS_CHAIN else a_c)[n] for n in base}
+    if strike.get("carried") and strike.get("turn"):
+        # what rides the chest rides it by the turn this strike gives it
+        a = sum(channel_twist(strike["turn"], cv).values())
+        for n in strike["carried"]:
+            if n in out:
+                out[n] = _turned(out[n], a)
+    return out
 
 
 def channel_twist(twist, cv):
     out = {}
     for nm, amt in twist.items():
+        if isinstance(amt, tuple):          # its own share of each: (with the hips, with the chest)
+            out[nm] = amt[0] * cv["hips"] + amt[1] * cv["chest"]
+            continue
         wh, wc = TWIST_CHANNEL.get(nm, (0.0, 1.0))
         out[nm] = amt * (wh * cv["hips"] + wc * cv["chest"])
     return out
+
+
+# The bones a tipped pelvis must not carry off their aims: both legs (the
+# kick's height is the leg's, not the lean's) and the head.
+TILT_KEEPS = ("thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "neck_01", "head")
+
+
+def tip_over(au, shape, cv, aims):
+    """A round kick's body over its standing leg: the pelvis and all above it
+    tipped by the shape's "tilt" as far as the hips and the chest have come
+    round, then the legs and the head put back on their aims."""
+    if not shape.get("tilt") or "upright_kick" in SABOTAGE:
+        return
+    import rig_full_ik as CR
+    from mathutils import Vector
+    deg, way = shape["tilt"]
+    w = 0.5 * max(0.0, cv["hips"]) + 0.5 * max(0.0, cv["chest"])
+    if w < 1e-6:
+        return
+    au.tilt_hips(math.radians(deg) * w, Vector((0.0, 0.0, 1.0)).cross(Vector((way[0], way[1], 0.0))).normalized())
+    CR._aim(au.rig, {n: aims[n] for n in TILT_KEEPS if n in aims})
+
+
+def facing(pb, name):
+    """Which way a bone of the frame being authored faces, radians from the
+    man (-Y), + toward his left."""
+    from mathutils import Vector
+    b = pb[name]
+    f = b.matrix.to_3x3() @ (b.bone.matrix_local.to_3x3().inverted() @ Vector((0.0, -1.0, 0.0)))
+    return math.atan2(f.x, -f.y)
+
+
+COVER_AHEAD = 15.0      # degrees the covering fist follows a face that has turned further left than the chest
+
+
+def cheek(au, fk):
+    """The head's frame the covering fist is placed in. When a spin brings
+    the face round ahead of the shoulders the fist stays in front of the
+    chest: at the far cheek, the arm would wrap round his own face."""
+    from mathutils import Matrix
+    a = facing(au.pb, "head") - facing(au.pb, "spine_03")
+    a = (a + math.pi) % (2.0 * math.pi) - math.pi - math.radians(COVER_AHEAD)
+    if a <= 0.0:
+        return fk["head_m"]
+    at = fk["head"]
+    return Matrix.Translation(at) @ Matrix.Rotation(-a, 4, "Z") @ Matrix.Translation(-at) @ fk["head_m"]
+
+
+SPIN_LOOK = (80.0, 250.0, 38.0)     # degrees of the turn he leaves the man at, is ahead of the body by, and how far ahead
+
+
+def spin_look(turn):
+    """The finisher's head: how far it is turned from the body's own turn,
+    radians, + toward his left. It stays on the man until the turn is past
+    what a neck gives, comes round ahead of the body, and is back on the man
+    while the body is still arriving."""
+    if "no_spotting" in SABOTAGE:
+        return 0.0
+    a = math.degrees(turn)
+    off, on, ahead = SPIN_LOOK
+    if a <= off:
+        return -turn
+    if a < on:
+        w = (a - off) / (on - off)
+        return math.radians(-off + (ahead + off) * w * w * (3.0 - 2.0 * w))
+    return math.radians(min(ahead, max(0.0, 360.0 - a)))
 
 
 def spin_angle(c, t):
@@ -1281,17 +1463,26 @@ def bump(u, a, m, b):
     return ease((u - a) / (m - a)) if u < m else 1.0 - ease((u - m) / (b - m))
 
 
-def strike_frame(au, g, aims, lean, twist, planted, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None, carry=()):
+def strike_frame(au, g, aims, lean, twist, planted, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None, carry=(),
+                 over=None, look=0.0):
     """One frame of a strike: the FK shape, grounded as the FK build
     grounded it (the lowest planted foot on the guard's floor), then the
     legs handed to the rig -- planted feet exactly where the guard stands
     them, turned on the ball and rolled onto it as far as the FK shape
     turned and rolled them -- the hips lowered only if a planted leg cannot
-    reach, and the arms handed over last, from the settled torso."""
+    reach, and the arms handed over last, from the settled torso. `over` =
+    (shape, cv) tips a round kick's body over its standing leg (tip_over);
+    `look` turns the head on the neck, + toward his left."""
     import motion_ik as M
-    from mathutils import Vector
+    from mathutils import Vector, Quaternion
     au.begin()
     au.fk_body(aims, lean=lean, twist=twist, carry=carry)
+    if over:
+        tip_over(au, over[0], over[1], aims)
+    if look:
+        for nm, share in (("neck_01", 0.40), ("head", 0.60)):
+            au.pb[nm].rotation_quaternion = au.pb[nm].rotation_quaternion @ Quaternion((0, 1, 0), look * share)
+        M.upd()
     fk = au.read()
     dz = g["ground"] - min(fk["ball_" + s].z for s in planted)
     au.move_hips((lift[0], lift[1], dz + lift[2]))
@@ -1317,7 +1508,10 @@ def strike_frame(au, g, aims, lean, twist, planted, lift=(0.0, 0.0, 0.0), hand_a
         # more on the kick's support leg. A striking leg keeps its FK
         # chamber.
         if s in planted:
-            pole = planted_pole(s, fk, g)
+            # a round kick's support foot turns right out, and its knee goes
+            # with its toes (knee_track_pole), not out in front of him
+            out = abs(M.foot_turn(fk["foot_" + s], g["fk"]["foot_" + s])[0]) if over else 0.0
+            pole = planted_pole(s, fk, g, track=min(1.0, out / math.radians(25.0)))
         else:
             pole = M.pole_from(fk["hip_" + s], fk["kn_" + s], fk["an_" + s], Vector((0.0, -1.0, 0.0)))
         if s in planted and "plant" not in SABOTAGE:
@@ -1352,11 +1546,19 @@ def author_strike(au, c, S):
     guard, _ = S["Guard"]
     lean, hip, shift, turns, limb = MOVES.get(c["move"], (0, 0, 0, 0.0, None))
     tip = inclination(c["move"]) if c["move"] in MOVES else 0.0
+    feel = feel_of(strike, c["move"])
+    rounds = bool(strike.get("via"))        # Saud's round kick and finisher (ROUND_KICK)
+    if rounds:
+        tip = 0.0                           # their lean is their own tilt
+        if strike.get("landed"):
+            tc = c["contact"] / float(FPS)
+            strike, twist = unspun(strike, twist, spin_angle(c, tc), spin_angle(c, tc * feel[5][1]))
+        strike = dict(strike, turn=twist)
     g = au.capture_guard(aims_at(guard, guard, 0.0, c["stance"]))
     planted = [s for s in SIDES if not (limb == "rear_leg" and s == "r")]
     striker = {"lead_arm": "l", "rear_arm": "r"}.get(limb)
-    cs = COVER.get(c["move"]) if "cover" not in SABOTAGE else None
-    cover = tuple(b + "_" + cs for b in ("clavicle", "upperarm", "lowerarm", "hand", "palm")) if cs else ()
+    cs = (COVER.get(c["move"]) or strike.get("cover")) if "cover" not in SABOTAGE else None
+    cover = tuple(b + "_" + cs for b in ("clavicle", "upperarm", "lowerarm", "hand", "palm")) if cs and not rounds else ()
     # The covering fist tucks to the cheek as the body turns into the blow:
     # a fixed place in the HEAD's frame, from wherever the guard holds it
     # (an MMA lead hand is 44 cm out) to 15 cm in front of the cheekbone
@@ -1376,14 +1578,17 @@ def author_strike(au, c, S):
         tuck_local = Vector(((1.0 if cs == "l" else -1.0) * 0.09, -0.07, 0.15))
         tuck = (cs, g_local, tuck_local)
 
-    def pose(k, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None, planted=planted):
+    def pose(k, lift=(0.0, 0.0, 0.0), hand_at=None, spin=None, planted=planted, live=None):
         """One frame at k -- a number moves every part together (the guard
         at 0, the contact pose at the fighter's amp), a dict of hips, chest
-        and limb moves each on its own (strike_curves)."""
+        and limb moves each on its own (strike_curves). `live` is the Guard
+        loop's stance_life: what moves over its hips."""
         cv = k if isinstance(k, dict) else dict(hips=k, chest=k, limb=k)
-        return strike_frame(au, g, channel_aims(guard, strike, cv, limb, c["stance"]), tip * cv["chest"],
+        shape = channel_aims(guard, strike, cv, limb, c["stance"])
+        return strike_frame(au, g, live["aims"](shape) if live else shape, tip * cv["chest"],
                             channel_twist(twist, cv), planted, lift, hand_at, spin,
-                            carry=cover)
+                            carry=cover, over=(strike, cv) if rounds else None,
+                            look=spin_look(spin[1]) if rounds and spin else 0.0)
 
     ends, bend = None, None
     if c["move"] in LINE and "line" not in SABOTAGE:
@@ -1397,7 +1602,7 @@ def author_strike(au, c, S):
     frames, plant, drops = [], {s: {} for s in planted}, []
     for f in range(c["frames"]):
         t = f / float(FPS)
-        lift = (0.0, 0.0, 0.0)
+        lift, live = (0.0, 0.0, 0.0), None
         if c["kind"] == "guard":
             # He breathes and shifts his weight. The browser bobs at
             # sin(t*2.4)*1.1 px standing; the sway is a quarter-cycle behind
@@ -1415,14 +1620,19 @@ def author_strike(au, c, S):
             ph = 2.0 * math.pi * t / c["seconds"]
             lift = (math.sin(ph) * 0.9 * PX, 0.0, (math.cos(ph) - 1.0) * IDLE_PX * PX)
             cv = dict(hips=0.0, chest=0.0, limb=0.0, load=0.0)
+            # ...and over the hips he is alive (GUARD_LIFE, 2026-12-23): the
+            # chest, the shoulders, the head and the fists each a little, on
+            # this same phase and 0 on this first frame
+            live = stance_life(au, c, "guard", ph, {sd: g["clavicle_" + sd] for sd in SIDES})
         else:
-            cv = strike_curves(t, c["su"], c["ac"], c["rc"], c["contact"] / float(FPS), c["move"])
+            cv = strike_curves(t, c["su"], c["ac"], c["rc"], c["contact"] / float(FPS), c["move"], feel)
             # the load: the hips down, and back onto the rear foot (a leg
             # strike's are put over its support foot by strike_frame, so
             # its load is the sink alone)
-            _w, _d, _th, sink, back = FEEL.get(c["move"], (0, 0, 0, 0.0, 0.0))
+            sink, back = feel[3:5]
             lift = (0.0, back * cv["load"], -sink * cv["load"])
         k = {n: cv[n] * c["amp"] for n in ("hips", "chest", "limb")}
+        spin = (g["ball_l"], spin_angle(c, t)) if turns else None
         # a straight punch's fist never leaves its line, nor goes past the
         # chin on it: the body drives through behind a fist that stays
         hand_at = {striker: ends[0].lerp(ends[1], max(0.0, min(1.0, cv["limb"])))} if ends else {}
@@ -1431,15 +1641,21 @@ def author_strike(au, c, S):
         if tuck:
             cs_, gl, tl = tuck
             w = max(0.0, min(1.0, cv["chest"]))
-            hand_at[cs_] = (lambda fk, w=w: fk["head_m"] @ gl.lerp(tl, w))
+            hand_at[cs_] = (lambda fk, w=w: (cheek(au, fk) if spin else fk["head_m"]) @ gl.lerp(tl, w))
         hand_at = hand_at or None
-        spin = (g["ball_l"], spin_angle(c, t)) if turns else None
+        if live:
+            hand_at = {sd: (lambda fk, sd=sd, d=live["fist"][sd]: fk["hand_" + sd].translation + d) for sd in SIDES}
         # a kick's own foot is on the floor until it leaves it: through the
         # load both feet are planted (a spin's is not -- the turn takes it)
         now = planted
         if limb == "rear_leg" and not turns and c["kind"] == "strike" and cv["limb"] <= 0.0 and f < c["contact"]:
             now = list(SIDES)
-        loc, world, rolls, drop, _fk = pose(k, lift, hand_at, spin, planted=now)
+        if c["kind"] == "guard" and f == 0:
+            # the stance itself, with nothing alive in it: what the loop's
+            # first frame has to be (stance_alive_check)
+            pose(k, lift, None, spin, planted=now)
+            c["neutral"] = stance_read(au.rig)
+        loc, world, rolls, drop, _fk = pose(k, lift, hand_at, spin, planted=now, live=live)
         frames.append((loc, world))
         drops.append(drop)
         for s in now:
@@ -1450,10 +1666,137 @@ def author_strike(au, c, S):
     return frames
 
 
+# ------------------------------------------------- the stance, alive
+# (2026-12-23, "improve motion" / "improve moving"). Measured on the shipped
+# loops, every set, Saud's included: in the Guard and in the Block the hips
+# went round their loop (4.3 cm side to side and 4.0 to 5.3 down; the Block
+# 2.9 and 5.3) and NOTHING over them moved against them -- the chest's pitch 0.00
+# degrees over the loop, the head against the chest 0.00, each fist against
+# the head 0.00 cm, the shoulders against the chest 0.00. A statue carried
+# round on its own hips. What a man standing ready does over them, each on
+# the loop's own phase and each exactly 0 on its first frame -- the frame
+# the hits, the falls, the dashes and most strikes start from, and most of
+# those come back to:
+#   pitch   the chest tips forward that many degrees as he breathes out and
+#           sinks, and the shoulders come down `drop` metres with it;
+#   nod     the chin dips that many degrees with the same breath (the head is
+#           held to the world otherwise: the eyes stay level on the man);
+#   steady  the share of the hips' sway the spine takes back before the head
+#           -- a head held steady over hips that shift -- and NEGATIVE for a
+#           weave: AL-WAHSH's head goes further than his hips, the peek-a-boo
+#           stance's own habit;
+#   lag     how far the upper body trails the hips, in loops: weight first,
+#           the rest after it, and a heavier man later;
+#   lead, rear   each fist's own travel about its place (forward-and-back,
+#           up-and-down, metres either way), the rear against the lead;
+#   busy    how many times a loop the hands go round: 2 for the men whose
+#           hands work, 1 for the two who hold them still;
+#   want    the least the BAKED loop must show (stance_alive_check): the
+#           chest's pitch in degrees, the shoulders' travel and the lead
+#           fist's against the head in mm (`fist` in the Guard, where the
+#           fist also rides the shoulder's breath; `block` in the Block,
+#           where it is pinned to the forehead and has only its own), and
+#           (lo, hi) for the head's sway as a share of the hips'.
+# The amounts are on the shared skeleton, Saud's size; a man's own size
+# scales them with him. They are small on purpose: a stance, not a dance.
+GUARD_LIFE = {
+    "mma":       dict(pitch=1.6, drop=0.006, nod=0.8, steady=0.45, lag=0.07, lead=(0.012, 0.007), rear=(0.005, 0.003), busy=2,
+                      want=dict(pitch=1.0, drop=3.5, fist=14.0, block=7.0, head=(0.50, 0.60))),
+    "boxer":     dict(pitch=1.7, drop=0.006, nod=0.9, steady=0.30, lag=0.08, lead=(0.010, 0.006), rear=(0.005, 0.003), busy=2,
+                      want=dict(pitch=1.0, drop=3.5, fist=12.0, block=6.0, head=(0.66, 0.75))),
+    "kickboxer": dict(pitch=1.1, drop=0.004, nod=0.5, steady=0.35, lag=0.04, lead=(0.020, 0.008), rear=(0.004, 0.003), busy=2,
+                      want=dict(pitch=0.65, drop=2.4, fist=24.0, block=12.0, head=(0.60, 0.70))),
+    "peekaboo":  dict(pitch=1.8, drop=0.007, nod=1.0, steady=-0.35, lag=0.06, lead=(0.004, 0.003), rear=(0.004, 0.003), busy=1,
+                      want=dict(pitch=1.1, drop=4.2, fist=9.0, block=2.4, head=(1.25, 1.45))),
+    "heavy":     dict(pitch=2.4, drop=0.010, nod=0.6, steady=0.20, lag=0.11, lead=(0.007, 0.005), rear=(0.005, 0.004), busy=1,
+                      want=dict(pitch=1.5, drop=6.0, fist=14.0, block=4.2, head=(0.76, 0.85))),
+}
+# In the Block he is covered up and working: the chest a little less, the
+# shoulders more, the fists half as far from the forehead they guard.
+BLOCK_LIFE = dict(pitch=0.8, drop=1.25, fist=0.5)
+# ...and the most any of it may be: over these it is a dance (--bite "jelly").
+# Degrees, mm, mm, and mm a fist may go against the head in one frame.
+LIFE_CAP = dict(pitch=4.0, drop=16.0, fist=50.0, step=5.0)
+assert set(GUARD_LIFE) == {"boxer"} | set(GUARD_OF.values()), "every stance has its row in GUARD_LIFE"
+
+
+def stance_life(au, c, kind, ph, clav):
+    """What moves over the hips in a standing loop (GUARD_LIFE) at phase `ph`
+    of it, radians; `kind` "guard" or "block" says whose hips' loop it rides
+    (author_strike's: x = sin, z = cos - 1; block_hips': x = cos, z = sin - 1);
+    `clav` = {side: the collarbone's own direction in that loop's first
+    frame}, for the stances that aim none and let it ride the chest.
+    Returns {"aims": a function taking the frame's aims to the living ones,
+    "fist": {side: the fist's own move, metres, world axes}} -- or None for
+    a stance with no row and under --bite "statue". Everything in it is 0 at
+    ph = 0.  --bite "life_late" runs the curves 0.9 rad on, so the first
+    frame is no longer the stance; "jelly" makes every amount six times its
+    own; "life_same" stands every man in AL-SAQR's light row."""
+    row = GUARD_LIFE.get(c.get("guard"))
+    if not row or "statue" in SABOTAGE:
+        return None
+    from mathutils import Vector, Matrix
+    if "life_same" in SABOTAGE:
+        row = GUARD_LIFE["kickboxer"]
+    k = 6.0 if "jelly" in SABOTAGE else 1.0
+    if "life_late" in SABOTAGE:
+        ph = ph + 0.9
+    block = kind == "block"
+    sway = math.cos if block else math.sin                       # the hips' own side to side, a unit
+    sink = (lambda q: (1.0 - math.sin(q)) / 2.0) if block else (lambda q: (1.0 - math.cos(q)) / 2.0)   # 0 at the top of the bob, 1 sunk
+    amp = (0.6 if block else 0.9) * PX
+    a = 2.0 * math.pi * row["lag"]
+    # the head's place over the pelvis: the hips' sway taken back by `steady`
+    # of it, later -- less the hips' own, which the spine has to make up
+    head_x = k * amp * ((1.0 - row["steady"]) * (sway(ph - a) - sway(-a)) - (sway(ph) - sway(0.0)))
+    breath = k * (sink(ph - 0.5 * a) - sink(-0.5 * a))
+    n = row["busy"]
+    u = (math.sin(n * ph - a) + math.sin(a), math.cos(n * ph - a) - math.cos(a))
+    part = BLOCK_LIFE if block else dict(pitch=1.0, drop=1.0, fist=1.0)
+    pitch = math.radians(row["pitch"]) * part["pitch"] * breath
+    nod = math.radians(row["nod"]) * breath
+    drop = row["drop"] * part["drop"] * breath
+    pb = au.pb
+
+    def aims(base):
+        out = dict(base)
+        rise = sum(pb[b].length * Vector(base[b]).normalized().z for b in ("spine_01", "spine_02", "spine_03"))
+        turn = Matrix.Rotation(head_x / rise, 3, "Y") @ Matrix.Rotation(pitch, 3, "X")    # + Y: toward his left; + X: forward (he faces -Y)
+        for b in ("spine_01", "spine_02", "spine_03"):
+            out[b] = tuple((turn @ Vector(base[b])).normalized())
+        for b, share in (("neck_01", 0.4), ("head", 1.0)):
+            out[b] = tuple((Matrix.Rotation(nod * share, 3, "X") @ Vector(base[b])).normalized())
+        for sd in SIDES:
+            v = Vector(base.get("clavicle_" + sd) or clav[sd]).normalized()
+            v.z -= drop / pb["clavicle_" + sd].length
+            out["clavicle_" + sd] = tuple(v.normalized())
+        return out
+    f = k * part["fist"]
+    fist = {"l": Vector((0.0, -row["lead"][0] * u[0], row["lead"][1] * u[1])) * f,
+            "r": Vector((0.0, row["rear"][0] * u[0], -row["rear"][1] * u[1])) * f}
+    return dict(aims=aims, fist=fist)
+
+
+def stance_read(rig):
+    """What stance_alive_check measures of a standing frame, off the posed
+    rig (the authoring's or the baked action's): the chest's pitch in
+    degrees (+ forward), the head and the pelvis across him, each shoulder's
+    height over its collarbone's root and each fist from the head joint, mm."""
+    pb, W = rig.pose.bones, rig.matrix_world
+
+    def P(n):
+        return (W @ pb[n].matrix).translation.copy()
+    head = P("head")
+    ch = (W @ pb["spine_03"].matrix).to_3x3().col[1].normalized()
+    return dict(pitch=math.degrees(math.atan2(-ch.y, ch.z)), head_x=head.x * 1000.0, pelvis_x=P("pelvis").x * 1000.0,
+                sh={sd: (P("upperarm_" + sd).z - P("clavicle_" + sd).z) * 1000.0 for sd in SIDES},
+                fist={sd: (P("hand_" + sd) - head) * 1000.0 for sd in SIDES})
+
+
 # ----------------------------------------------------------- the states
 def body_frame(au, g, aims, feet, lean=0.0, hips=(0.0, 0.0, 0.0), tilt=0.0, side_tilt=0.0,
                post_aims=None, hands=None, hand_poles=None, settle=(), twist=None, head_turn=0.0,
-               turn=0.0, max_reach=None, ground_soles=(), spin=None):
+               turn=0.0, max_reach=None, ground_soles=(), spin=None, repole=None):
     """One frame of anything that is not a strike: the guard's body shape,
     the hips moved and tipped (tilt + is back, side_tilt + toward his
     left, turn + about the vertical toward his left), the feet put where
@@ -1469,7 +1812,15 @@ def body_frame(au, g, aims, feet, lean=0.0, hips=(0.0, 0.0, 0.0), tilt=0.0, side
     it, swings under the floor -- 4.0 mm at the walks' roll of 0.5 (Saud's
     walks, 2026-09-30; the foot's yaw is the guard's every frame, so the
     dip is the roll's alone). The lift is measured, not modelled: one
-    re-solve of that leg with the control that much higher. `spin` =
+    re-solve of that leg with the control that much higher. On a stance
+    whose soles are not level the floor it is raised to is the depth the
+    guard itself stands that sole at (g["sole_<side>"], motion_ik.
+    capture_guard): only what the roll adds is taken out. `repole` =
+    {side: pole function}: that knee's pole taken AGAIN, from where the
+    hips and the foot ended up -- a foot rolled about a canted sole turns
+    its own heading, and the pole made for the flat foot left the knee 20
+    degrees inside its toes (every man's steps but Saud's, 2026-12-23).
+    `spin` =
     (point, angle) turns the whole posed body about the vertical through
     that floor point (Author.pivot), after everything is placed."""
     import motion_ik as M
@@ -1502,8 +1853,15 @@ def body_frame(au, g, aims, feet, lean=0.0, hips=(0.0, 0.0, 0.0), tilt=0.0, side
         if roll > 1e-6:
             import build_saud as L
             low = min(p.z for _n, p in L.sole_points(au.rig, s))
-            if low < 0.0:
-                au.leg(s, Matrix.Translation((0.0, 0.0, -low)) @ m, pole, roll)
+            base = 0.0 if "sole_zero" in SABOTAGE else g.get("sole_" + s, 0.0)    # --bite "sole_zero": raised to z = 0, as Saud's level sole is
+            if low < base:
+                placed[s] = (Matrix.Translation((0.0, 0.0, base - low)) @ m, pole, roll)
+                au.leg(s, *placed[s])
+    if repole:
+        now = au.read()
+        for s, again in repole.items():
+            m, _pole, roll = placed[s]
+            au.leg(s, m, again(now), roll)
     fk = au.read()
     for s in SIDES:
         h = (hands or {}).get(s)
@@ -1661,7 +2019,8 @@ def walk_offset(us, beta, amp):
 # hip at toe-off, out of a 0.882 m leg's reach, and Author.settle pulled the
 # hips down until it was in reach -- in one frame -- while a rigid foot
 # (pitch fixed on all 17 frames) gave no push-off to shorten the leg.
-WALK_CLEAR = 0.10          # every other set's swing lift: a foot that swings at 7 cm read as a shuffle
+WALK_CLEAR = 0.10          # every other set's swing lift until 2026-12-23 (MEN_STEPS, BOSS_GAIT since; now
+                           # only --bite "men_stiff"'s): a foot that swings at 7 cm read as a shuffle
 STEPS_CLEAR = 0.30         # Saud: the swing ankle over PlantFade (28 cm read from SaudIK.h) -- the
                            # sin(pi w) profile is sampled at w 0.45 / 0.55 (0.988), so 0.28 reads 27.7
 STEPS_LIFT_PEAK = 0.35     # where in the swing the foot is highest: at 0.35 the heel is recovering
@@ -1843,14 +2202,19 @@ def swung(swing):
     return {s: (lambda fk, s=s: at(fk, s)) for s in SIDES}
 
 
-def shouldered(aims, turn):
+def shouldered(aims, turn, palms=True):
     """The collarbones and the arms turned with the chest: an aim is a world
-    direction, so a twist of the spine alone left the shoulders where they were."""
+    direction, so a twist of the spine alone left the shoulders where they were.
+    `palms` False keeps the way each palm faces (every man's steps but Saud's,
+    2026-12-23): the arm turns with the shoulders and the fist stays palm-in --
+    AL-SAQR's rear palm is 0.73 toward him in his guard, and 1.2 degrees of the
+    chest took it under the 0.72 the guard's hands are held to."""
     if not turn:
         return aims
     from mathutils import Vector, Matrix
     R = Matrix.Rotation(turn, 3, "Z")
-    return {n: tuple(R @ Vector(v)) if n in ARM_CHAIN else v for n, v in aims.items()}
+    keep = () if palms or "men_palms" in SABOTAGE else ("palm_l", "palm_r")     # --bite "men_palms": turned for everyone
+    return {n: tuple(R @ Vector(v)) if n in ARM_CHAIN and n not in keep else v for n, v in aims.items()}
 
 
 def walk_plan(au, c, S):
@@ -1860,10 +2224,12 @@ def walk_plan(au, c, S):
 
     Two tiers since 2026-10-04 (c["tier"]): "run" -- Run_Fwd/Back/Left/Right
     authored exactly as Walk_* were (the runner's steps for Saud, every other
-    set's as before), and the four diagonals, whose feet stand at explicit
+    set's as before until 2026-12-23, when MEN_STEPS gave each a runner's
+    legs too), and the four diagonals, whose feet stand at explicit
     mean spots (below); "walk" -- every heading, at WALK_SHARE of his speed,
     walk_tier_gait's feet, a 10 cm swing, a gentle bob, the hips held under
-    MaxStretch and the crouch spread for Saud, the crouch spread for all."""
+    MaxStretch (Saud's; every man's since 2026-12-23) and the crouch spread
+    for all."""
     from mathutils import Vector, Matrix
     guard, _ = S["Guard"]
     aims = aims_at(guard, guard, 0.0, c["stance"])
@@ -1878,6 +2244,12 @@ def walk_plan(au, c, S):
     walk = tier == "walk"
     diag = abs(d.x) > 0.1 and abs(d.y) > 0.1
     lateral = abs(d.x) > 0.5
+    # The leg that swings goes ahead of him or, backing away (Back and its two
+    # diagonals), behind him, and his hips, his shoulders and his fists go with
+    # the leg they answer. Until 2026-12-23 they were timed off the clock alone,
+    # so every man who backed up swung each fist WITH the leg on its own side
+    # (67-72 degrees apart, where going forward they are 108-113).
+    way = -1.0 if d.y > 0.5 and "same_side" not in SABOTAGE else 1.0
     if lateral and not walk:
         low = 0.0       # lowered through a sideways run, the planted knee turned 17 degrees inside its toes
     if diag and not walk and "diag_cross" in SABOTAGE:
@@ -1907,12 +2279,19 @@ def walk_plan(au, c, S):
     # other set's are authored exactly as before, on this same code, with
     # every one of these switched off.
     steps = c["guard"] in STEPS_SETS
-    stance_fixed = steps and "straight_stance" not in SABOTAGE
+    # ...and since 2026-12-23 every other man's legs are a runner's too, under
+    # his own carriage (MEN_STEPS): `man` is his row, `runner` is anyone
+    # whose legs are held to the runner's rules.
+    man = man_steps(c)
+    runner = steps or man is not None
+    stance_fixed = runner and "straight_stance" not in SABOTAGE
     clear = STEPS_CLEAR if steps and "low_swing" not in SABOTAGE else WALK_CLEAR
     if walk:
         clear = own.get("clear", WALK_TIER_CLEAR)
     elif own:
         clear = own["run_clear"]
+    elif man:
+        clear = man["clear"]
     # each foot swings about a centre: under the hips along the heading (a
     # runner's foot lands under him, not where the bladed guard had it), and
     # where the guard has it across the heading
@@ -1963,7 +2342,8 @@ def walk_plan(au, c, S):
         across = across - d * across.dot(d)
         across.z = 0.0
         pull["r"] = across.normalized() * STEPS_RAIL_PULL
-    flight = flight_window(beta, phase) if steps and lateral and not walk else None
+    flight = flight_window(beta, phase) if runner and lateral and not walk else None
+    toward = -1.0 if "sway_away" in SABOTAGE else 1.0       # --bite "sway_away": the hips go off the foot he stands on
     plant = {s: {} for s in SIDES}
 
     def args(f, crouch=0.0):
@@ -1971,11 +2351,11 @@ def walk_plan(au, c, S):
         twist and the rolled planted feet to ground; `crouch` lowers the
         hips by that much before the feet are placed (the second pass)."""
         u = f / float(N)
-        feet, grounded = {}, []
+        feet, grounded, again = {}, [], {}
         for s in SIDES:
             us = (u + phase[s]) % 1.0
             off, lift, down = walk_offset(us, beta, amp)
-            if steps and not down and not walk:
+            if runner and not down and not walk:
                 lift = lift_profile((us - beta) / (1.0 - beta))
             shift = d * (centre[s] + off) + pull[s] + Vector((0.0, 0.0, clear * lift))
             roll = 0.0
@@ -1996,9 +2376,12 @@ def walk_plan(au, c, S):
             # the FK guard has it (solved on the guard's leg, the touchdown
             # knee sat 18.5 cm outside the foot's line: the guard's foot is
             # 20 cm behind the hip, the landing one 34 ahead)
-            here = (g["ctrl_foot_" + s].translation + shift, g["ball_" + s] + shift) if (steps or explicit) else None
+            here = (g["ctrl_foot_" + s].translation + shift, g["ball_" + s] + shift) if (runner or explicit) else None
             feet[s] = (Matrix.Translation(shift) @ g["ctrl_foot_" + s],
                        knee_forward(s, g=g, at=here, track=track_of(shift) if c["guard"] in KNEE_TRACK_SETS else 0.0), roll)
+            if man and roll > 0.0 and g.get("knee_pole") in ("foot", "track") and "no_repole" not in SABOTAGE:
+                # ...and taken again once the foot is rolled and grounded (body_frame's repole)
+                again[s] = knee_forward(s, g=g, track=track_of(shift))
             if down:
                 plant[s][f] = (g["ball_" + s] + d * (centre[s] + off) + pull[s], roll)
                 if stance_fixed and roll > 0.0:
@@ -2021,12 +2404,12 @@ def walk_plan(au, c, S):
         hips, twist = (0.0, 0.0, bob), None
         if walk:
             hips = (0.0, 0.0, bob - crouch)
-        elif steps:
+        elif runner:
             sway = 0.0
             if not lateral and "flat_pelvis" not in SABOTAGE:
                 # the weight over the support foot: toward the lead (his
                 # left, +X) at its mid-stance, toward the rear at its own
-                sway = STEPS_SWAY * math.cos(2.0 * math.pi * (u - beta / 2.0))
+                sway = toward * (STEPS_SWAY if steps else man["run"]["sway"]) * math.cos(2.0 * math.pi * (u - beta / 2.0))
             if flight and "dip_bound" not in SABOTAGE:
                 # the sideways walk is a bound -- both feet off for 8 of 17
                 # frames -- and its body dipped through the flight instead
@@ -2036,44 +2419,46 @@ def walk_plan(au, c, S):
                 # within a millimetre of 0 at both edges of the flight)
                 fp = (u - flight[0]) % 1.0
                 if fp < flight[1]:
-                    bob = STEPS_BOUND_RISE * math.sin(math.pi * fp / flight[1]) ** 2
+                    bob = (STEPS_BOUND_RISE if steps else man["rise"]) * math.sin(math.pi * fp / flight[1]) ** 2
             hips = (sway, 0.0, bob - crouch)
             if not lateral and "still_hips" not in SABOTAGE:
                 # the hips turn with the stride -- more blade as the left
                 # leg swings, less as the right does -- and spine_02 turns
                 # it back, so the shoulders and the face stay on the
-                # opponent (fk_body's head correction is on the sum, 0)
-                a = -STEPS_HIP_TWIST * math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0))
+                # opponent (fk_body's head correction is on the sum, 0);
+                # backing away it is the other way about (`way`)
+                a = -way * (STEPS_HIP_TWIST if steps else man["run"]["hips"]) * math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0))
                 twist = {"pelvis": a, "spine_02": -a}
         elif explicit:
             hips = (0.0, 0.0, bob - crouch)
         swing, chest = None, 0.0
-        if steps and "nailed" not in SABOTAGE:
+        if runner and "nailed" not in SABOTAGE:
             # --bite "nailed": the chest and the fists as they were, riding
             # the hips. Sideways there is less of it: the legs do not swing
-            # fore and aft under him.
-            st, share = STRIDE[tier], abs(d.y)
+            # fore and aft under him. (Saud's amounts are STRIDE's, every
+            # other man's his own row of MEN_STEPS.)
+            st, share = (STRIDE[tier] if steps else man[tier]), abs(d.y)
             some = 0.4 + 0.6 * share
-            wave = math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0))
-            late = math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0 - STRIDE_LAG))
+            wave = way * math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0))
+            late = way * math.cos(2.0 * math.pi * (u - (1.0 + beta) / 2.0 - STRIDE_LAG))
             if explicit and not walk:
                 share *= 0.4        # a run's diagonal: more, and the rear knee leaves its toes
             if explicit:
-                hips = (st["sway"] * share * math.cos(2.0 * math.pi * (u - beta / 2.0)), 0.0, hips[2])
+                hips = (toward * st["sway"] * share * math.cos(2.0 * math.pi * (u - beta / 2.0)), 0.0, hips[2])
             turn = twist["pelvis"] if twist else (-st["hips"] * share * wave if explicit else 0.0)
-            twist = {"pelvis": turn, "spine_02": -turn + 0.5 * st["chest"] * some * wave, "spine_03": 0.5 * st["chest"] * some * wave}
-            chest = st["chest"] * some * wave
+            chest = (-1.0 if "with_hips" in SABOTAGE else 1.0) * st["chest"] * some * wave      # --bite "with_hips": turned with the hips
+            twist = {"pelvis": turn, "spine_02": -turn + 0.5 * chest, "spine_03": 0.5 * chest}
             sink = -st["drop"] * 0.5 * (1.0 - math.cos(4.0 * math.pi * (u - beta / 2.0 - STRIDE_LAG)))
             swing = {"r": Vector((0.0, -st["arm"] * some * late, sink)), "l": Vector((0.0, st["arm"] * some * late, sink))}
-        return dict(feet=feet, hips=hips, twist=twist, grounded=grounded, swing=swing, chest=chest)
+        return dict(feet=feet, hips=hips, twist=twist, grounded=grounded, swing=swing, chest=chest, repole=again)
 
     def strike(f, crouch=0.0, spin=None):
         """One frame; `crouch` lowers the hips by that much before the
         feet are placed (the second pass, below)."""
         a = args(f, crouch)
-        loc, world, _fk, drop = body_frame(au, g, shouldered(aims, a["chest"]), a["feet"], hips=a["hips"], settle=SIDES, twist=a["twist"],
-                                           max_reach=max_reach, ground_soles=a["grounded"], spin=spin,
-                                           hands=swung(a["swing"]))
+        loc, world, _fk, drop = body_frame(au, g, shouldered(aims, a["chest"], palms=steps), a["feet"], hips=a["hips"], settle=SIDES,
+                                           twist=a["twist"], max_reach=max_reach, ground_soles=a["grounded"], spin=spin,
+                                           hands=swung(a["swing"]), repole=a["repole"])
         return loc, world, drop, au.reach_drop, a["hips"][2]
 
     # the crouch spread (below) for Saud's loops, and for every set's walk
@@ -2085,7 +2470,8 @@ def walk_plan(au, c, S):
 
 # Each boss's own way of moving (2026-12-22, "make saud bosses hitting style
 # and moving"), by his stance, so nobody else's walk can change: Saud's
-# (mma) and the street men's (boxer) are not in it and are struck as before.
+# (mma) and the street men's (boxer) are not in it and were struck as before
+# (the street men's own steps are MEN_STEPS', 2026-12-23).
 #   AL-WAHSH (peekaboo): short steps close to the floor, down in the crouch.
 #   AL-SAQR (kickboxer): light -- the feet up quick, the body riding up and
 #     down on them.
@@ -2105,6 +2491,75 @@ BOSS_GAIT = {
 def gait_of(c):
     """His own gait's numbers, or the shared ones for a stance without any."""
     return BOSS_GAIT.get(c.get("guard"), {})
+
+
+# Every man's steps (2026-12-23, "improve motion" / "improve moving"). Until
+# then a runner's legs were Saud's alone (STEPS_SETS, above) and so was a body
+# that walks with them (STRIDE). Measured on the 64 other walks and runs as
+# they shipped, their FBX read back: a knee locked at 3 degrees on every
+# stride of every man's run and of the street men's, AL-SAQR's and ZAYOS's
+# walk (the leg at 0.9996 of its length); the hips fell 4-14 cm in ONE frame
+# of every straight and sideways run (the diagonals 2.5), wherever a planted
+# foot went out of reach (the settle took all of it out of the hips on that
+# frame alone); and from the hips up nobody
+# moved -- 0.0 cm of sway, 0.0 degrees of the shoulders, 0.0 cm of a fist.
+#
+# Each of them now has (a) the runner's legs -- the reach held under
+# MaxStretch with the crouch that costs spread over the cycle, the feet
+# landing under him, the foot rolled onto its ball as it goes behind him, the
+# knee's pole from where the foot is, a sideways bound that rises where the
+# legs leave it room -- and (b)
+# his own way of carrying himself over them, a row here:
+#   sway   m, the hips over the support foot (amplitude: each way)
+#   hips   rad, the pelvis turning with the stride
+#   chest  rad, the shoulders turning against it
+#   arm    m, each fist fore and aft, against the leg on its side
+#   drop   m, the fists sinking twice a cycle
+#   rise   m, what the pelvis asks to go up in the middle of a sideways bound; the crouch the landing
+#          legs cost is spread over the cycle after it and takes some or all of it back: the street men
+#          get about 0.4 cm of their 4, AL-WAHSH 1.6-1.9 of 2, ZAYOS 1.5 of 1.5, and AL-SAQR, at 446
+#          cm/s sideways, none of any (he runs sideways 9-26 cm under his stance), so his row asks for none
+#   clear  m, the run's swing lift, for a man with no run_clear of his own (BOSS_GAIT)
+#   want   what the baked bones must show forward and back, each (least, most
+#          or None): the hips' sway cm, the shoulders' turn degrees, each
+#          fist's travel cm (men_steps_check) -- close enough round his own
+#          that no other man's row passes for it (tried, all 24 swaps)
+# The street men (boxer): ordinary men running -- looser than a trained
+# man, the shoulders rolling more than Saud's. AL-WAHSH (peekaboo): the
+# peek-a-boo's roll, the shoulders going round over low steps (short ones at a
+# walk) with the fists kept at the cheekbones. AL-SAQR (kickboxer): light and upright, the hips
+# doing the turning. ZAYOS (heavy): his weight going from foot to foot over a
+# wide base, slow shoulders, the arms nearly still.
+MEN_STEPS = {
+    "boxer":     dict(clear=0.22, rise=0.040, want=((5.0, None), (5.5, None), (8.0, None)),
+                      run=dict(sway=0.034, hips=0.050, chest=0.065, arm=0.050, drop=0.020),
+                      walk=dict(sway=0.026, hips=0.045, chest=0.052, arm=0.040, drop=0.016)),
+    "peekaboo":  dict(rise=0.020, want=((5.0, None), (6.0, None), (2.0, 5.0)),
+                      run=dict(sway=0.040, hips=0.040, chest=0.080, arm=0.014, drop=0.006),
+                      walk=dict(sway=0.034, hips=0.035, chest=0.072, arm=0.012, drop=0.005)),
+    "kickboxer": dict(rise=0.0, want=((2.8, 5.0), (3.0, None), (4.0, None)),
+                      run=dict(sway=0.024, hips=0.055, chest=0.045, arm=0.034, drop=0.014),
+                      walk=dict(sway=0.019, hips=0.048, chest=0.036, arm=0.028, drop=0.012)),
+    "heavy":     dict(rise=0.015, want=((8.5, None), (4.0, None), (2.5, None)),
+                      run=dict(sway=0.052, hips=0.030, chest=0.052, arm=0.022, drop=0.012),
+                      walk=dict(sway=0.046, hips=0.028, chest=0.046, arm=0.020, drop=0.010)),
+}
+
+
+assert set(MEN_STEPS) == {"boxer"} | (set(GUARD_OF.values()) - STEPS_SETS), "every stance but Saud's has its row in MEN_STEPS"
+
+
+def man_steps(c):
+    """MEN_STEPS' row for the clip's stance -- or None: for Saud, whose steps
+    are the runner's own (STEPS_SETS), and under --bite "men_stiff" (every
+    other man as he was: only his legs walking, and no reach held on them).
+    --bite "men_same" walks every man with AL-SAQR's carriage, the lightest."""
+    if c.get("guard") in STEPS_SETS or "men_stiff" in SABOTAGE:
+        return None
+    row = MEN_STEPS.get(c.get("guard"))
+    if row and "men_same" in SABOTAGE:
+        row = dict(row, run=MEN_STEPS["kickboxer"]["run"], walk=MEN_STEPS["kickboxer"]["walk"])
+    return row
 
 
 def walk_passes(plan_):
@@ -2279,7 +2734,8 @@ def author_pivot(au, c, S):
     through, and the last frame IS Run_Fwd's PIVOT_TO -- the push-off into
     the run's own phase. Both end frames are struck by the run's own plan
     (walk_plan), so they are its frames to the bit. --bite "pivot_still":
-    the body never turns; "pivot_off": it ends on another run frame."""
+    the body never turns; "pivot_off": it ends on another run frame;
+    "pivot_snap": the hips take the whole of the plant on its own frames."""
     from mathutils import Vector, Matrix
     run = dict(c, move="Run_Fwd", name=c["name"].replace("Pivot_180", "Run_Fwd"), kind="walk", dir="Fwd",
                tier="run", loop=True, frames=int(round(2.0 * math.pi / WALK_RATE * FPS)))
@@ -2295,7 +2751,7 @@ def author_pivot(au, c, S):
     th0 = -TURN_DEG[c["move"]] if "pivot_still" not in SABOTAGE else 0.0
     done = N - 2
     k = TURN_FOLLOW
-    steps = c["guard"] in STEPS_SETS
+    steps = c["guard"] in STEPS_SETS or man_steps(c) is not None
     max_reach = (ik_constants()["MaxStretch"] - STEPS_REACH_MARGIN) if steps else None
 
     def ball_of(a, s):
@@ -2313,20 +2769,18 @@ def author_pivot(au, c, S):
     A = rot(th0, ball_of(a0, "l"))                  # the left ball's world spot from the first frame
     C = ball_of(a1, "r")                            # the right's, where the run has it at PIVOT_TO
     theta = [th0 * (1.0 - ease(min(1.0, f / float(done)))) for f in range(N)]
-    frames, plant = [], {s: {} for s in SIDES}
-    for f in range(N):
+    plant = {s: {} for s in SIDES}
+
+    def strike(f, sink=0.0):
+        """One frame, as walk_plan's own strike gives it; `sink` lowers the
+        hips by that much before the feet are placed (the second pass)."""
         th = theta[f]
-        if f == 0 or f == N - 1:
-            a = a0 if f == 0 else a1
-            loc, world, _d, _r, _z = p["strike"](PIVOT_FROM if f == 0 else to,
-                                                  crouch[PIVOT_FROM if f == 0 else to],
-                                                  spin=((0.0, 0.0), math.radians(th)) if f == 0 else None)
-            frames.append((loc, world))
-            if f == 0:
-                plant["l"][f] = (A.copy(), a["feet"]["l"][2])
-            else:
-                plant["r"][f] = (C.copy(), a["feet"]["r"][2])
-            continue
+        if f == 0:
+            plant["l"][f] = (A.copy(), a0["feet"]["l"][2])
+            return p["strike"](PIVOT_FROM, crouch[PIVOT_FROM], spin=((0.0, 0.0), math.radians(th)))
+        if f == N - 1:
+            plant["r"][f] = (C.copy(), a1["feet"]["r"][2])
+            return p["strike"](to, crouch[to])
         feet, planted = {}, []
         # the left: planted where it landed, pivoting on its ball by
         # TURN_FOLLOW of the body's turn, then swung through to the run's
@@ -2355,16 +2809,36 @@ def author_pivot(au, c, S):
                 plant[s][f] = ((A if s == "l" else C).copy(), 0.0)
         u = f / float(N - 1)
         hips = tuple(a0["hips"][i] + (a1["hips"][i] - a0["hips"][i]) * u for i in range(3))
-        hips = (hips[0], hips[1], hips[2] - PIVOT_DIP * math.sin(math.pi * u))
+        hips = (hips[0], hips[1], hips[2] - PIVOT_DIP * math.sin(math.pi * u) - sink)
         tw = None
         if a0["twist"] or a1["twist"]:
             keys = set(a0["twist"] or {}) | set(a1["twist"] or {})
             tw = {n: (a0["twist"] or {}).get(n, 0.0) * (1.0 - u) + (a1["twist"] or {}).get(n, 0.0) * u for n in keys}
         sw = {s: a0["swing"][s].lerp(a1["swing"][s], u) for s in SIDES} if a0["swing"] else None
         ch = a0["chest"] * (1.0 - u) + a1["chest"] * u
-        loc, world, _fk, _d = body_frame(au, g, shouldered(aims, ch), feet, hips=hips, twist=tw, settle=planted, max_reach=max_reach, hands=swung(sw),
-                                         spin=((0.0, 0.0), math.radians(th)))
-        frames.append((loc, world))
+        loc, world, _fk, drop = body_frame(au, g, shouldered(aims, ch, palms=c["guard"] in STEPS_SETS), feet, hips=hips, twist=tw, settle=planted,
+                                           max_reach=max_reach, hands=swung(sw),
+                                           spin=((0.0, 0.0), math.radians(th)))
+        return loc, world, drop, au.reach_drop, hips[2]
+
+    # The hips go down into the plant and up out of it (2026-12-23). His feet
+    # are far apart between the right's landing and the left's lift, and inside
+    # the runner's reach that costs the hips 4-13 cm: taken on those two frames
+    # alone he fell and popped up 9.1 cm in one frame on the street men, 12.0
+    # on AL-SAQR. As in walk_passes, every frame's ceiling is learnt first and
+    # the hips then follow one curve under all of them, rounded at the bottom;
+    # its two ends are the run's own frames, so it is as steep as coming back
+    # up to them asks.
+    out = [strike(f) for f in range(N)]
+    cap = [o[4] - o[2] for o in out]
+    if "pivot_snap" not in SABOTAGE:
+        far = [0.0, 0.6] + [d - 0.5 for d in range(2, N)]
+        slope = max([STEPS_CROUCH_SLOPE] + [(cap[e] - cap[f]) / far[abs(e - f)] for e in (0, N - 1) for f in range(1, N - 1)])
+        curve = [min(cap[k] + slope * far[abs(f - k)] for k in range(N)) for f in range(N)]
+        if any(c1 - c2 > 1e-4 for c1, c2 in zip(cap, curve)):
+            out = [strike(f, z[4] - low) if z[4] - low > 1e-4 else z for f, (z, low) in enumerate(zip(out, curve))]
+        c["settled_cm"] = max(o[2] for o in out) * 100.0
+    frames = [(o[0], o[1]) for o in out]
     c["plant"] = plant
     c["pivot_run"] = (PIVOT_FROM, PIVOT_TO)
     return frames
@@ -2468,7 +2942,44 @@ def author_block(au, c, S):
     lower. The browser draws the arms up; the rig can say exactly where:
     both fists at the forehead, a hand's width apart, elbows down in front
     of the ribs -- the guard a hook or a straight meets."""
-    from mathutils import Vector
+    g, tuck, fist, elbow = block_parts(au, c, S)
+    N = c["frames"]
+    frames, plant = [], {s: {} for s in SIDES}
+    # the Block itself, with nothing alive in it: what its first frame has to
+    # be (stance_alive_check), and where its collarbones are -- they ride
+    # the Block's lean in every stance that aims none
+    body_frame(au, g, tuck, planted_feet(g), lean=BLOCK_LEAN, hips=block_hips(0.0), hands={s: fist(s) for s in SIDES},
+               hand_poles={s: elbow(s) for s in SIDES}, settle=SIDES)
+    c["neutral"] = stance_read(au.rig)
+    clav = {s: tuple((au.pb["clavicle_" + s].tail - au.pb["clavicle_" + s].head).normalized()) for s in SIDES}
+    for f in range(N):
+        ph = 2.0 * math.pi * f / float(N)
+        # over the hips he is alive, as in the Guard (GUARD_LIFE, 2026-12-23)
+        live = stance_life(au, c, "block", ph, clav)
+        loc, world, _fk, _d = body_frame(au, g, live["aims"](tuck) if live else tuck, planted_feet(g), lean=BLOCK_LEAN, hips=block_hips(ph),
+                                         hands={s: fist(s, tuple(live["fist"][s]) if live else None) for s in SIDES},
+                                         hand_poles={s: elbow(s) for s in SIDES}, settle=SIDES)
+        frames.append((loc, world))
+        for s in SIDES:
+            plant[s][f] = (g["ball_" + s].copy(), 0.0)
+    c["plant"] = plant
+    return frames
+
+
+def block_hips(ph):
+    """The Block's hips at phase `ph` of its breath, radians (0 is its first frame)."""
+    return (math.cos(ph) * 0.6 * PX, 0.0, -BLOCK_HIP_PX * PX + (math.sin(ph) - 1.0) * IDLE_PX * PX)
+
+
+def block_parts(au, c, S):
+    """The Block's pose in parts, for author_block and for whatever else
+    stands in it (motion_guard's gives and the parry, 2026-12-23): the guard
+    captured, the tucked aims, and where a fist and an elbow go as functions
+    of the frame's FK read. `fist(s, d)` and `elbow(s, d)`: `d` moves that
+    one from where the Block has it, metres, in the world's axes (his front
+    is -Y, his left +X); `fist(s, d, yaw)` also turns the hand about the
+    vertical, radians, + bringing the lead palm round to face his right."""
+    from mathutils import Vector, Matrix
     guard, _ = S["Guard"]
     aims = aims_at(guard, guard, 0.0, c["stance"])
     g = au.capture_guard(aims)
@@ -2485,30 +2996,24 @@ def author_block(au, c, S):
     tuck = dict(aims, neck_01=(0.0, -0.16, 0.99), head=(0.0, -0.22, 0.975),
                 hand_l=(-0.07, 0.22, 0.97), hand_r=(0.07, 0.22, 0.97),
                 palm_l=(-0.30, 0.95, 0.0), palm_r=(0.30, 0.95, 0.0))
-    N = c["frames"]
-    frames, plant = [], {s: {} for s in SIDES}
     side = {"l": 1.0, "r": -1.0}
 
-    def fist(s):
+    def fist(s, d=None, yaw=0.0):
         def at(fk, s=s):
             m = fk["hand_" + s].copy()
+            if yaw:
+                m = Matrix.Rotation(yaw, 4, "Z") @ m
             m.translation = fk["head"] + Vector((0.075 * side[s], -(0.11 if "block_in" in SABOTAGE else BLOCK_FWD), 0.03))
+            if d is not None:
+                m.translation = m.translation + Vector(d)
             return m
         return at
 
-    def elbow(s):
-        return lambda fk, s=s: fk["sh_" + s] + Vector((0.10 * side[s], -0.30, -0.60))
-    for f in range(N):
-        ph = 2.0 * math.pi * f / float(N)
-        hips = (math.cos(ph) * 0.6 * PX, 0.0, -BLOCK_HIP_PX * PX + (math.sin(ph) - 1.0) * IDLE_PX * PX)
-        loc, world, _fk, _d = body_frame(au, g, tuck, planted_feet(g), lean=BLOCK_LEAN, hips=hips,
-                                         hands={s: fist(s) for s in SIDES},
-                                         hand_poles={s: elbow(s) for s in SIDES}, settle=SIDES)
-        frames.append((loc, world))
-        for s in SIDES:
-            plant[s][f] = (g["ball_" + s].copy(), 0.0)
-    c["plant"] = plant
-    return frames
+    def elbow(s, d=None):
+        if d is None:
+            return lambda fk, s=s: fk["sh_" + s] + Vector((0.10 * side[s], -0.30, -0.60))
+        return lambda fk, s=s: fk["sh_" + s] + Vector((0.10 * side[s], -0.30, -0.60)) + Vector(d)
+    return g, tuck, fist, elbow
 
 
 # index.html:1511: the arms thrown, [-0.5,-0.5] and [-0.9,-0.4] against the
@@ -2720,6 +3225,7 @@ AUTHOR = {"strike": author_strike, "guard": author_strike, "walk": author_walk, 
           "down": lambda au, c, S: author_floor(au, c, S, down_keys),
           "getup": lambda au, c, S: author_floor(au, c, S, getup_keys)}
 AUTHOR.update(H.AUTHOR)
+AUTHOR.update(G.AUTHOR)
 
 
 def author_all(clips):
@@ -3005,7 +3511,8 @@ def planted_runs(frames, N):
 def knee_toe_check(c, rig, fails):
     """The knee over its toes on every planted frame (KNEE_TRACK_SETS),
     read off the baked bones; run by steps_check for Saud and by verify()
-    for the bosses' guards, walks and blocks."""
+    for every other man's guards, walks and blocks (--bite "boss knees",
+    "street knees")."""
     import bpy
     from mathutils import Vector
     pb, W = rig.pose.bones, rig.matrix_world
@@ -3203,19 +3710,16 @@ def steps_check(c, rig, fails, ik):
         if not lateral:
             # ---- walk_carried (--bite "nailed"): he walks with all of him --
             # the hips go 3.5 cm side to side, the shoulders turn 3 degrees
-            # and each fist goes 4 cm fore and aft over the hips
-            px, sh, hd = [], [], {s: [] for s in SIDES}
+            # and each fist goes 4 cm fore and aft over the hips -- the
+            # right way round (carried_way)
+            rows = []
             for f in range(1, N + 1):
-                go(f)
-                pel, a, b = P("pelvis"), P("upperarm_l"), P("upperarm_r")
-                px.append(pel.x * 100.0)
-                sh.append(math.degrees(math.atan2(a.y - b.y, a.x - b.x)))
-                for s in SIDES:
-                    hd[s].append((P("hand_" + s).y - pel.y) * 100.0)
-            c["carried"] = (max(px) - min(px), max(sh) - min(sh), min(max(v) - min(v) for v in hd.values()))
+                go(f); rows.append(carried_row(P))
+            c["carried"] = carried_much(rows)
             if c["carried"][0] < 3.5 or c["carried"][1] < 3.0 or c["carried"][2] < 4.0:
                 fails.append("%s: only his legs walk -- the hips go %.1f cm side to side, the shoulders turn %.1f deg, a fist goes %.1f cm (want 3.5, 3, 4)" % (
                     (c["name"],) + c["carried"]))
+            carried_way(c, rows, fails)
         if not runner:
             pass
         elif not lateral:
@@ -3294,6 +3798,192 @@ def steps_check(c, rig, fails, ik):
             fails.append("%s: the %s foot's reach along the heading is only %.1f cm" % (c["name"], lead, reach * 100.0))
         if max(lean) - lean[0] < 8.0:
             fails.append("%s: the lean added into the heading is only %.1f deg" % (c["name"], max(lean) - lean[0]))
+
+
+def carried_way(c, rows, fails):
+    """Which WAY a man carries himself over his steps, forward or back.
+    How much is his own check's (steps_check for Saud, men_steps_check for
+    the rest), and a range says nothing of direction (2026-12-23):
+      - the hips go toward the foot he stands on, 2 cm of it at least
+        (--bite "sway_away");
+      - the shoulders turn against the hips (--bite "with_hips");
+      - each fist goes against the foot on its own side whichever way he
+        walks, their swings 95 degrees apart at least (--bite "same_side":
+        timed off the clock alone, as they were, backing up reads 67-72).
+    `rows`: a dict a frame -- the pelvis's x, the shoulders' and the hips'
+    yaw, and each hand's and foot's y from the pelvis's."""
+    N, plant = len(rows), c.get("plant") or {}
+
+    def mean(v):
+        return sum(v) / len(v)
+    only = {s: [rows[f]["px"] for f in range(N) if f in plant.get(s, {}) and f not in plant.get("r" if s == "l" else "l", {})] for s in SIDES}
+    if all(only.values()):
+        over = mean(only["l"]) - mean(only["r"])         # his left is +X
+        c["over_foot"] = over
+        if over < 2.0:
+            fails.append("%s: his hips do not go over the foot he stands on -- %.1f cm toward it, at least 2" % (c["name"], over))
+    sh, hp = ([r[k] - mean([q[k] for q in rows]) for r in rows] for k in ("sh", "hp"))
+    if max(hp) - min(hp) > 0.5 and sum(a * b for a, b in zip(sh, hp)) > 0.0:
+        fails.append("%s: his shoulders turn with his hips, not against them" % c["name"])
+
+    def swing(key, s):                                   # where in the cycle it is furthest back, degrees
+        v = [r[key][s] for r in rows]
+        return math.degrees(math.atan2(sum(x * math.sin(2.0 * math.pi * i / N) for i, x in enumerate(v)),
+                                       sum(x * math.cos(2.0 * math.pi * i / N) for i, x in enumerate(v))))
+    apart = {s: abs(wrap180(swing("hand", s) - swing("foot", s))) for s in SIDES}
+    c["against"] = min(apart.values())
+    if c["against"] < 95.0:
+        fails.append("%s: each fist swings with the foot on its own side, not against it -- %.0f degrees apart, at least 95" % (c["name"], c["against"]))
+
+
+def carried_row(P):
+    """One frame's row for carried_way, off the baked bones (`P(name)` a
+    joint's place, m): centimetres and degrees."""
+    pel, a, b, m, n = P("pelvis"), P("upperarm_l"), P("upperarm_r"), P("thigh_l"), P("thigh_r")
+    return dict(px=pel.x * 100.0, sh=math.degrees(math.atan2(a.y - b.y, a.x - b.x)), hp=math.degrees(math.atan2(m.y - n.y, m.x - n.x)),
+                hand={s: (P("hand_" + s).y - pel.y) * 100.0 for s in SIDES}, foot={s: (P("foot_" + s).y - pel.y) * 100.0 for s in SIDES})
+
+
+def own_bounds(want):
+    """A row's `want`, for a line of text: "5 at least, 2 to 5"."""
+    return ", ".join("%g at least" % lo if hi is None else "%g to %g" % (lo, hi) for lo, hi in want)
+
+
+def carried_much(rows):
+    """How much of it there is, off the same rows: the hips' sway cm, the
+    shoulders' turn degrees, the lesser fist's travel over the hips cm."""
+    def rng(v):
+        return max(v) - min(v)
+    return rng([r["px"] for r in rows]), rng([r["sh"] for r in rows]), min(rng([r["hand"][s] for r in rows]) for s in SIDES)
+
+
+def men_steps_check(c, rig, fails, ik):
+    """Every other man's steps (MEN_STEPS, 2026-12-23, "improve motion"), on
+    the baked bones of his walks and runs -- the runner's own rules for the
+    legs, and his own row's `want` for what he carries over them:
+      - no leg the runtime would plant (its ankle under PlantFade) reaches
+        past MaxStretch less 0.005, and no knee is under 15 degrees (--bite
+        "men_stiff": his steps as they shipped, a knee at 3 degrees);
+      - the pelvis never rises or falls more than 3 cm in one frame, the
+        wrap included (--bite "men_stiff": AL-SAQR's run fell 12-14);
+      - a foot the plan has down IS down, its ball within 5 mm of where it
+        rests (--bite "sole_zero": rolled onto its ball and not let down,
+        17-25 mm up; on the runs nothing saw it until 2026-12-23);
+      - forward and back he walks with all of him, HIS way: the hips' sway,
+        the shoulders' turn and each fist's travel over the hips inside his
+        row's bounds (--bite "nailed": only the legs; --bite "men_same":
+        every man with AL-SAQR's light carriage), and the right way round
+        (carried_way).
+    The swing's height is not held to the plant band as Saud's is: AL-WAHSH's
+    and ZAYOS's low steps are theirs (BOSS_GAIT)."""
+    import bpy
+    from mathutils import Vector
+    pb, W, N = rig.pose.bones, rig.matrix_world, c["frames"]
+
+    def go(f):
+        bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+
+    def P(n):
+        return (W @ pb[n].matrix).translation.copy()
+
+    rest_foot, rest_ball = (rig.data.bones[n].head_local.z for n in ("foot_l", "ball_l"))
+    span = pb["thigh_l"].length + pb["calf_l"].length
+    plant = c.get("plant") or {}
+    worst, kmin, pz, rows, up = (0.0, "", 0), (180.0, "", 0), [], [], (0.0, "", 0)
+    for f in range(1, N + 1):
+        go(f)
+        pz.append(P("pelvis").z); rows.append(carried_row(P))
+        for s in SIDES:
+            hip, kn, ank = P("thigh_" + s), P("calf_" + s), P("foot_" + s)
+            if f - 1 in plant.get(s, {}):
+                up = max(up, (P("ball_" + s).z - rest_ball, s, f))
+            k = math.degrees((kn - hip).angle(ank - kn))
+            if k < kmin[0]:
+                kmin = (k, s, f)
+            if ank.z - rest_foot < ik["PlantFade"] / 100.0:
+                r = (hip - ank).length / span
+                if r > worst[0]:
+                    worst = (r, s, f)
+    c["reach"], c["knee_min"] = worst[0], kmin[0]
+    if up[0] > 0.005:
+        fails.append("%s: the %s foot is meant down on frame %d and its ball is %.1f mm up" % (c["name"], up[1], up[2], up[0] * 1000.0))
+    if worst[0] > ik["MaxStretch"] - 0.005:
+        fails.append("%s: the %s leg reaches %.4f of its length on frame %d, a locked knee (the runtime holds %.3f)" % (
+            c["name"], worst[1], worst[0], worst[2], ik["MaxStretch"]))
+    if kmin[0] < 15.0:
+        fails.append("%s: the %s knee locks at %.0f deg on frame %d" % (c["name"], kmin[1], kmin[0], kmin[2]))
+    jolt = max((abs(pz[(i + 1) % N] - pz[i]), i) for i in range(N))
+    c["jolt_cm"] = jolt[0] * 100.0
+    if jolt[0] > 0.030:
+        fails.append("%s: the pelvis jolts %.1f cm in one frame (%d -> %d)" % (
+            c["name"], jolt[0] * 100.0, jolt[1] + 1, (jolt[1] + 1) % N + 1))
+    if abs(Vector(DIRS[c["dir"]]).y) > 0.9:
+        want = MEN_STEPS[c["guard"]]["want"]
+        c["carried"] = carried_much(rows)
+        if any(got < least or (most is not None and got > most) for got, (least, most) in zip(c["carried"], want)):
+            fails.append("%s: he does not carry himself his own way -- the hips go %.1f cm side to side, the shoulders turn %.1f deg, "
+                         "a fist goes %.1f cm (his own: %s)" % ((c["name"],) + c["carried"] + (own_bounds(want),)))
+        carried_way(c, rows, fails)
+
+
+def stance_alive_check(c, rig, fails):
+    """The standing loops are alive (GUARD_LIFE, 2026-12-23), on the baked
+    bones of every Guard and Block:
+      - the first frame is the stance itself, to 0.3 mm (0.03 degrees of
+        the chest): the hits, the falls, the dashes and most strikes start
+        from it, and most of those come back to it
+        (--bite "life_late");
+      - over the hips he moves, HIS way: the chest's pitch, the shoulders'
+        travel and the lead fist's against the head at least his row's
+        `want` (--bite "statue": the loops as they shipped; "life_same":
+        every man in AL-SAQR's light row), and his head's sway the share of
+        his hips' that is his -- held steadier than the hips for everyone
+        but AL-WAHSH, whose head weaves further than they do;
+      - and no more than LIFE_CAP: a stance, not a dance (--bite "jelly"),
+        with no fist going further against the head in one frame than a
+        slow hand does, the loop's wrap included."""
+    import bpy
+    row = GUARD_LIFE.get(c["guard"])
+    if not row:
+        return
+    N = c["frames"]
+    rows = []
+    for f in range(1, N + 1):
+        bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+        rows.append(stance_read(rig))
+    n0 = c.get("neutral")
+    if n0:
+        off = max([abs(rows[0]["pitch"] - n0["pitch"]) * 10.0,
+                   abs((rows[0]["head_x"] - rows[0]["pelvis_x"]) - (n0["head_x"] - n0["pelvis_x"]))] +
+                  [abs(rows[0]["sh"][s] - n0["sh"][s]) for s in SIDES] +
+                  [(rows[0]["fist"][s] - n0["fist"][s]).length for s in SIDES])
+        if off > 0.3:
+            fails.append("%s: its first frame is not the stance it loops from -- %.1f mm off it" % (c["name"], off))
+
+    def rng(v):
+        return max(v) - min(v)
+    part = BLOCK_LIFE if c["kind"] == "block" else dict(pitch=1.0, drop=1.0, fist=1.0)
+    pitch = rng([r["pitch"] for r in rows])
+    drop = [rng([r["sh"][s] for r in rows]) for s in SIDES]
+    fist = {s: max(rng([r["fist"][s][i] for r in rows]) for i in range(3)) for s in SIDES}
+    hips = rng([r["pelvis_x"] for r in rows])
+    share = rng([r["head_x"] for r in rows]) / hips if hips > 0.01 else 1.0
+    step = max((rows[(i + 1) % N]["fist"][s] - rows[i]["fist"][s]).length for i in range(N) for s in SIDES)
+    c["alive"] = dict(pitch=pitch, drop=min(drop), fist=fist["l"], head=share, step=step)
+    w = row["want"]
+    want = (w["pitch"] * part["pitch"], w["drop"] * part["drop"], w["block"] if c["kind"] == "block" else w["fist"])
+    if pitch < want[0] or min(drop) < want[1] or fist["l"] < want[2]:
+        fails.append("%s: nothing over his hips moves the way he does -- the chest tips %.2f deg, the shoulders go %.1f mm, "
+                     "the lead fist %.1f mm against the head (his own: %.3g, %.3g, %.3g at least)" % (
+                         (c["name"], pitch, min(drop), fist["l"]) + want))
+    if not (w["head"][0] <= share <= w["head"][1]):
+        fails.append("%s: his head sways %.2f of his hips' sway; his own way is %g to %g" % ((c["name"], share) + tuple(w["head"])))
+    if pitch > LIFE_CAP["pitch"] or max(drop) > LIFE_CAP["drop"] or max(fist.values()) > LIFE_CAP["fist"]:
+        fails.append("%s: a stance, not a dance -- the chest tips %.1f deg, the shoulders go %.1f mm, a fist %.1f mm against "
+                     "the head (at most %g, %g, %g)" % (c["name"], pitch, max(drop), max(fist.values()),
+                                                        LIFE_CAP["pitch"], LIFE_CAP["drop"], LIFE_CAP["fist"]))
+    elif step > LIFE_CAP["step"]:
+        fails.append("%s: a fist jumps %.1f mm against the head in one frame (at most %g)" % (c["name"], step, LIFE_CAP["step"]))
 
 
 def body_yaw(rig, f):
@@ -3388,7 +4078,10 @@ def turn_check(c, rig, act, by_name, fails):
     each within 1 cm (--bite "turn_short"). Pivot_180: the body turns 180
     over the clip (--bite "pivot_still"), its first frame is Run_Fwd's
     PIVOT_FROM turned 180 and its last Run_Fwd's PIVOT_TO, within 1 cm --
-    the run goes on in its own phase. Their planted feet are held by the
+    the run goes on in its own phase; and between them he is on his run's
+    legs: no knee under 15 degrees (--bite "men_stiff") and the hips never
+    more than 3 cm in one frame (--bite "pivot_snap": 9 on the street men,
+    12 on AL-SAQR, taken on the plant's own frames). Their planted feet are held by the
     plant check, their lengths by check() (--bite "turn_long")."""
     import bpy
     from mathutils import Matrix
@@ -3446,6 +4139,15 @@ def turn_check(c, rig, act, by_name, fails):
         if c["pivot_ends_cm"][1] > 1.0:
             fails.append("%s: does not hand over into Run_Fwd's phase: %.1f cm from its frame %d" % (
                 c["name"], c["pivot_ends_cm"][1], k1 + 1))
+        at = [pose(act, f) for f in range(1, N + 1)]
+        jolt = max((abs(b["pelvis"].z - a["pelvis"].z) * 100.0, i + 1) for i, (a, b) in enumerate(zip(at, at[1:])))
+        knee = min((math.degrees((q["calf_" + s] - q["thigh_" + s]).angle(q["foot_" + s] - q["calf_" + s])), s, i + 1)
+                   for i, q in enumerate(at) for s in SIDES)
+        c["pivot_legs"] = (knee[0], jolt[0])
+        if jolt[0] > 3.0:
+            fails.append("%s: the pelvis jolts %.1f cm in one frame (%d -> %d)" % (c["name"], jolt[0], jolt[1], jolt[1] + 1))
+        if knee[0] < 15.0:
+            fails.append("%s: the %s knee locks at %.0f deg on frame %d" % (c["name"], knee[1], knee[0], knee[2]))
 
 
 # ------------------------------------------------- how a strike is thrown
@@ -3547,6 +4249,99 @@ def strike_quality(rig, c):
         steps = [way * (whole[i + 1] - whole[i]) for i in range(N - 1)]
         q["spin_peak"] = (steps.index(max(steps)) + 1, max(steps), sum(steps) / len(steps))
     return q
+
+
+# ---- a round kick is one (2026-12-23, "fix wronge kick pose"). What
+# round_check() holds of the kick and the finisher of a set in ROUND_SETS,
+# and of the kick a combo ends in -- beside each, the clip as it was (the
+# "old_kick" sabotage) and as it is:
+R_UP = 0.45             # the most of its last step into contact that goes UP (0.98, the finisher 0.63 / 0.28, 0.20)
+R_ACROSS = 0.60         # the least of it that goes across his front (0.18 / 0.83, 0.80)
+R_IN = 0.30             # the least of it that goes into the man (+0.05, the finisher -0.15 / +0.48, +0.56)
+R_SIDE = 0.30           # m: the furthest from the line he faces down that it lands (0.55, 0.83 / 0.10, 0.14)
+R_CHAMBER = 75.0        # degrees the knee is folded at the most while the foot is in the air (58, 61 / 85, 85;
+                        # the leg swung straight up, "no_chamber": 25, 41)
+R_AIR = 0.20            # m: the ankle is "in the air" above this (it stands 0.10 on the floor)
+R_LEAN = 12.0           # degrees the line from pelvis to head leans at contact (7.6, 8.0 / 18.0, 20.8;
+                        # "upright_kick": 2.1, 1.9) ...
+R_LEAN_AWAY = 30.0      # ... and how near to straight away from the foot (129, 106 / 8, 8)
+R_SPOT = 10.0           # degrees: the finisher's face stays this near his man until the kick has landed
+                        # (it turned with the body, 76 by contact / 3), and
+R_SPOT_AHEAD = 2        # frames it is back on him before the chest is back in its guard (0 / 4)
+
+
+def bone_yaw(rig, f, name):
+    """Which way a bone faces on frame f (its rest pose's -Y, flattened):
+    degrees from -Y, + toward +X (his left). body_yaw() and chest_yaw() are
+    this for the pelvis and spine_03."""
+    import bpy
+    from mathutils import Vector
+    bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+    b = rig.pose.bones[name]
+    fwd = (rig.matrix_world.to_3x3() @ b.matrix.to_3x3()) @ (b.bone.matrix_local.to_3x3().inverted() @ Vector((0.0, -1.0, 0.0)))
+    return math.degrees(math.atan2(fwd.x, -fwd.y))
+
+
+def round_check(rig, c, cf, fails, spin=False, label="kick"):
+    """A round kick, read off the baked bones of the current action: `cf`
+    its contact (0-based, as c["contact"]), `spin` the finisher's whole turn.
+    It goes round into the man and not up at him; it lands in front of the
+    kicker; the knee is folded before the shin goes; the body leans away
+    over the standing leg; and a spinning one keeps its eyes on the man."""
+    import bpy
+    from mathutils import Vector
+    name, N = c["name"], c["frames"]
+
+    def at(f, bone):
+        bpy.context.scene.frame_set(f); bpy.context.view_layer.update()
+        return (rig.matrix_world @ rig.pose.bones[bone].matrix).translation.copy()
+
+    tip, before = at(cf + 1, "ball_r"), at(cf, "ball_r")
+    step = tip - before
+    q = c.setdefault("round", {})
+    if step.length > 1e-6:
+        way = step.normalized()
+        q["way"] = (-way.y, -way.x, way.z)                  # into the man, to his right, up
+        if way.z > R_UP or abs(way.x) < R_ACROSS or -way.y < R_IN:
+            fails.append("%s: the %s comes up at its man, not round into him -- its last step goes %+.2f in, %.2f across and %+.2f up"
+                         " (want %.2f in, %.2f across, no more than %.2f up)" % (name, label, -way.y, abs(way.x), way.z, R_IN, R_ACROSS, R_UP))
+    q["side_cm"] = -tip.x * 100.0
+    if abs(tip.x) > R_SIDE:
+        fails.append("%s: the %s lands %.0f cm to one side of where he faces (no more than %.0f)" % (name, label, abs(tip.x) * 100, R_SIDE * 100))
+    # the chamber: the knee's fold while the foot is in the air and before it lands
+    fold = 0.0
+    for f in range(1, cf + 1):
+        hip, knee, ank = at(f, "thigh_r"), at(f, "calf_r"), at(f, "foot_r")
+        if ank.z > R_AIR:
+            fold = max(fold, 180.0 - math.degrees((hip - knee).angle(ank - knee)))
+    q["chamber_deg"] = fold
+    if fold < R_CHAMBER:
+        fails.append("%s: the %s has no chamber -- the knee folds %.0f deg at the most before the shin goes, want %.0f" % (
+            name, label, fold, R_CHAMBER))
+    # the lean: pelvis to head against plumb, and away from the foot
+    pel, head = at(cf + 1, "pelvis"), at(cf + 1, "head")
+    line = head - pel
+    lean = math.degrees(math.atan2(math.hypot(line.x, line.y), line.z))
+    flat, foot = Vector((line.x, line.y, 0.0)), Vector((tip.x - pel.x, tip.y - pel.y, 0.0))
+    off = math.degrees(flat.angle(-foot)) if flat.length > 1e-6 and foot.length > 1e-6 else 180.0
+    q["lean_deg"], q["lean_off_deg"] = lean, off
+    if lean < R_LEAN or off > R_LEAN_AWAY:
+        fails.append("%s: the body does not lean away from the %s -- %.1f deg at contact, %.0f deg from straight away from the foot"
+                     " (want %.0f, within %.0f)" % (name, label, lean, off, R_LEAN, R_LEAN_AWAY))
+    if spin:
+        head_yaw = [wrap180(bone_yaw(rig, f, "head")) for f in range(1, N + 1)]
+        chest = [wrap180(bone_yaw(rig, f, "spine_03")) for f in range(1, N + 1)]
+        early = max(abs(v) for v in head_yaw[:cf + 1])
+        q["spot_deg"] = early
+        if early > R_SPOT:
+            fails.append("%s: he looks away from his man before the %s lands -- the face %.0f deg off him, no more than %.0f" % (
+                name, label, early, R_SPOT))
+        back = lambda v, home: next((f for f in range(cf + 1, N) if all(abs(wrap180(x - home)) < R_SPOT for x in v[f:])), N)
+        ahead = back(chest, chest[0]) - back(head_yaw, 0.0)
+        q["spot_ahead"] = ahead
+        if ahead < R_SPOT_AHEAD:
+            fails.append("%s: the head comes round no sooner than the chest -- back on his man %d frames before it, want %d" % (
+                name, ahead, R_SPOT_AHEAD))
 
 
 # What quality_check() wants, and from which strikes: a move's startup in
@@ -3776,6 +4571,10 @@ def verify(rig, made):
                 fails.append("%s: the loop jumps %.1f cm from its last frame to its first (a step is %.1f)" % (
                     c["name"], wrap * 100, step * 100))
             rig.animation_data.action = act
+        # ---- the standing loops are alive (2026-12-23): the Guard, the Block
+        if c["kind"] in ("guard", "block"):
+            stance_alive_check(c, rig, fails)
+            rig.animation_data.action = act
         # ---- the stance is the one it is meant to be (2026-09-28): the
         # guard's first frame, measured as build_saud measures the rig
         # (measure_stance), against the stance's own intent (its SPEC)
@@ -3794,6 +4593,9 @@ def verify(rig, made):
             steps_check(c, rig, fails, ik)
         elif c["guard"] in KNEE_TRACK_SETS and c["kind"] in ("guard", "walk", "dash", "block", "turn", "pivot"):
             knee_toe_check(c, rig, fails)
+        # ---- every other man's steps (2026-12-23): his walks and runs
+        if c["kind"] == "walk" and c["guard"] in MEN_STEPS:
+            men_steps_check(c, rig, fails, ik)
         if c["kind"] == "strike" and c["guard"] in SIGNATURE and SIGNATURE[c["guard"]][0] == c["move"]:
             signature_check(c, rig, fails)
             rig.animation_data.action = act
@@ -3886,6 +4688,11 @@ def verify(rig, made):
             # wound up, snapped, driven through and brought back
             c["q"] = strike_quality(rig, c)
             quality_check(c, c["q"], fails)
+            # ---- a round kick is one (2026-12-23): Saud's kick and his finisher
+            if c["guard"] in ROUND_SETS and c["limb"] == "rear_leg" and c["move"] in ("Kick", "Special"):
+                rig.animation_data.action = act
+                round_check(rig, c, c["contact"], fails, spin=c["move"] == "Special",
+                            label="finisher" if c["move"] == "Special" else "kick")
         elif c["kind"] == "walk":
             ground = min(at(1, "ball_l").z, at(1, "ball_r").z)
             for s in SIDES:
@@ -3968,6 +4775,7 @@ def verify(rig, made):
     rig.animation_data.action = None
     H.verify(rig, made, fails)
     H.give_check(made, fails)
+    G.verify(rig, made, fails)
     strikes = [c for c, _a, _f in made if c["kind"] == "strike"]
     # the finisher is the biggest move a man has: its tip draws a longer
     # path than any other strike of his
@@ -4055,6 +4863,22 @@ def verify(rig, made):
                 bits.append("crouch spread to %.1f cm, the cap then fired on %d frames (%.1f cm)" % (
                     (c["crouch_cm"],) + c["reach_cap_after"]))
         print("        %s: %s" % (c["name"], "; ".join(bits)))
+    # the standing loops, alive (2026-12-23)
+    for c in [c for c, _a, _f in made if c.get("alive")]:
+        v = c["alive"]
+        print("        %s: over the hips the chest tips %.2f deg, the shoulders go %.1f mm, the lead fist %.1f mm against the head "
+              "(%.1f mm a frame at most), the head sways %.2f of the hips" % (
+                  c["name"], v["pitch"], v["drop"], v["fist"], v["step"], v["head"]))
+    # every other man's steps (2026-12-23)
+    for c in [c for c, _a, _f in made if c["kind"] == "walk" and c["guard"] in MEN_STEPS and "knee_min" in c]:
+        bits = ["leg reach %.4f, knee %.0f deg at the least, pelvis step %.1f cm" % (c["reach"], c["knee_min"], c["jolt_cm"])]
+        if "carried" in c:
+            bits.append("hips %.1f cm side to side, shoulders %.1f deg, a fist %.1f cm" % c["carried"]
+                        + " (his own: %s); %+.1f cm toward the foot he stands on, each fist %.0f deg from its own foot" % (
+                       own_bounds(MEN_STEPS[c["guard"]]["want"]), c.get("over_foot", float("nan")), c["against"]))
+        if c.get("reach_cap") and "reach_cap_after" in c:
+            bits.append("crouch spread to %.1f cm" % c["crouch_cm"])
+        print("        %s: %s" % (c["name"], "; ".join(bits)))
     # the 360 locomotion (2026-10-04)
     loco = [c for c, _a, _f in made if c["kind"] in ("walk", "turn", "pivot")]
     for c in loco:
@@ -4079,6 +4903,7 @@ def verify(rig, made):
             bits.append("legs %+.1f mm into each other at the most" % c["legs_mm"])
         print("        %s: %s" % (c["name"], "; ".join(bits)))
     H.report(made)
+    G.report(made)
 
 
 # The bones worth drawing: the figure, not the fingers.
@@ -4198,7 +5023,7 @@ def contact_sheet(rig, made, out_dir, filename):
 
 # ======================================================================= bite
 # sabotages that break the plan, not the motion: check() is what holds them
-PLAN_SABOTAGE = {"two_cycles", "turn_long"}
+PLAN_SABOTAGE = {"two_cycles", "turn_long", "parried_short"}
 
 
 def bite():
@@ -4225,6 +5050,11 @@ def bite():
         ("arms follow",    "arms_snap",  ["A_Saud_Hit_Head_Straight", "A_Boss_Hit_Heavy"], "a hand jumps"),
         ("body leads",     "arms_snap",  ["A_Saud_Hit_Body_Front", "A_Street_Hit_Light"], "do not follow the body"),
         ("win is alive",   "still_win",  ["A_Saud_Victory"],            "stands still"),
+        # every man's win, alive and his own (2026-12-23): motion_hits.WINS
+        ("win: every man's is alive", "still_win", ["A_Street_Victory", "A_Boss_Victory", "A_Saqr_Victory", "A_Zayos_Victory"], "stands still"),
+        ("win: his own way", "win_same", ["A_Zayos_Victory", "A_Saqr_Victory", "A_Boss_Victory"], "the win is not his own way"),
+        ("win: the street man's", "win_same", ["A_Street_Victory"],     "the win is not his own way"),
+        ("win: every pump",  "one_pump", ["A_Street_Victory"],          "in the air"),
         ("boss kick height", "high_kick", ["A_Boss_Kick", "A_Saqr_Kick", "A_Saud_Pair_Boss_Kick", "A_Saud_Pair_Saqr_Kick"], "above its mark"),
         ("fall ends as Down", "fall_end", ["A_Saud_Down", "A_Saud_Down_Side"], "does not end where Down ends"),
         ("combo lands",    "combo_short", ["A_Saud_Jab", "A_Saud_Cross", "A_Saud_Combo_Jab_Cross"], "alone it reaches"),
@@ -4274,17 +5104,74 @@ def bite():
         ("thrown: finisher fast",  "spin_linear", ["A_Saud_Special"],               "not fastest into its contact"),
         ("thrown: finisher big",   "spin_none",   ["A_Saud_Kick", "A_Saud_Special"], "not his biggest move"),
         ("thrown: as it was",      "one_curve",   ["A_Street_Cross", "A_Boss_Hook", "A_Saqr_Kick"], "do not lead"),
+        # a round kick is one (2026-12-23, "fix wronge kick pose"): round_check
+        ("round: not up",          "old_kick",     ["A_Saud_Kick", "A_Saud_Special"], "comes up at its man"),
+        ("round: in front",        "old_kick",     ["A_Saud_Kick", "A_Saud_Special"], "to one side of where he faces"),
+        ("round: chamber",         "no_chamber",   ["A_Saud_Kick", "A_Saud_Special"], "has no chamber"),
+        ("round: leans away",      "upright_kick", ["A_Saud_Kick", "A_Saud_Special"], "does not lean away"),
+        ("round: eyes on him",     "no_spotting",  ["A_Saud_Special"],                "looks away from his man"),
+        ("round: head first",      "no_spotting",  ["A_Saud_Special"],                "no sooner than the chest"),
+        ("round: the combo's",     "old_kick",     ["A_Saud_Jab", "A_Saud_Cross", "A_Saud_Kick", "A_Saud_Combo_Jab_Cross_Kick"], "Combo_Jab_Cross_Kick: the kick comes up"),
         # the bosses (2026-10-03): a heavier man is moved less by a blow
         ("boss knees",     "knee_fwd_pole", ["A_Boss_Guard", "A_Zayos_Run_Fwd", "A_Saqr_Run_Left"], "its toes"),
+        ("street knees",   "knee_fwd_pole", ["A_Street_Guard", "A_Street_Block", "A_Street_Run_FwdRight"], "inside its toes"),
         ("boss signature", "no_signature", ["A_Boss_Hook", "A_Saqr_Kick", "A_Zayos_Cross"], "his own strike"),
         ("heavy men give", "no_give", ["A_Saud_Hit_Head_Straight", "A_Zayos_Hit_Head_Straight"], "for his weight"),
+        # the defence (2026-12-23, "improve defense"): motion_guard's verify
+        ("defence: guard gives",        "stiff_guard",    ["A_Saud_Block", "A_Saud_Block_Hit_Light", "A_Saud_Block_Hit_Heavy"], "his guard does not give"),
+        ("defence: heavy is more",      "heavy_as_light", ["A_Saud_Block_Hit_Light", "A_Saud_Block_Hit_Heavy"], "no further than a light one"),
+        ("defence: fists clear",        "fists_through",  ["A_Saud_Block_Hit_Heavy"],              "in the forehead"),
+        ("defence: fists first",        "fists_late",     ["A_Street_Block_Hit_Heavy"],            "it goes first"),
+        ("defence: give comes back",    "give_stuck",     ["A_Saud_Block_Hit_Light"],              "from the Block it started in"),
+        ("defence: give from Block",    "off_block",      ["A_Saud_Block", "A_Saud_Block_Hit_Light"], "from the first frame of his Block"),
+        ("defence: heavy men give less", "no_give",       ["A_Saud_Block_Hit_Heavy", "A_Zayos_Block_Hit_Heavy"], "for his weight"),
+        ("defence: parry beats",        "no_beat",        ["A_Saud_Block", "A_Saud_Parry"],        "beats only"),
+        ("defence: parry in time",      "late_beat",      ["A_Saud_Parry"],                        "is not out until frame"),
+        ("defence: parry across",       "beat_straight",  ["A_Saud_Parry"],                        "does not cross his centre line"),
+        ("defence: parry on the line",  "parry_high",     ["A_Saud_Parry"],                        "stays up at his brow"),
+        ("defence: parry rear hand",    "parry_drops",    ["A_Saud_Parry"],                        "the rear fist leaves his head"),
+        ("defence: parry shoulders",    "parry_arm_only", ["A_Saud_Parry"],                        "do not come in behind the beat"),
+        ("defence: parried opens",      "parried_shut",   ["A_Street_Parried"],                    "his chest does not open"),
+        ("defence: parried hands",      "parried_hands",  ["A_Street_Parried"],                    "do not leave his guard"),
+        ("defence: parried stays open", "parried_blink",  ["A_Street_Parried"],                    "he is open for"),
+        ("defence: parried thrown back", "parried_upright", ["A_Boss_Parried"],                    "not thrown back off his strike"),
+        ("defence: parried arms first", "arms_late",      ["A_Saqr_Parried"],                      "takes his arms first"),
+        ("defence: parried arms' speed", "arms_snatch",   ["A_Street_Parried"],                    "a hand jumps"),
+        ("defence: parried recovers",   "give_stuck",     ["A_Zayos_Guard", "A_Zayos_Parried"],    "from the guard it started in"),
+        ("defence: parried is his own", "parried_short",  ["A_Street_Parried"],                    "the game holds a man parried"),
+        # every other man's steps (2026-12-23, "improve motion"): men_steps_check,
+        # and the three things his rolled foot needed
+        ("men: no locked leg",      "men_stiff",  ["A_Street_Run_Fwd", "A_Zayos_Walk_Fwd"],  "a locked knee"),
+        ("men: knees bend",         "men_stiff",  ["A_Saqr_Run_Fwd", "A_Boss_Run_Back"],      "knee locks at"),
+        ("men: no drop in a frame", "men_stiff",  ["A_Saqr_Run_Left", "A_Boss_Run_Fwd"],      "pelvis jolts"),
+        ("men: all of him walks",   "nailed",     ["A_Street_Walk_Fwd", "A_Boss_Run_Fwd", "A_Saqr_Walk_Back"], "does not carry himself his own way"),
+        ("men: his own carriage",   "men_same",   ["A_Zayos_Run_Fwd", "A_Boss_Walk_Fwd", "A_Street_Run_Back"], "does not carry himself his own way"),
+        ("men: rolled foot down",   "sole_zero",  ["A_Boss_Walk_Left", "A_Street_Walk_Right"], "is meant down"),
+        ("men: running foot down",  "sole_zero",  ["A_Boss_Run_Fwd"],                         "its ball is"),
+        # which way, not only how much (2026-12-23): carried_way, Saud's steps too
+        ("steps: hips over the foot", "sway_away", ["A_Saud_Run_Fwd", "A_Zayos_Walk_Fwd"],    "do not go over the foot"),
+        ("steps: shoulders against", "with_hips", ["A_Saud_Walk_Fwd", "A_Boss_Run_Fwd"],      "turn with his hips"),
+        ("steps: fists against",    "same_side",  ["A_Saud_Walk_Back", "A_Street_Run_Back"],  "with the foot on its own side"),
+        ("men: knee on rolled foot", "no_repole", ["A_Boss_Run_Left", "A_Zayos_Walk_Left"],   "inside its toes"),
+        ("men: palms stay in",      "men_palms",  ["A_Saqr_Run_Fwd", "A_Saqr_Pivot_180"],     "palm faces the opponent"),     # the turn is what bites; his run is what turn_check holds it to
+        # the standing loops alive (2026-12-23): stance_alive_check
+        ("alive: the guard breathes",   "statue",    ["A_Saud_Guard", "A_Saqr_Guard"],       "nothing over his hips moves"),
+        ("alive: the block breathes",   "statue",    ["A_Street_Block", "A_Zayos_Block"],    "nothing over his hips moves"),
+        ("alive: starts on the stance", "life_late", ["A_Saud_Guard", "A_Boss_Block"],       "first frame is not the stance"),
+        ("alive: a big man's breath",   "life_same", ["A_Zayos_Guard"],                      "nothing over his hips moves the way he does"),
+        ("alive: Saud's own head",      "life_same", ["A_Saud_Guard"],                       "his own way is"),
+        ("alive: the street man's own", "life_same", ["A_Street_Guard"],                     "his own way is"),
+        ("alive: the weave is his",     "life_same", ["A_Boss_Guard", "A_Boss_Block"],       "his own way is"),
+        ("alive: a stance, not a dance", "jelly",    ["A_Saud_Guard", "A_Street_Block"],     "a stance, not a dance"),
         # 360 locomotion (2026-10-04): the walk tier, the diagonals, the
         # turns and the pivot -- and two rules of the plan, which check()
         # holds (PLAN_SABOTAGE: the plan itself is made broken)
         ("diagonal feet",  "diag_cross",  ["A_Saud_Run_FwdLeft"],            "the feet cross"),
         ("walk no flight", "walk_hop",    ["A_Saud_Walk_Left"],              "it hops"),
         ("walk double",    "no_double",   ["A_Saud_Walk_Fwd"],               "no double support"),
-        ("legs apart",     "narrow_walk", ["A_Street_Walk_Left"],            "into each other"),
+        # (on the forward walk since 2026-12-23: with every man's legs a runner's, a sideways
+        # walk brought in to 2 cm keeps one foot ahead of the other and its legs clear)
+        ("legs apart",     "narrow_walk", ["A_Street_Walk_Fwd"],             "into each other"),
         ("turn turns",     "turn_still",  ["A_Saud_Guard", "A_Saud_Turn_L90"], "over its length, want"),
         ("turn starts",    "turn_still",  ["A_Saud_Guard", "A_Saud_Turn_L90"], "the body starts turned"),
         ("turn from guard", "turn_still", ["A_Saud_Guard", "A_Saud_Turn_L90"], "does not start in the guard"),
@@ -4293,6 +5180,8 @@ def bite():
         ("turn length",    "turn_long",   ["A_Saud_Guard", "A_Saud_Turn_L90"], "the game holds the turn"),
         ("pivot turns",    "pivot_still", ["A_Saud_Run_Fwd", "A_Saud_Pivot_180"], "the pivot turns"),
         ("pivot phase",    "pivot_off",   ["A_Street_Run_Fwd", "A_Street_Pivot_180"], "into Run_Fwd's phase"),
+        ("pivot no drop",  "pivot_snap",  ["A_Street_Run_Fwd", "A_Street_Pivot_180"], "A_Street_Pivot_180: the pelvis jolts"),
+        ("pivot knees",    "men_stiff",   ["A_Saqr_Run_Fwd", "A_Saqr_Pivot_180"],     "A_Saqr_Pivot_180: the l knee locks"),
         ("one cycle a tier", "two_cycles", ["A_Saud_Walk_Fwd"],             "cycles"),
     ]
     # The POSTURE track's keys, proved on the clip path (2026-09-30): each

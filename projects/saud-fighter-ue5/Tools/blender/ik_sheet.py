@@ -89,8 +89,12 @@ PANELS = [("GUARD", "A_{m}_Guard", 0), ("JAB", "A_{m}_Jab", "c"), ("CROSS", "A_{
           ("BLOCK", "A_{m}_Block", 0), ("HIT", "A_{m}_Hit_Head_Straight", "peak"),
           ("VICTORY", "A_{m}_Victory", "last")]
 # one camera for every panel: three-quarters from his front left, a little
-# over the hips, long enough a lens that a kick stays in the frame
+# over the hips, on a long lens
 CAM_AT, CAM_AIM, CAM_LENS = Vector((3.4, -3.9, 1.30)), Vector((0.10, -0.10, 1.02)), 72.0
+# ... but for a pose that leaves it: where that panel's camera aims and its
+# lens (the camera stays where it is). The round kick since 2026-12-23: the
+# shin lands 1.5 m in front of him, and its foot control was 153 px outside.
+VIEWS = {"ROUND KICK": (Vector((-0.05, -0.55, 1.05)), 56.0)}
 ASPECT = 0.75                   # a panel is 900 x 1200 at --height 1200
 TOL_BONES, TOL_REACH, TOL_DRIVE, TOL_SKIN, TOL_REG = 0.003, 0.0005, 0.9, 0.0005, 0.01
 NUDGE = 0.005
@@ -513,6 +517,9 @@ def open_man(man):
 
 def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
     label, clip, which = spec[0], spec[1].format(m=man), spec[2]
+    aim, cam.data.lens = VIEWS.get(label, (CAM_AIM, CAM_LENS))
+    cam.rotation_euler = (aim - CAM_AT).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
     f = frame_of(rows, clip, which, rig, anim)
     T = clip_frames(os.path.join(anim, clip + ".fbx"), [f], rig)[f]
     props = pose(rig, T)

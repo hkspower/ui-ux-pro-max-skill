@@ -516,23 +516,100 @@ def author_death(au, c, S):
 WIN_UP = 0.55           # s to the top
 WIN_PUMP = (0.90, 1.10, 1.32)   # the fist starts down, is lowest, is back up
 
+# Every man's win is alive, and his own (2026-12-23, "improve motion" /
+# "improve moving"). The other four still rose in 0.45 s and stood: measured
+# on the shipped clips the pelvis went 0.0-0.8 cm in the whole two seconds,
+# and from the fourteenth frame on nothing moved but a breath of 8 mm at most
+# (the street men: nothing at all). One row a man; Saud's is the numbers his
+# win has had since 2026-12-22, unchanged.
+#   up, wait, over   s to the top; s before he starts up; how far past its
+#           place the fist goes before it settles, a share of the rise
+#   dip     (start, lowest, back) s of the sink before the rise
+#   pumps   each (starts down, lowest, back up) s of the raised fist's pump
+#   on      s when the breath, the sway and the look begin
+#   breath, sway     s a breath takes; s his weight takes over and back
+#   sink, drop, air  m the hips sink before the rise, with a pump, with a breath
+#   chin, fold, heave   rad the head comes up, folds in the sink, lifts with a breath
+#   hand    m the pumping fist goes (out, forward, down)
+#   lean    rad the torso goes (back as he rises, forward in the sink,
+#           forward in a pump, back with a breath)
+#   shift, tilt, look   m the hips go side to side; rad they tilt; rad the head turns
+#   want    what the BAKED clip must show (verify): (earliest, latest) s the
+#           raised fist is nine tenths up; the least it comes down again in
+#           a pump, cm; the least the head goes fore and aft over the hips
+#           in the win's second half, cm -- on the shared skeleton
+WINS = {
+    "Saud":   dict(up=WIN_UP, wait=0.12, over=0.05, dip=(0.0, 0.14, 0.36), pumps=(WIN_PUMP,), on=0.45, breath=0.80, sway=1.55,
+                   sink=0.045, drop=0.030, air=0.006, chin=0.22, fold=0.10, heave=0.05, hand=(0.06, 0.08, 0.24),
+                   lean=(0.10, 0.10, 0.05, 0.045), shift=0.022, tilt=0.03, look=0.22, want=((0.33, 0.40), 18.0, 2.1)),
+    # the street man: up quick and cocky, the fist jabbed at the sky twice,
+    # his weight going from foot to foot, looking round for the next one
+    "Street": dict(up=0.48, wait=0.10, over=0.05, dip=(0.0, 0.12, 0.30), pumps=((0.80, 0.94, 1.10), (1.14, 1.28, 1.46)), on=0.40,
+                   breath=0.70, sway=1.30, sink=0.035, drop=0.018, air=0.006, chin=0.22, fold=0.08, heave=0.045,
+                   hand=(0.04, 0.06, 0.16), lean=(0.10, 0.08, 0.04, 0.040), shift=0.026, tilt=0.035, look=0.30,
+                   want=((0.31, 0.36), 12.0, 1.6)),
+    # AL-WAHSH: heavy out of his crouch, both fists up, driven down and up
+    # once -- a roar -- and a big chest going
+    "Boss":   dict(up=0.70, wait=0.14, over=0.03, dip=(0.0, 0.18, 0.44), pumps=((1.00, 1.26, 1.58),), on=0.58,
+                   breath=1.00, sway=1.90, sink=0.050, drop=0.035, air=0.009, chin=0.22, fold=0.10, heave=0.07,
+                   hand=(0.07, 0.06, 0.20), lean=(0.10, 0.10, 0.06, 0.060), shift=0.014, tilt=0.02, look=0.10,
+                   want=((0.40, 0.46), 16.0, 2.0)),
+    # AL-SAQR: up at once, the lead fist snapped past its place, one sharp
+    # pump; light, his weight never still, a hawk's look round
+    "Saqr":   dict(up=0.42, wait=0.08, over=0.08, dip=(0.0, 0.10, 0.26), pumps=((0.74, 0.86, 1.02),), on=0.34,
+                   breath=0.65, sway=1.10, sink=0.022, drop=0.016, air=0.005, chin=0.22, fold=0.06, heave=0.04,
+                   hand=(0.05, 0.07, 0.20), lean=(0.10, 0.06, 0.04, 0.035), shift=0.020, tilt=0.03, look=0.34,
+                   want=((0.24, 0.29), 14.5, 1.0)),
+    # ZAYOS: the slowest; hardly a dip; no quick pump -- both fists sag and
+    # are driven up again, slowly; the biggest breath of the five
+    "Zayos":  dict(up=0.85, wait=0.16, over=0.02, dip=(0.0, 0.22, 0.52), pumps=((1.06, 1.40, 1.82),), on=0.72,
+                   breath=1.25, sway=2.20, sink=0.028, drop=0.020, air=0.011, chin=0.22, fold=0.07, heave=0.08,
+                   hand=(0.05, 0.04, 0.13), lean=(0.10, 0.07, 0.04, 0.070), shift=0.010, tilt=0.015, look=0.07,
+                   want=((0.50, 0.57), 10.0, 1.5)),
+}
+assert set(WINS) == set(VICTORY_ARMS), "every man who wins has his row in WINS"
 
-def win_curves(t):
-    """rise (0..1, past 1 and back), sink, pump, breath, sway, look at t."""
-    u = min(1.0, t / WIN_UP)
-    rise = 0.0 if t < 0.12 else B.ease(min(1.0, (t - 0.12) / (WIN_UP - 0.12)))
-    past = B.bump(t, WIN_UP - 0.12, WIN_UP + 0.04, WIN_UP + 0.26)
-    a, m, b = WIN_PUMP
-    on = ease(max(0.0, min(1.0, (t - 0.45) / 0.4)))
-    return dict(rise=rise + 0.05 * past, sink=B.bump(t, 0.0, 0.14, 0.36), pump=B.bump(t, a, m, b),
-                breath=on * 0.5 * (1.0 - math.cos(2.0 * math.pi * (t - 0.45) / 0.80)),
-                sway=on * math.sin(2.0 * math.pi * (t - 0.45) / 1.55), look=on * math.sin(math.pi * (t - 0.45) / 1.55))
+
+def win_curves(t, row=None):
+    """rise (0..1, past 1 and back), sink, pump, breath, sway, look at t, on
+    the man's own times (his WINS row; Saud's when none is given)."""
+    row = row or WINS["Saud"]
+    up, wait = row["up"], row["wait"]
+    rise = 0.0 if t < wait else B.ease(min(1.0, (t - wait) / (up - wait)))
+    past = B.bump(t, up - 0.12, up + 0.04, up + 0.26)
+    on = ease(max(0.0, min(1.0, (t - row["on"]) / 0.4)))
+    pump = 0.0
+    for a, m, b in row["pumps"]:
+        pump += B.bump(t, a, m, b)
+    return dict(rise=rise + row["over"] * past, sink=B.bump(t, *row["dip"]), pump=pump,
+                breath=on * 0.5 * (1.0 - math.cos(2.0 * math.pi * (t - row["on"]) / row["breath"])),
+                sway=on * math.sin(2.0 * math.pi * (t - row["on"]) / row["sway"]),
+                look=on * math.sin(math.pi * (t - row["on"]) / row["sway"]))
+
+
+def pumped(zs, by=0.05):
+    """How many times a raised fist is driven down and up again: `by` m down
+    from the top it had reached, then `by` up from the lowest."""
+    n, top, low = 0, zs[0], None
+    for z in zs:
+        if low is None:
+            top = max(top, z)
+            if z < top - by:
+                low = z
+        else:
+            low = min(low, z)
+            if z > low + by:
+                n, top, low = n + 1, z, None
+    return n
 
 
 def author_victory(au, c, S):
     """From the guard: up out of the stance, the chin up, the raised fist
-    (or both) straight up over its shoulder, the other to the chest; in
-    0.45 s on the browser's ease, then held, breathing."""
+    (or both) straight up over its shoulder, the other to the chest -- and
+    alive after it, each man his own way (WINS). --bite "still_win" is the
+    win as it was for everyone until 2026-12-22: up in 0.45 s on the
+    browser's ease, then held; "win_same" gives every man Saud's;
+    "one_pump" leaves out every pump of the fist but the first."""
     from mathutils import Vector
     aims, g = _guard(au, c, S)
     up = VICTORY_ARMS.get(c["boss"], ("r",))
@@ -554,18 +631,23 @@ def author_victory(au, c, S):
         w = ease(min(1.0, t / 0.45))
         breath = (math.cos(2.0 * math.pi * max(0.0, t - 0.45) / 1.2) - 1.0) * 0.004 * w
         q = dict(sink=0.0, pump=0.0, breath=0.0, sway=0.0, look=0.0)
-        if c["boss"] == "Saud" and "still_win" not in B.SABOTAGE:
-            q = win_curves(t); w = q["rise"]
-            breath = -0.045 * q["sink"] - 0.030 * q["pump"] - 0.006 * (1.0 - q["breath"]) * w
+        k = WINS["Saud"]            # with every q at 0 only the chin and the lean back count: the old win
+        if "still_win" not in B.SABOTAGE:
+            k = WINS["Saud" if "win_same" in B.SABOTAGE else c["boss"]]
+            if "one_pump" in B.SABOTAGE:
+                k = dict(k, pumps=k["pumps"][:1])
+            q = win_curves(t, k); w = q["rise"]
+            breath = -k["sink"] * q["sink"] - k["drop"] * q["pump"] - k["air"] * (1.0 - q["breath"]) * w
         a = B.aims_at(aims, raise_aims, w, 1.0)
-        P = {k: 0.0 for k in KEYS}; P["pitch"] = 0.22 * w - 0.10 * q["sink"] + 0.05 * q["breath"]
+        P = {kk: 0.0 for kk in KEYS}; P["pitch"] = k["chin"] * w - k["fold"] * q["sink"] + k["heave"] * q["breath"]
         x_ = react_extra(a, P)
 
-        def hand(s, w=w, q=q):
-            def at(fk, s=s, w=w, q=q):
+        def hand(s, w=w, q=q, k=k):
+            def at(fk, s=s, w=w, q=q, k=k):
                 m = fk["hand_" + s].copy()
                 if s in up:
-                    want = fk["sh_" + s] + Vector(((0.07 + 0.06 * q["pump"]) * side[s], -0.04 - 0.08 * q["pump"], lift - 0.24 * q["pump"]))
+                    want = fk["sh_" + s] + Vector(((0.07 + k["hand"][0] * q["pump"]) * side[s], -0.04 - k["hand"][1] * q["pump"],
+                                                   lift - k["hand"][2] * q["pump"]))
                 else:
                     want = fk["sh_" + s] + Vector((-0.12 * side[s], -0.20, -0.20))
                 m.translation = m.translation.lerp(want, w)
@@ -577,9 +659,9 @@ def author_victory(au, c, S):
                 return lambda fk, s=s: fk["sh_" + s] + Vector((0.45 * side[s], 0.05, 0.15))
             return None
         loc, world, _fk, _d = B.body_frame(au, g, x_["aims"], B.planted_feet(g),
-                                           lean=-0.10 * w + 0.10 * q["sink"] + 0.05 * q["pump"] - 0.045 * q["breath"],
-                                           hips=(0.022 * q["sway"], 0.0, breath), side_tilt=0.03 * q["sway"],
-                                           head_turn=0.22 * q["look"], hands={s: hand(s) for s in B.SIDES},
+                                           lean=-k["lean"][0] * w + k["lean"][1] * q["sink"] + k["lean"][2] * q["pump"] - k["lean"][3] * q["breath"],
+                                           hips=(k["shift"] * q["sway"], 0.0, breath), side_tilt=k["tilt"] * q["sway"],
+                                           head_turn=k["look"] * q["look"], hands={s: hand(s) for s in B.SIDES},
                                            hand_poles={s: pole(s) for s in B.SIDES if pole(s)}, settle=B.SIDES)
         frames.append((loc, world))
         for s in B.SIDES:
@@ -674,13 +756,18 @@ def author_combo(au, c, S):
     shapes = []
     for m in seq:
         strike, twist = S[m["move"]]
+        rounds = bool(strike.get("via"))        # Saud's round kick (build_motion.ROUND_KICK): its own path, tilt and turn
+        if rounds:
+            strike = dict(strike, turn=twist)
         delta = {b: v for b, v in strike.items() if guard.get(b) != v}
         lean, _hip, _shift, _turns, limb = B.MOVES[m["move"]]
-        shapes.append(dict(delta=delta, twist=twist, tip=B.inclination(m["move"]), limb=limb))
+        shapes.append(dict(delta=delta, twist=twist, tip=0.0 if rounds else B.inclination(m["move"]), limb=limb,
+                           feel=B.feel_of(strike, m["move"]), rounds=rounds,
+                           cover=B.COVER.get(m["move"]) or strike.get("cover")))
     # the covering fist is placed by the tuck below; carried with the chest
     # as a lone cross carries it, it bent the jab thrown before it (18 cm
     # lower and 18 across at its contact)
-    cover_sides = {B.COVER[m["move"]] for m in seq if m["move"] in B.COVER}
+    cover_sides = {sh["cover"] for sh in shapes if sh["cover"]}
     tucks = {}
     for cs in cover_sides:
         hm0 = g["fk"]["head_m"]
@@ -693,8 +780,8 @@ def author_combo(au, c, S):
 
     def curves(t):
         out = []
-        for m, tc in zip(seq, tcs):
-            cv = B.strike_curves(t - m["start"], m["su"], m["ac"], m["rc"], tc, m["move"]) if t >= m["start"] else \
+        for m, tc, sh in zip(seq, tcs, shapes):
+            cv = B.strike_curves(t - m["start"], m["su"], m["ac"], m["rc"], tc, m["move"], sh["feel"]) if t >= m["start"] else \
                 dict(hips=0.0, chest=0.0, limb=0.0, load=0.0)
             out.append({n: cv[n] * (amp if n != "load" else 1.0) for n in cv})
         return out
@@ -723,13 +810,18 @@ def author_combo(au, c, S):
             lean += sh["tip"] * cv["chest"]
             for nm, a in B.channel_twist(sh["twist"], cv).items():
                 twist[nm] = twist.get(nm, 0.0) + a
-            feel = B.FEEL.get(m["move"], (0, 0, 0, 0.0, 0.0))
+            feel = sh["feel"]
             sink += feel[3] * cv["load"]
             back += feel[4] * cv["load"]
         aims = B.aims_at(aims, {}, 0.0, c["stance"])
         w = kick_w(t, k)
         au.begin()
         au.fk_body(aims, lean=lean, twist=twist)
+        over = 0.0
+        for sh, cv in zip(shapes, cvs):
+            if sh["rounds"] and (cv["hips"] or cv["chest"]):
+                B.tip_over(au, sh["delta"], cv, aims)       # a round kick's body over its standing leg
+                over = 1.0
         fk = au.read()
         # grounded on both feet, and on the support foot alone as the kick
         # takes the other -- blended, so the body does not hop when it does
@@ -745,6 +837,10 @@ def author_combo(au, c, S):
         for s in B.SIDES:
             pole = (fk["hip_" + s] + fk["an_" + s]) * 0.5 + Vector((0.0, -0.6, 0.0))
             yaw, roll = M.foot_turn(fk["foot_" + s], g["fk"]["foot_" + s])
+            if over and s == "l":
+                # a round kick's support foot turns right out, and its knee goes with its toes
+                track = min(1.0, abs(yaw) / math.radians(25.0))
+                pole = pole.lerp(B.planted_pole(s, fk, g, track=track), track)
             floor_m = au.planted(s, yaw, g)
             if s == "r" and w > 0.0:
                 free_pole = M.pole_from(fk["hip_r"], fk["kn_r"], fk["an_r"], Vector((0.0, -1.0, 0.0)))
@@ -787,7 +883,7 @@ def author_combo(au, c, S):
             if k[i] > 0.0:
                 out[s] = fk["hand_" + s].translation + d * min(1.0, k[i] / amp)
         for cs, (gl, tl) in tucks.items():
-            wt = max([kk / amp for m, kk in zip(seq, k) if B.COVER.get(m["move"]) == cs] + [0.0])
+            wt = max([kk / amp for sh, kk in zip(shapes, k) if sh["cover"] == cs] + [0.0])
             tuck = fk["head_m"] @ gl.lerp(tl, min(1.0, wt))
             out[cs] = fk["hand_" + cs].translation.lerp(tuck, min(1.0, 3.0 * wt))
         for i, (s, a, b) in lines.items():
@@ -856,13 +952,32 @@ def verify(rig, made, fails):
             if c["out"][1] <= c["out"][0]:
                 fails.append("%s: his hands are out on frame %d, his head on %d -- the arms do not follow the body" % (
                     c["name"], c["out"][1] + 1, c["out"][0] + 1))
-        if c["kind"] == "victory" and c["boss"] == "Saud":
-            # ---- the win is alive (--bite "still_win")
+        if c["kind"] == "victory":
+            # ---- the win is alive (--bite "still_win"): Saud's since
+            # 2026-12-22, every man's since 2026-12-23
             path = [pose(act, f, ("head", "hand_r", "hand_l", "pelvis")) for f in range(1, c["frames"] + 1)]
             still = sum(max((b[n] - a[n]).length for n in a) < 0.0015 for a, b in zip(path, path[1:]))
             c["still"] = still
             if still > c["frames"] // 10:
                 fails.append("%s: he stands still for %d of %d frames of his win" % (c["name"], still, c["frames"]))
+            # ---- ...and it is HIS (--bite "win_same"): when the raised fist
+            # is nine tenths up, how far it comes down again in a pump, how
+            # far the head goes fore and aft over the hips in the second half
+            row = WINS.get(c["boss"])
+            if row and c.get("raised"):
+                zs = [p["hand_" + c["raised"][0]].z for p in path]
+                i90 = next(i for i, z in enumerate(zs) if z >= zs[0] + 0.9 * (max(zs) - zs[0]))
+                over = [(p["head"].y - p["pelvis"].y) * 100.0 for p in path[len(path) // 2:]]
+                c["own_win"] = (i90 / float(FPS()), (max(zs[i90:]) - min(zs[i90:])) * 100.0, max(over) - min(over))
+                (lo, hi), pump, heave = row["want"]
+                n = pumped(zs[i90:])                       # ...as often as his row says (--bite "one_pump")
+                if n != len(row["pumps"]):
+                    fails.append("%s: he drives the fist down and up %d time%s in the air, his own way is %d" % (
+                        c["name"], n, "" if n == 1 else "s", len(row["pumps"])))
+                if not (lo <= c["own_win"][0] <= hi) or c["own_win"][1] < pump or c["own_win"][2] < heave:
+                    fails.append("%s: the win is not his own way -- the fist is up in %.2f s, comes down %.1f cm in a pump, the head "
+                                 "goes %.1f cm over the hips (his own: %g to %g s, %g cm, %g cm at least)" % (
+                                     (c["name"],) + c["own_win"] + (lo, hi, pump, heave)))
     for c, act, _frames in made:
         N = c["frames"]
         if c["kind"] == "react":
@@ -948,6 +1063,10 @@ def verify(rig, made, fails):
                 pp = pose(act, f, ("ball_l", "ball_r"))
                 if min(pp["ball_l"].z, pp["ball_r"].z) > 0.045:
                     fails.append("%s has both feet off the ground on frame %d" % (c["name"], f))
+            # ... and the round kick a combo ends in is the round kick (2026-12-23, build_motion.round_check)
+            if c["guard"] in B.ROUND_SETS and c["seq"][-1]["move"] == "Kick":
+                rig.animation_data.action = act
+                B.round_check(rig, c, c["contacts"][-1], fails)
         elif c["kind"] == "pair":
             pairs.append((c, act))
     for c, act in pairs:
@@ -1045,6 +1164,10 @@ def report(made):
     wins = [min(c["over_cm"]) for c, _a, _f in made if c.get("over_cm")]
     if wins:
         print("        victories: every raised fist at least %.0f cm over the head" % min(wins))
+    for c, _a, _f in made:
+        if c.get("own_win"):
+            print("        %s: the fist is up in %.2f s, comes down %.1f cm in a pump, the head goes %.1f cm over the hips; "
+                  "still for %d of %d frames" % ((c["name"],) + c["own_win"] + (c["still"], c["frames"])))
     for c, _a, _f in made:
         if c.get("chin_deg") is not None:
             print("        %s ends with the face %+.1f deg over level%s" % (

@@ -375,6 +375,22 @@ class Author:
             g["ball_" + s] = down[s] @ fk["ball_" + s]
             g["hand_" + s] = fk["hand_" + s].copy()
             g["hip_" + s] = fk["hip_" + s].copy()
+            # the collarbone's own direction in this guard (2026-12-23): most
+            # stances aim no clavicle and it rides the chest, so whatever
+            # tips the chest and wants the shoulders held, or moved on their
+            # own, needs to know where they were (build_motion.stance_life)
+            g["clavicle_" + s] = tuple((self.pb["clavicle_" + s].tail - self.pb["clavicle_" + s].head).normalized())
+        # How deep each foot's sole model stands in this guard once it is
+        # grounded (2026-12-23): 0 on level soles; on a stance grounded by its
+        # ball joints (every man's but Saud's) a pitched foot carries its toe
+        # corner under the floor, and that is where the stance has always
+        # stood it. A foot rolled onto its ball is raised only by what the
+        # ROLL takes it under this (build_motion.body_frame's ground_soles):
+        # raised to z = 0 as Saud's is, AL-WAHSH's rear foot jumped 2.5 cm off
+        # the floor on the frame its roll began.
+        for s in SIDES:
+            g["sole_" + s] = 0.0 if aims.get("soles") == "level" else min(
+                0.0, min(p.z for _n, p in L.sole_points(self.rig, s)) + down[s].translation.z)
         g["pelvis"] = fk["pelvis"].copy()
         g["head"] = fk["head"].copy()
         # the stance's own switches ride along, for the planted knees' poles

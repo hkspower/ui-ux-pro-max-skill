@@ -6387,6 +6387,15 @@ posture half of `--check` and the island props' bites need assets a light checko
 Written down rather than fixed, because fixing them was not what was asked.
 Don't re-discover them; don't fix them without being told to.
 
+- **The other men's kicks are not round kicks either** (2026-12-23). Street,
+  AL-WAHSH's and AL-SAQR's land 60-70 cm to the kicker's left with the foot
+  going almost straight up, as Saud's did. Only Saud's were asked for.
+- **Seen in the 2026-12-23 renders of every level:** BaytAlDarb, AbrajAlMalih,
+  AlHilal, AlTariqAlMasdud and AlHalqa still carry night colours under the day
+  light; Monkey Island is still a night level; `build_map_scenes.render()`
+  misses `import bpy` for the prologue; the map pictures in `Docs/renders` are
+  the old look; the souq's puddle reads as a flat pale shape in daylight.
+
 - **The player's rage finisher did nothing -- fixed 2026-12-22.** It asked
   for a `Rage` attack row that has never existed; it throws `Special` now,
   as the browser does, and the full-rage aura (`SaudLookSubsystem`) watches
@@ -6811,3 +6820,322 @@ pink sun was 5.3 of the 7 lux on the mat, and the lamps lit nothing.
 **Checked:** the plan's own rules, the scene against the plan, the gym's 8 of
 8 sabotages; previews in Blender. **Not verified:** no engine has lit it, and
 what six shadowed lamps cost a console is not measured.
+
+## The final sound -- 2026-12-22
+
+Asked as "improve game master sound", settled as the full master: every effect
+at its right loudness, a limiter, and the music dipping under big hits.
+
+- **Loudness is a plan** (`PLAN` in `Tools/audio/master.py`), in LUFS at the
+  speakers, and `DT_Sounds.csv`'s Volume is what is left between a file and
+  it. Change the plan, not the Volume: the tool prints the Volume a row wants
+  and fails when the table is 0.5 dB off. 14 of the 39 clips changed; the rest
+  are the same bytes. `Content/Audio/README.md` says which and why.
+- **The dip and the limiter** are `Combat/SaudMix.h` (no engine), run by
+  `USaudAudioSubsystem`. The table's new `MusicDip` column is how far the music
+  steps back; it runs on the platform's clock, so a freeze frame does not hold
+  it. The limiter sits on the master submix, at -2 dB.
+- `Config/DefaultEngine.ini` pins what each of two speakers gets of a mono
+  sound (0.707). Every Volume assumes it.
+- `Tools/audio/mix.py` plays a 23 s fight from those files over the four loops
+  and measures it. Its loudest moment was 4.1 dB over full scale; now 0.9 under.
+- Fixed on the way: `HasCue` was declared twice in `SaudAudioSubsystem.h`,
+  which Unreal's header tool refuses.
+
+**Checked:** `master.py --check` and 10 of 10 sabotages, `mix.py` and 11 of 11,
+`Tools/harness/tests/mix.cpp` and 15 of 15. **Not verified:** none of
+it was checked by ear (no audio output here), and nothing was compiled:
+`mix.py` models the mono setting and the limiter, it does not run them. If the
+first build stops in `SaudAudioSubsystem.cpp`, look first at the names Epic's
+pages could not be opened to confirm: the two `Peak` enum values and
+`AddMasterSubmixEffect` / `RemoveMasterSubmixEffect`.
+
+## Saud's round kick -- 2026-12-23
+
+Asked as "fix wrong kick pose", "improve kick", "scan Saud's moves then fix
+pose". His kick was not a round kick: the foot came almost straight up (0.98
+of its last step) and landed 55 cm to his left of the man he faced; the
+finisher's landed 83 cm to the side, going back and across. Only Saud's `Kick`,
+`Special` and `Combo_Jab_Cross_Kick` changed (`build_motion.ROUND_SETS`,
+`ROUND_KICK`, `ROUND_FINISH`). Lengths, contact frames and `Content/Data` did
+not move.
+
+- **The kick now**: the knee folds 85 degrees in the air (58 before), the hip
+  turns over, the shin comes round and into the man -- its last step is 0.48
+  in, 0.83 across, 0.28 up -- and lands 10 cm off the line he faces, 1.54 m
+  out, 1.32 m high. He leans 18 degrees away from the foot. The finisher is the
+  same kick carried on round; his face stays on the man until it lands and is
+  back on him four frames before his chest is (`spin_look`).
+- **`round_check`** (`build_motion.py`, and `motion_hits.py` for the combo)
+  holds those: `R_UP`, `R_ACROSS`, `R_IN`, `R_SIDE`, `R_CHAMBER`, `R_LEAN`,
+  `R_LEAN_AWAY`, `R_SPOT`, `R_SPOT_AHEAD`. Sabotages `old_kick`, `no_chamber`,
+  `upright_kick`, `no_spotting`.
+- **The game's side**: `SaudIK::StrikeWay(Row, Set)` gives Saud's kick and leg
+  finisher their own direction; `DT_Pairs.csv` stands the man hit where the
+  shin now lands (8 rows: 96 -> 159 cm ahead and 68 -> 3 cm aside for the kick,
+  124 -> 169 and 92 -> 16 for the finisher); `SaudPlants.h` re-measured (2 rows).
+- **The IK sheet** (`ik_sheet.py`): the kick left its panel, so ROUND KICK has
+  its own aim and lens (`VIEWS`); the other eight keep the one camera.
+
+**Checked:** a full build, 277 clips, compared bone by bone with the game's:
+274 the same, these 3 changed. `--check` passes; `BITE_ONLY=round --bite` 16 of
+16; the harness's 18 tests and its `ik` sabotages. **Not run:** the whole
+`--bite`. **Not verified:** no engine has imported or played them.
+
+## The effects: super hits, HAWK FIST, a guard's stop -- 2026-12-23
+
+Asked as "improve hawk hit", "improve edges", "improve game vfx", "improve
+super hits". All of it is `Tools/look/real_fx.py`: its `FX` table makes the
+shader text `anime_look.py` splices into `M_Anime_Frame`, and its numpy mirror
+draws the previews. **This replaces "A parry throws nothing to see in this
+style" above.**
+
+- **Five tiers** (`SaudAnime::Shock`): light, heavy, super, and since today a
+  guard's stop (4: dust and a few pale sparks, 0.24 s) and a parry (5: a white
+  flash, a glint and a ring of light, 0.40 s). Stopped blows are pale so they
+  never read as hits. `Shock::Rank` weighs them against a landed blow.
+- **A burning punch** throws its fire out of the contact along the punch
+  (`BurnDirX/Y`, `SaudAnime::ScreenWay`), where it landed, not at the man's
+  middle; its swing leaves a trail of fire (`TrailBurn`). **The finisher**
+  throws a blast in his rage's colour (`BurnRage`, `SaudFire::FState::Blast`,
+  one a swing).
+- **Where a blow is drawn** is where the limb is: `SaudMark::Contact` and
+  `Way` (`SaudMotionAnimInstance`) read it off the two bodies with the strike
+  IK's own table, and `FHitResultData::ImpactDir` carries the direction. A
+  burning punch that lands plays `Hawk_Hit` (`ASaudCharacter::GetHitSound`),
+  which was in the sound table and never played.
+- **A super hit's ground dust** is a torn ring of billows lit from above
+  (`GROUND_TEAR`, `GROUND_TOP`, `GROUND_THIN`), with bits of earth thrown up
+  (`GRIT_*`). Over a man it counts only where it stands nearer than he does
+  (`GROUND_MAN_SOFT_CM`): its far side passes behind his legs.
+- **Edges**: the effects end softly against depth (`*_SOFT_CM`), a burning
+  trail has no box round it (`TRAIL_BOUND`), the ring of pushed air stands
+  round the blow's line (`RING_THIN`) and never bends a man.
+
+**Checked:** `real_fx.py` passes; `--hlsl` builds the shader text with g++ and
+agrees with the mirror on 17 pictures (worst pixel 3.3e-05); `--bite` 64 of 64;
+`anime_look.py` passes; `tests/anime.cpp` and `tests/fire.cpp` pass. **Not
+verified:** nothing was compiled in Unreal, and a g++ build of the shader text
+is not the engine's shader compiler. **Open:** `Hawk_Ignite` is in the sound
+table and is never played.
+
+## Defence: a guard that gives, the parry, the man parried -- 2026-12-23
+
+Asked as "improve defense", read as this build: what a block and a parry look
+like. **No number of the fight changed** -- what a block costs, the 0.20 s
+parry window, the 0.30 s nothing can hit him after one and the 0.46 s the
+attacker is held are the browser's, as they were. Until today a blow stopped
+on a guard moved the covering glove (the in-game IK) and nothing of the man
+behind it; a parry had no clip (his Block played on); and the man parried
+played his heavy hit, as if he had been struck.
+
+**Four kinds of clip, fifteen clips** (292 with them), all authored by
+`Tools/blender/motion_guard.py`, a module of `build_motion.py`:
+
+- `A_<Set>_Block_Hit_Light` (0.20 s) and `_Heavy` (0.30 s), all five sets.
+  The fists give first (frame 2), the head and trunk rock back behind them
+  (Saud 4.0 cm; heavy 11.4 cm, hips 4.5 cm back and 3.2 down, shoulders 6
+  degrees) and he is back in his Block's first frame at the end. A heavier
+  man gives less, by `motion_hits.bulk_give` (AL-SAQR 0.96, AL-WAHSH 0.83,
+  ZAYOS 0.69 of Saud's).
+- `A_Saud_Parry` (0.30 s; Saud alone parries). The lead forearm beats across
+  his centre line at chin height -- 31 cm, out by frame 3 -- the shoulders
+  come in behind it (12 degrees), the rear fist stays at his head.
+- `A_<Set>_Parried` (0.46 s; Street, Boss, Saqr, Zayos). His blow is carried
+  across him: the arms go first (out by frame 5), the chest comes round after
+  them (frame 6; 34 degrees on a street man), both hands are off his guard
+  for at least half the time he is held, his weight is thrown back, and he
+  ends in his guard. It is not a hit reaction: nothing struck him.
+
+**In the game.** `SaudFeel.h` has the four clips (`EClip::BlockHitLight`,
+`BlockHitHeavy`, `Parry`, `Parried`), where `Pick` shows each, what stands in
+for a set without one (`Fallback`: a heavy give is the light one, then the
+Block; no Parry is the Block; no Parried is the heavy hit -- and
+`StandsInQuietly`, so the Island's creatures' Block simply plays on), and how
+long each shows (`BlockGiveLight` / `Heavy`, `ParrySeconds`,
+`ParriedSeconds`). **The motion tool reads those seconds from the header**, so
+a clip cannot be a different length from the time the game shows it.
+`AFighterBase::ReceiveHit` starts them where the blow is settled
+(`BlockGiveRemaining`, `bBlockGiveHeavy`, `ParryShowRemaining`, and
+`bParriedReel` on the attacker); `USaudMotionComponent` hands them to the
+pick. The guard IK is as it was and adds to the clip.
+
+**Found on the way, left as it is:** `motion_ik.fk_body` aims the collarbones
+at the world after it twists the spine, so a twist barely turns the shoulder
+joints (12.6 degrees of twist turned them 3.2). The new clips turn the
+collarbones' aims with the twist (`motion_guard.turned`); the older strikes
+and hit reactions are unchanged.
+
+**Checked:** a full build, 292 clips, compared bone by bone with the game's:
+277 the same, 15 new, none changed (splitting `author_block` moved no number);
+`DT_Pairs.csv` the same. `--check` passes; `BITE_ONLY=defence --bite` 42 of 42
+(21 sabotages); `measure_plants.py` 360 clips; the harness's 18 tests; 35 new
+lines in `bites.txt`, all caught. **Not run:** the whole `--bite` and the whole
+`bite.sh`. **Not verified:** no engine has imported or played them.
+
+**Seen, not touched:** `measure_stances.py --check` fails on the last digit of
+three joints (0.001 cm) with its inputs as committed; and one older line of
+`bites.txt` ("a turn the steer started plays its own clip") no longer applies
+to `Pick` as committed.
+
+## The motion again: the men's steps, a stance that lives, their wins, weight -- 2026-12-23
+
+Asked as "improve motion", then "improve moving"; read as this build: the
+clips, and the lean the game adds to them. **No number of the fight changed**,
+and no clip's length or contact frame, no manifest, nothing in `Content/Data`.
+124 of the 292 clips are baked again: the three bosses' and the street men's
+Guard, Block, Victory, walks, runs and `Pivot_180`; the rest of the street
+men's, for a knee (1); and eight of Saud's -- his Guard, his Block and the six
+walks and runs that back away (1). The other 168 are the same bone by bone.
+What was measured on the clips as they shipped, and what was done about it:
+
+**1. The steps** (`MEN_STEPS`, `man_steps` in `build_motion.py`). Only Saud's
+legs were a runner's (`STEPS_SETS`). Every other man's run, and the walk of all
+but AL-WAHSH, locked a knee at 3 degrees on every stride; a straight or
+sideways run dropped the hips 4 to 14 cm in ONE frame; and over the hips
+nothing moved: no sway, no turn of the shoulders, no hands. They have the
+runner's legs now -- no knee under 19.9 degrees where it was 3, no frame that
+moves the hips more than 2.5 cm up or down (AL-SAQR's quick turn, 2.9) -- under
+a carriage of each man's own (his forward run, on the shared skeleton):
+
+| | hips side to side | shoulders | a fist | his way |
+| --- | --- | --- | --- | --- |
+| street men | 6.7 cm | 7.4 deg | 11.0 cm | loose, the shoulders rolling |
+| AL-WAHSH | 7.9 cm | 8.9 deg | 3.8 cm | low steps, the shoulders going round, the fists kept at his face |
+| AL-SAQR | 4.8 cm | 5.1 deg | 7.5 cm | light, the hips doing the turning |
+| ZAYOS | 10.3 cm | 5.9 deg | 5.5 cm | his weight going from foot to foot, the arms nearly still |
+
+**Backing away, every man swung each fist WITH the leg on its own side** (67 to
+73 degrees apart straight back, where straight forward they are 108 to 114):
+the arms, the shoulders and the hips were timed off the clock and not off the
+leg that goes behind him. `way` in `walk_plan` turns all three round on Back,
+BackLeft and BackRight: 108 to 113 straight back now, Saud's too.
+
+**The street men's knees go where their feet point, in everything they do**
+(`build_saud.GUARD`: `knee_pole` "track", as the bosses have it). Their planted
+right knee stood 39 degrees inside its toes in the guard, 40 in the block and
+37 to 50 in a step; it is within 6 now. Only the two knee joints move, the
+right one 7 to 17 cm (24 in a run): feet, hips, hands and head are where they
+were. `Kick`, `Knee` and `Special` take their own way back from a leg in the
+air, so they end with the rear knee 8 cm off the guard's, as the bosses' do
+(8 to 10); the game's 0.20 s cross-fade covers it. The two `Combo_*` sheets
+keep the old knee, and the game never plays them.
+
+**2. A stance that lives** (`GUARD_LIFE`, `BLOCK_LIFE`, `stance_life`; 10
+clips). In the Guard and the Block the hips went round their loop and nothing
+over them moved against them, Saud's included: the chest 0.00 degrees, a fist
+0.00 cm from its place by the head. Now, in the Guard, the chest tips 1.1 to
+2.4 degrees with a breath, the shoulders come down 4 to 10 mm with it, the lead
+fist floats 15 to 41 mm, and the head is held steadier than the hips (0.55 to
+0.80 of their sway) -- except AL-WAHSH's, which weaves past them (1.35). The
+first frame is the stance itself to 0.3 mm, since the hits, the falls, the
+dashes and most strikes start from it, and most of those come back to it; and
+`LIFE_CAP` keeps it a stance and not a dance.
+
+**3. The enemies' wins** (`motion_hits.WINS`; 4 clips). They put their arms up
+and stood still for 46 of 60 frames. A street man is up quick and jabs the sky
+twice; AL-WAHSH gathers first, then drives both fists up, down and up once;
+AL-SAQR's lead fist is the first up (0.27 s) with one sharp pump; ZAYOS is the
+last (0.53 s) and his fists sag and are driven up again slowly. Saud's is the
+one of 2026-12-22.
+
+**4. A start and a stop have weight** (`SaudIK.h`: `FLean::Body`,
+`LeanBodyOmega`, `LeanLagShare`). The lean's pitch was read off the capsule's
+own change of speed, which is over in four frames, so 1.4 of its 6 degrees came
+through. It is read off how far a body velocity is behind the capsule's now: a
+start to his run tips Saud forward, 4.1 degrees at the most (at 0.3 s), and he
+is upright again, under half a degree, after 0.85 s; the stop tips him 4.1 back
+the same way, a start to his walk 2.1 forward, a cut back the other way 5.3.
+The most is still `LeanPitchMaxDeg` (6), and nothing that calls `StepLean`
+changed. **What comes with it:** a blow's push follows the same law. At Saud's
+own run a jab's tips a man about 1.0 degree with it; a kick's 1.8 and then 2.1
+back as he catches himself; a lit hook's 1.8 and 2.4 -- and of the men a lit
+hook lands on, from 1.1 back (AL-WAHSH, who is pushed about half as far) to 3.5
+(the Grappler, the slowest). Before it was about 0.3, and 0.4 to 1.5 back.
+
+**A cut back or a blow is no curve** (`LeanCarryMaxRate`, `CarryLean`). The
+lean is carried round with a man's way as it turns, and a way sent back in one
+frame turned it over in that frame: before the weight a man had hardly a lean
+to turn over in a straight start, with it he had 3 or 4 degrees, and a cut back
+0.15 to 0.4 s after a start threw it across at up to 436 degrees a second, a
+blow on a man walking in at 997. A way that turns faster than 10 radians a
+second is not carried now: 39 and 37. His body's velocity is carried round a
+curve with the lean, so on a steady circle he is not pitched along it (it was
+1.1 degrees at 2 m, 3.6 at 1 m).
+
+**5. A foot is down once it has stopped coming in** (`measure_plants.landed`,
+`LANDED`). On the frame a foot lands its ball is under `BallDown` while it
+still comes in at half its speed; counted as down, that frame read AL-SAQR's,
+AL-WAHSH's and ZAYOS's straight runs up to 6 % slow, so the game, which plays a
+loop at his speed over the clip's, played them fast, and it held the foot where
+it had not stopped. It is left out of the marks and of the speed: eight rows of
+`SaudPlants.h`, a run or walk of those three men going straight. Over 7 s of
+each run, played through the game's own foot code, the held ball is on average
+3.5 to 3.7 cm from the clip's for AL-SAQR (5.7 to 6.2 with the frame counted),
+2.7 to 3.0 for AL-WAHSH (4.4 to 4.8) and 2.0 to 2.1 for ZAYOS (3.3 to 3.5).
+`ik` holds a tier's loops to 5 % of one speed (4.0 at the most now).
+
+**AL-SAQR is in all of it** although his body is to be a glove (asked
+2026-12-22, not built yet). These clips are on today's skeleton; they will be
+made again when that body is built.
+
+**Limits.** AL-SAQR's sideways run still bounds: his hips go 17 cm up and down
+(28 before), at 446 cm/s in a clip of 0.571 s, and he runs it 9 to 26 cm under
+his stance, so `MEN_STEPS` asks him for no `rise`. The diagonal runs go both
+ways: forward-left and back-right the hips of the street men, AL-SAQR and
+AL-WAHSH go further than they did (forward-left 12 to 15 cm, 11 to 17, 9 to
+11), because what a bent knee costs is spread over the stride, where a locked
+leg hid it; forward-right and back-left everyone's go less (14 to 20 cm before,
+7 to 15 now).
+
+**Checked:** `build_motion.py --check`, 292 clips; its `--bite`, 130 cases, each
+broken and unbroken, 260 of 260 right; a full build read back bone by bone,
+worst 0.01 mm off; `measure_plants.py --check` and `measure_stances.py --check`
+match the clips (measured again, the stances no longer miss by a last digit, as
+noted above); the harness's 18 tests and the layout; 528 of the 530 `ik`, `feel`,
+`posture` and `ikdebug` lines of `bites.txt`; `export.mjs --check`; the repair
+kit's check. Drawn before and after in Blender, in plain light.
+
+**Reviewed** by eight readers who changed nothing: the text, the lean, the
+clips and the tool, and for each a second reader who tried to refute the first.
+What they found is put right above: the lean turning over; the quick turns'
+hips jumping 3 to 12 cm in a frame, made worse by the first version of 1; the
+street men's knees; the fists of a man backing away; the landing foot; and
+checks that let one man pass in another's motion (21 of the 84 ways to put a man
+in another's steps, stance or win; none now) or in his own turned the wrong way
+round. **Not verified:** no engine has compiled this, imported the clips or
+drawn the lean.
+
+**Seen, not touched:** the two lines of `bites.txt` that were not caught do not
+apply to the code as committed before this: "a turn the steer started plays its
+own clip" (feel) and "Saud walks and runs free straight" (posture). The street
+men's and AL-SAQR's guards stand on a left knee 3 to 4 degrees from straight.
+The guard and kick stills of the thug and the brawler in `Docs/renders` show
+the old right knee.
+
+## The rage light's edge -- 2026-12-30
+
+Asked as "improve game border render"; read as the pink light at Saud's edge
+when his rage is full, in this build. The men's plain outlines were measured and
+show no dark or light fringe. **No number of the fight changed.** The light was
+banded: outside him it was read on three rings, each drawing his outline again,
+and on his dark trousers its light on his own edge came in five flat stripes.
+In `Tools/look/real_fx.py`, shader and numpy mirror together:
+
+- outside him, 48 reads on a golden-angle spiral, from 0.17 to 1.16 of the
+  reach, the far reads counting less (`AURA_SPAN`, `AURA_FAR`), for three rings
+  of sixteen: the same number of reads;
+- on his edge, 24 reads spread over a disc, rising as a power of 1.4
+  (`EDGE_TAPS`, `EDGE_FALL`; `AURA_RIM_PX` 4.0), for two rings and a soft step;
+  a skill's light on his edge reads the same way (`RIM_PX` 3.5);
+- each octave of the flames' noise turned, so its squares do not line up;
+- `AURA_REACH` 1.75 to 1.92: the glow is 94 to 96 % of its old size.
+
+The spiral's turn is written into the shader with ten figures: six put the far
+reads on the wrong pixel, which the mirror check caught. On a test figure the
+light on dark trousers takes 10 shades, not 5, and its biggest one-pixel step
+is 9.5 brightness steps, not 12.9; hard one-pixel jumps outside him fell from
+52 to 1. Three new checks, `ringed_rage`, `ringed_edge` and `square_noise`.
+
+**Checked:** `real_fx.py`, `--hlsl` (17 pictures), `--bite` (67 of 67),
+`anime_look.py`. **Not verified:** nothing compiled or run in Unreal.

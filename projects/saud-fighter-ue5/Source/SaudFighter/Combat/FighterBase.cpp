@@ -2,6 +2,7 @@
 #include "Combat/SaudBrain.h"
 #include "Combat/SaudArena.h"
 #include "Combat/SaudFeel.h"
+#include "Combat/SaudMotionAnimInstance.h"
 #include "Combat/SaudMotionComponent.h"
 #include "Game/SaudAudioSubsystem.h"
 #include "Game/SaudFeelSubsystem.h"
@@ -233,6 +234,7 @@ void AFighterBase::ReceiveKnockback(const FVector& Impulse, bool bKnockdown)
 	bSwingFired = true;		// whatever was being thrown is over
 	bLastHitHeavy = bKnockdown;
 	LastHitAttack = NAME_None;
+	bParriedReel = false;
 	VictoryRemaining = 0.f;
 	GetUpRemaining = 0.f;
 	++MotionSerial;
@@ -321,6 +323,19 @@ void AFighterBase::TickTimers(float DeltaSeconds)
 	ParryWindowRemaining  = FMath::Max(0.f, ParryWindowRemaining  - DeltaSeconds);
 	GetUpRemaining        = FMath::Max(0.f, GetUpRemaining        - DeltaSeconds);
 	VictoryRemaining      = FMath::Max(0.f, VictoryRemaining      - DeltaSeconds);
+	// His guard's give and his parry show while he stands or walks. Anything
+	// else he does -- a strike, a dash, a blow taken -- ends them, so neither
+	// is still running when that is over.
+	if (State == EFighterState::Idle || State == EFighterState::Walk || State == EFighterState::Block)
+	{
+		BlockGiveRemaining = FMath::Max(0.f, BlockGiveRemaining - DeltaSeconds);
+		ParryShowRemaining = FMath::Max(0.f, ParryShowRemaining - DeltaSeconds);
+	}
+	else
+	{
+		BlockGiveRemaining = 0.f;
+		ParryShowRemaining = 0.f;
+	}
 
 	if (State == EFighterState::Hit)
 	{
@@ -553,22 +568,34 @@ FHitResultData AFighterBase::ReceiveHit(AFighterBase* Attacker, const FAttackDef
 	const bool bFacingAttacker = SaudArena::Covers(Facing, ToAttacker);
 	const bool bGuarding = bBlocking && bFacingAttacker && State != EFighterState::Attack;
 
+	// Where on him it lands, and which way it is going there: his chin, his
+	// ribs, the front of his guard (2026-12-23; it was 60 cm over his middle
+	// for every blow).
+	Result.ImpactPoint = SaudMark::Contact(this, Attacker, bGuarding);
+	Result.ImpactDir = SaudMark::Way(Attacker);
+
 	// Perfect parry: the guard went up inside the window before the blow landed.
 	if (bGuarding && ParryWindowRemaining > 0.f && Attacker->State == EFighterState::Attack)
 	{
 		ParryWindowRemaining  = 0.f;
 		InvulnerableRemaining = 0.30f;
 		Stamina = FMath::Min(MaxStamina, Stamina + 18.f);
+		// the parry itself, on him (A_Saud_Parry): from its first frame
+		ParryShowRemaining = SaudFeel::ParrySeconds;
+		BlockGiveRemaining = 0.f;
+		++MotionSerial;
 
 		// The attacker eats the stagger — that is the whole reward for reading it.
 		Attacker->State            = EFighterState::Hit;
 		Attacker->HitStunRemaining = 0.46f;
 		Attacker->CurrentAttack    = nullptr;
 		Attacker->LaunchCharacter(Facing * 260.f, true, false);
-		// A parry's stagger is longer than either hit clip; the heavy one is
-		// the nearer, and the reel reads as the bigger thing it is.
+		// A parry's stagger is longer than either hit clip, and it is not a
+		// blow taken: his own clip (A_<Set>_Parried, SaudFeel::ParriedSeconds
+		// long). A set without one plays its heavy hit, the nearer of the two.
 		Attacker->bLastHitHeavy    = true;
 		Attacker->LastHitAttack    = NAME_None;
+		Attacker->bParriedReel     = true;
 		++Attacker->MotionSerial;
 
 		Result.bParried = true;
@@ -599,6 +626,15 @@ FHitResultData AFighterBase::ReceiveHit(AFighterBase* Attacker, const FAttackDef
 		Stamina = FMath::Max(0.f, Stamina - SaudGameplay::BlockStaminaCost * GetBlockCostMultiplier(false));
 		LaunchCharacter(Attacker->GetFacing() * (Knockback * SaudGameplay::BlockPushShare * GetBlockCostMultiplier(true)),
 		                true, false);
+		// His guard gives under it and comes back (A_<Set>_Block_Hit_Light /
+		// _Heavy): a second blow on the guard starts the give again. Only
+		// where his Block is what shows -- a dash's clip is not started over.
+		if (State == EFighterState::Idle || State == EFighterState::Walk || State == EFighterState::Block)
+		{
+			BlockGiveRemaining = SaudFeel::BlockGiveSeconds(Attack.bHeavy);
+			bBlockGiveHeavy = Attack.bHeavy;
+			++MotionSerial;
+		}
 		if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this)) { Audio->Play(TEXT("Block"), this); }
 		if (USaudFeelSubsystem* Feel = USaudFeelSubsystem::Get(this)) { Feel->OnBlow(this, Attacker, Result, Attack.bHeavy); }
 		OnDamaged.Broadcast(Health, Result);
@@ -614,6 +650,7 @@ FHitResultData AFighterBase::ReceiveHit(AFighterBase* Attacker, const FAttackDef
 	LaunchCharacter(Attacker->GetFacing() * Knockback, true, false);
 	bLastHitHeavy = Attack.bHeavy;
 	LastHitAttack = Attacker->GetCurrentAttackRow();
+	bParriedReel = false;
 	VictoryRemaining = 0.f;
 	GetUpRemaining = 0.f;
 	FlashRemaining = SaudFeel::FlashSeconds;
@@ -638,8 +675,7 @@ FHitResultData AFighterBase::ReceiveHit(AFighterBase* Attacker, const FAttackDef
 	// fighter down is its own so the player can hear the difference.
 	if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this))
 	{
-		Audio->Play(bKnockdown ? TEXT("Hit_Knockdown")
-			: Attack.bHeavy ? TEXT("Hit_Heavy") : TEXT("Hit_Light"), this);
+		Audio->Play(bKnockdown ? FName(TEXT("Hit_Knockdown")) : Attacker->GetHitSound(Attack), this);
 	}
 	if (USaudFeelSubsystem* Feel = USaudFeelSubsystem::Get(this)) { Feel->OnBlow(this, Attacker, Result, Attack.bHeavy); }
 	OnDamaged.Broadcast(Health, Result);

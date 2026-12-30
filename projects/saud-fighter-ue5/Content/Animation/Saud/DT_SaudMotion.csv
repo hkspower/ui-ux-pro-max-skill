@@ -72,3 +72,6 @@ A_Saud_Pair_Zayos_Cross,Saud,,A_Saud_Pair_Zayos_Cross.fbx,0.433,13,3,,false,fals
 A_Saud_Pair_Zayos_Hook,Saud,,A_Saud_Pair_Zayos_Hook.fbx,0.467,14,4,,false,false,Hit,,4:Hook
 A_Saud_Pair_Zayos_Combo_Jab_Cross_Hook,Saud,,A_Saud_Pair_Zayos_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook
 A_Saud_Pair_Zayos_Combo_Hook_Cross,Saud,,A_Saud_Pair_Zayos_Combo_Hook_Cross.fbx,0.733,22,4,,false,false,Hit,,4:Hook 12:Cross
+A_Saud_Block_Hit_Light,Saud,,A_Saud_Block_Hit_Light.fbx,0.200,6,-1,,false,false,Block,,
+A_Saud_Block_Hit_Heavy,Saud,,A_Saud_Block_Hit_Heavy.fbx,0.300,9,-1,,false,false,Block,,
+A_Saud_Parry,Saud,,A_Saud_Parry.fbx,0.300,9,-1,,false,false,Block,,

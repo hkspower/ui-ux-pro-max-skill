@@ -1,12 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/SaudMix.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Engine/DataTable.h"
 #include "SaudAudioSubsystem.generated.h"
 
 class UAudioComponent;
 class USoundBase;
+class USubmixEffectDynamicsProcessorPreset;
 
 /** Which slider a cue answers to. */
 UENUM(BlueprintType)
@@ -66,6 +69,11 @@ struct FSoundCueDef : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0"))
 	float Lead = 0.f;
 
+	/** How many dB the music steps back when this plays (Combat/SaudMix.h).
+	    The big hits have one; everything else is 0. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (ClampMin = "0", ClampMax = "9"))
+	float MusicDip = 0.f;
+
 	/** What the cue is for, and what the file should sound like. Read this
 	    before recording or buying a replacement. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sound", meta = (MultiLine = true))
@@ -86,6 +94,10 @@ struct FSoundCueDef : public FTableRowBase
  * its SoundVolume and MusicVolume levels (the settings screen's meters,
  * 0..10) scale them: effects and the interface by the sound level, the
  * music by the music level.
+ *
+ * Since 2026-12-22 it also finishes the mix (Combat/SaudMix.h): the music
+ * steps back for a moment under a big hit, and one limiter on the master
+ * submix keeps the whole of it from going over full scale.
  */
 UCLASS(Config = Game)
 class SAUDFIGHTER_API USaudAudioSubsystem : public UGameInstanceSubsystem
@@ -94,6 +106,7 @@ class SAUDFIGHTER_API USaudAudioSubsystem : public UGameInstanceSubsystem
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	/** Anything in the world: hits, footsteps, gates. Positioned at Context. */
 	UFUNCTION(BlueprintCallable, Category = "Audio", meta = (DefaultToSelf = "Context"))
@@ -130,11 +143,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Audio")
 	FName GetWantedMusic() const { return WantedMusic; }
 
-	/** Whether the cue has a row in DT_Sounds: a boss theme with none falls
-	    back to Music_Boss rather than stopping the music. */
-	UFUNCTION(BlueprintCallable, Category = "Audio")
-	bool HasCue(FName Cue) { return Find(Cue) != nullptr; }
-
 	/** How far into a cue's clip its transient sits, in seconds. Zero for a
 	    cue with no row, so a missing sound never delays a swing. */
 	UFUNCTION(BlueprintCallable, Category = "Audio")
@@ -146,7 +154,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Audio")
 	float GetBusVolume(ESoundBus Bus) const;
 
-	/** True when the table has a row for the cue AND its asset loaded. */
+	/** Whether the cue has a row in DT_Sounds that names an asset: a boss
+	    theme without one falls back to Music_Boss rather than stopping the
+	    music. */
 	UFUNCTION(BlueprintPure, Category = "Audio")
 	bool HasCue(FName Cue) const;
 
@@ -176,6 +186,13 @@ private:
 	float ProfileLevel(ESoundBus Bus) const;
 	void PlayResolved(FName Cue, const FSoundCueDef& Row, USoundBase* Sound,
 		const FVector* Location);
+	/** What a music row plays at now: its volume, the bus's, the profile's
+	    level and the dip. */
+	float MusicGain(const FSoundCueDef& Row) const;
+	bool TickDip(float DeltaSeconds);
+	/** The limiter on the master submix. Once, from the first sound: before
+	    that there may be no world to reach the audio device through. */
+	void FitLimiter(UWorld* World);
 
 	UPROPERTY() TObjectPtr<UDataTable> Table;
 	/** Resolved assets, so a soft pointer is loaded once per cue, not per hit. */
@@ -193,4 +210,8 @@ private:
 	FName PlayingMusic;
 	FName WantedMusic;
 	static constexpr float MusicFadeSeconds = 0.5f;
+
+	SaudMix::FDip Dip;
+	FTSTicker::FDelegateHandle DipTicker;
+	UPROPERTY() TObjectPtr<USubmixEffectDynamicsProcessorPreset> Limiter;
 };

@@ -9,6 +9,40 @@
 
 class AFighterBase;
 class UAnimSequence;
+class USkeletalMeshComponent;
+
+/**
+ * Where a blow lands on a man, read off the two bodies as they stand: the
+ * same table and the same solve the strike's IK draws the limb by, so what is
+ * drawn at the point of contact is where the fist is (2026-12-23). Shared by
+ * the animation, the hit (AFighterBase::ReceiveHit) and the look.
+ */
+namespace SaudMark
+{
+	/** The bone a mark hangs off. */
+	const FName& BoneOf(SaudIK::EMarkBone Bone);
+
+	/** A man's size against Saud's: his reference pose's head over Saud's,
+	    times the mesh's own scale. */
+	float ScaleOf(const USkeletalMeshComponent* Mesh);
+
+	/** A fighter's motion set by name ("Saud" for none): an Island creature
+	    throws with his own limbs (SaudIK::StrikeOf(Row, Set)). */
+	FString SetOf(const AFighterBase* Fighter);
+
+	/** Where the strike Attacker is in the middle of lands on Victim, in the
+	    world: his mark, slid down his front to where the limb reaches, or in
+	    front of his guard. 60 cm over his middle for a blow with no strike in
+	    the table, or a man with no body. */
+	FVector Contact(const AFighterBase* Victim, const AFighterBase* Attacker, bool bGuarded);
+
+	/** ... and which way it is going there (SaudIK::StrikeWay, in the world). */
+	FVector Way(const AFighterBase* Attacker);
+
+	/** How far his head is turned from the reference pose, where it looks
+	    straight ahead of him: his own forward by this is the way his face is. */
+	FQuat HeadTurn(const USkeletalMeshComponent* Mesh);
+}
 
 /** One clip in the mix the proxy lays down. */
 struct FSaudIKLayer

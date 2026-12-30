@@ -422,12 +422,97 @@ def fire_of(saud, hand="hand_l", forearm="lowerarm_l", heat=None, time=0.3):
     return dict(heat=heat, x=x, y=y, dir=(dx, dy), depth=depth, scale=scale, time=time)
 
 
-def burn_of(victim, age=0.10, seed=3.0):
-    """The burst's parameters on a rig object: at the actor's location, half
-    his figure up -- his pelvis, near enough."""
-    at = victim.matrix_world @ victim.pose.bones["pelvis"].head
+def strikes(motion_set="Saud"):
+    """The game's own table of where each strike lands and which way it is
+    going there, read off Combat/SaudIK.h (StrikeOf, StrikeWay) so the
+    pictures cannot part from it: row -> dict(side, bone, mark, way), both
+    forward, right and up -- the mark in cm at Saud's size, from the man hit
+    toward the striker; the way in the striker's own frame, unit. Saud's own
+    round kick and finisher have rows of their own (StrikeWay's bRound):
+    `motion_set` is the striker's, as SaudMark::SetOf names it."""
+    import re
+    with open(os.path.join(HERE, "..", "..", "Source", "SaudFighter", "Combat", "SaudIK.h"), encoding="utf-8") as f:
+        t = f.read()
+    num = r"(-?[0-9.]+)f?"
+    bones = {"Head": "head", "Spine02": "spine_02", "Spine03": "spine_03"}
+    out = {}
+    for row, side, bone, x, y, z in re.findall(
+            r'if \(Is\("(\w+)"\)\)\s+return \{ELimb::\w+, \'(\w)\', ETip::\w+, EMarkBone::(\w+), FVector\(%s, %s, %s\)'
+            % (num, num, num), t):
+        out[row] = dict(side=side, bone=bones[bone], mark=(float(x), float(y), float(z)), way=(1.0, 0.0, 0.0))
+    body = t[t.index("inline FVector StrikeWay("):]
+    body = body[:body.index("GetSafeNormal()")]
+    seen = set()
+    for row, cond, x, y, z in re.findall(r'Is\("(\w+)"\)([^;]*?)W = FVector\(%s, ([^,]+), %s\)' % (num, num), body):
+        if "bRound" in cond and motion_set != "Saud":
+            continue                 # (Saud's own rows)
+        if row in seen:
+            continue                 # (the Gorilla's own Special comes after the men's)
+        seen.add(row)
+        across = (1.0 if out[row]["side"] == "l" else -1.0) * (float(re.match(num, y).group(1)) if "Across" in y else 0.0)
+        w = (float(x), across, float(z))
+        n = math.sqrt(sum(v * v for v in w))
+        out[row]["way"] = tuple(v / n for v in w)
+    assert len(out) == 6 and seen == {"Hook", "Kick", "Knee", "Special"}, "SaudIK.h's strikes no longer read: %s, %s" % (sorted(out), sorted(seen))
+    return out
+
+
+def contact_of(victim, attacker, row="Cross", guarded=False):
+    """Where `attacker`'s strike lands on `victim` and which way it is going
+    there, in the world, off the two rigs as they stand: SaudMark::Contact
+    and SaudMark::Way (2026-12-23), for a blow in reach of its mark. A
+    guarded one stops in front of the mark, on the line to the striker's
+    shoulder or hip."""
+    from mathutils import Vector
+    k = strikes("Saud" if attacker.name.startswith("Saud") else "Street")[row]
+    up = Vector((0.0, 0.0, 1.0))
+    him, me = victim.matrix_world.translation, attacker.matrix_world.translation
+    flat = lambda v: Vector((v.x, v.y, 0.0))
+    ahead = lambda o: (o.matrix_world.to_3x3() @ Vector((0.0, -1.0, 0.0))).normalized()
+    his_right = lambda fwd: fwd.cross(up)            # Blender's frame is right-handed: facing -Y, his right is -X
+    toward = flat(me - him)
+    toward = toward.normalized() if toward.length > 1e-4 else ahead(victim)
+    scale = victim.data.bones["head"].head_local.z / 1.672
+    f, r, u = (v * 0.01 * scale for v in k["mark"])
+    at = victim.matrix_world @ victim.pose.bones[k["bone"]].head + toward * f + his_right(toward) * r + up * u
+    if guarded:
+        limb = "upperarm_" if row in ("Jab", "Cross", "Hook") else "thigh_"
+        root = attacker.matrix_world @ attacker.pose.bones[limb + k["side"]].head
+        at = at + (root - at).normalized() * min(GUARD_OUT_M * scale, (root - at).length)
+    fwd = ahead(attacker)
+    w = k["way"]
+    return at, (fwd * w[0] + his_right(fwd) * w[1] + up * w[2]).normalized()
+
+
+GUARD_OUT_M = 0.17               # SaudIK::BlockStandOff + BlockFaceGap
+
+
+def screen_way(at, way):
+    """A direction in the world as it lies on the screen at `at`:
+    USaudLookSubsystem::WayOnScreen -- along it, the aspect applied and Y
+    down, and as long as it is side-on (1 across, 0 straight at the camera).
+    The flat style wants a whole direction, as it does."""
+    x, y, _d, scale = project(at)
+    ax, ay, _d, _s = project(at + way * 0.5)
+    sc = bpy.context.scene
+    dx, dy = (ax - x) * sc.render.resolution_x / sc.render.resolution_y, ay - y
+    whole = max(50.0 / (AL.FIRE["FIGURE_CM"] / AL.FIRE["FIGURE_PX"]) * scale, math.hypot(dx, dy), 1e-9)
+    dx, dy = dx / whole, dy / whole
+    if not AL._realistic():
+        n = math.hypot(dx, dy)
+        dx, dy = (dx / n, dy / n) if n > 0.05 else (1.0, 0.0)
+    return dx, dy
+
+
+def burn_of(victim, attacker, age=0.10, seed=3.0, row="Cross"):
+    """A burning punch's burst on a rig object: where the punch landed on
+    him, thrown the way it was going (2026-12-23); the flat style's stands at
+    the actor's location, half his figure up -- his pelvis, near enough."""
+    at, way = contact_of(victim, attacker, row)
+    if not AL._realistic():
+        at = victim.matrix_world @ victim.pose.bones["pelvis"].head
     x, y, depth, scale = project(at)
-    return dict(age=age, x=x, y=y, depth=depth, scale=scale, seed=seed)
+    return dict(age=age, x=x, y=y, dir=screen_way(at, way), depth=depth, scale=scale, seed=seed)
 
 
 CHIN_UNDER_HEAD_M = 0.10        # the chin, where the punches land (build_motion's VICTIM_CHIN), under the head joint
@@ -443,26 +528,15 @@ def mark_of(victim, age=1.0 / 24.0, seed=3.0):
     return dict(age=age, x=x, y=y, depth=depth, scale=scale, seed=seed)
 
 
-def shock_of(victim, attacker, tier, age, ember=0.0, seed=4.0):
+def shock_of(victim, attacker, tier, age, ember=0.0, seed=4.0, row="Cross"):
     """The shock's parameters on a rig object (2026-12-22), as
-    USaudLookSubsystem::WriteShock makes them: the contact (his chin), the
-    blow's direction on the screen (from the attacker to him, on the
-    ground, half a metre projected), and the ground under him."""
-    from mathutils import Vector
-    at = victim.matrix_world @ victim.pose.bones["head"].head - Vector((0.0, 0.0, CHIN_UNDER_HEAD_M))
+    USaudLookSubsystem::WriteShock makes them: where the blow lands on him
+    (in front of his guard for a stopped one, tiers 4 and 5), which way it
+    is going there as the screen shows it, and the ground under him."""
+    at, way = contact_of(victim, attacker, row, guarded=tier > 3)
     x, y, depth, scale = project(at)
-    way = victim.matrix_world.translation - attacker.matrix_world.translation
-    way.z = 0.0
-    way = way.normalized() if way.length > 1e-6 else Vector((1.0, 0.0, 0.0))
-    ax, ay, _d, _s = project(at + way * 0.5)
-    scene = bpy.context.scene
-    aspect = scene.render.resolution_x / scene.render.resolution_y
-    dx, dy = (ax - x) * aspect, ay - y
-    n = math.hypot(dx, dy)
-    direction = (dx / n, dy / n) if n > 1e-4 else (1.0, 0.0)
-    foot = victim.matrix_world.translation.copy()
-    fx, fy, _d, _s = project(foot)
-    return dict(age=age, tier=tier, ember=ember, x=x, y=y, dir=direction, depth=depth, scale=scale, seed=seed,
+    fx, fy, _d, _s = project(victim.matrix_world.translation.copy())
+    return dict(age=age, tier=tier, ember=ember, x=x, y=y, dir=screen_way(at, way), depth=depth, scale=scale, seed=seed,
                 foot=(fx, fy))
 
 
@@ -473,20 +547,26 @@ EYE_APART_M = 0.064      # SaudAnime::Power::EyeApartCm
 def aura_of(saud, level=0.55, time=0.4):
     """Saud's power-up as USaudLookSubsystem::WritePower writes it, from his
     rig: his middle (the pelvis) projected, and his eyes from the head joint
-    -- at the eye line -- forward along his facing (the rig's -Y) and apart
-    across it."""
+    -- at the eye line -- forward the way his face is turned (the head bone
+    off its rest, on the rig's -Y) and apart across it, their light gone once
+    the camera is behind it (SaudAnime::Power::EyesSeen)."""
     from mathutils import Vector
     M = saud.matrix_world
     pelvis = M @ saud.pose.bones["pelvis"].head
     head = M @ saud.pose.bones["head"].head
-    fwd = (M.to_3x3() @ Vector((0.0, -1.0, 0.0))).normalized()
-    right = (M.to_3x3() @ Vector((-1.0, 0.0, 0.0))).normalized()
+    hb = saud.pose.bones["head"]
+    turn = M.to_3x3().normalized() @ hb.matrix.to_3x3().normalized() @ hb.bone.matrix_local.to_3x3().normalized().inverted()
+    fwd = (turn @ Vector((0.0, -1.0, 0.0))).normalized()
+    right = (turn @ Vector((-1.0, 0.0, 0.0))).normalized()
+    facing = fwd.dot((bpy.context.scene.camera.matrix_world.translation - head).normalized())
+    seen = min(max((facing + 0.05) / 0.35, 0.0), 1.0)
+    seen = seen * seen * (3.0 - 2.0 * seen)
     x, y, depth, scale = project(pelvis)
     mid = head + fwd * EYE_FORWARD_M
     e0, e1 = project(mid - right * (EYE_APART_M / 2)), project(mid + right * (EYE_APART_M / 2))
     return dict(level=level, x=x, y=y, depth=depth, scale=scale, time=time,
                 eyes=((e0[0], e0[1]), (e1[0], e1[1])), eye_depth=min(e0[2], e1[2]),
-                eye_scale=0.5 * (e0[3] + e1[3]))
+                eye_scale=0.5 * (e0[3] + e1[3]) * seen)
 
 
 def system_of(saud, **ages):
@@ -539,7 +619,7 @@ def cross_of(saud, victim):
     return start, end
 
 
-def trail_of(start, end, age=1.0 / 24.0):
+def trail_of(start, end, age=1.0 / 24.0, burning=False):
     """The trail SystemFx::FTrail would take off a cross from `start` to
     `end` (world): six points over the swing's last 0.12 s, the contact
     first, the fist accelerating (a quarter of the way at half the time), a
@@ -559,7 +639,7 @@ def trail_of(start, end, age=1.0 / 24.0):
         pts.append((x, y))
         if d < depth:
             depth, scale = d, sc_
-    return dict(trail=age, trail_pts=tuple(pts), trail_depth=depth, trail_scale=scale)
+    return dict(trail=age, trail_pts=tuple(pts), trail_depth=depth, trail_scale=scale, trail_burn=float(burning))
 
 
 def saud_of(got):
@@ -1358,7 +1438,7 @@ def main():
         standing = fire_of(saud, heat=0.78)
         punching = fire_of(saud, heat=1.25, time=0.42)
         lit, _ = look_from(got, exposure, fist=standing)
-        hit, _ = look_from(got, exposure, fist=punching, burn=burn_of(nearest))
+        hit, _ = look_from(got, exposure, fist=punching, burn=burn_of(nearest, saud))
         Image.fromarray(lit).save(stem + "-fire.png")
         Image.fromarray(hit).save(stem + "-fire-hit.png")
         print("  HAWK FIST: %s-fire.png (lit, %s's lead fist at %.2f %.2f, %.0f cm, a figure px %.4f of the height) "
@@ -1379,7 +1459,7 @@ def main():
             sh = shock_of(nearest, saud, **kw)
             extra = dict(mark=mark_of(nearest, age=0.5 / 24.0)) if kw["tier"] >= 2 and kw["age"] < 6.0 / 24.0 else {}
             if name == "burning":
-                extra.update(fist=fire_of(saud, heat=1.25, time=0.42), burn=burn_of(nearest, age=kw["age"]))
+                extra.update(fist=fire_of(saud, heat=1.25, time=0.42), burn=burn_of(nearest, saud, age=kw["age"]))
             img, _ = look_from(got, exposure, shock=sh, speed=0.0 if kw["tier"] < 2 else 0.6,
                                centre=(sh["x"], sh["y"]), seed=3.0, **extra)
             Image.fromarray(img).save("%s-shock-%s.png" % (stem, name))

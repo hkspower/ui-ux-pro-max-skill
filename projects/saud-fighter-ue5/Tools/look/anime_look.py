@@ -1164,6 +1164,8 @@ MPC_SCALARS = (
     ("BurnDepth", 0.0),
     ("BurnScale", 0.0),
     ("BurnSeed", 0.0),      # a new set of sparks every burst
+    ("BurnDirX", 0.0), ("BurnDirY", 0.0),    # the punch there, aspect applied, as long as it is side-on (2026-12-23): 0 at the camera, 1 across
+    ("BurnRage", 0.0),      # 1: the rage finisher's blast, not fire
     # the hit effects of the dark seinen (2026-09-28, SaudAnime::Param)
     ("ImpactTone", 0.0),    # the impact frame's light half: 0 blood, 1 ember, 2 bone, 3 the System's cerise
     ("Wound", 0.0),         # 0..1, the player's wound border
@@ -1175,10 +1177,10 @@ MPC_SCALARS = (
     # the shock (2026-12-22, SaudAnime::Param): every clean blow's sparks, a
     # heavy one's ring, a super hit's second ring and ground shock
     ("ShockAge", -1.0),     # real seconds since the blow landed; < 0: none
-    ("ShockTier", 0.0),     # 1 light, 2 heavy or a knockdown, 3 a super hit
+    ("ShockTier", 0.0),     # 1 light, 2 heavy or a knockdown, 3 a super hit; 4 a guard's stop, 5 a parry (realistic, 2026-12-23)
     ("ShockEmber", 0.0),    # 1: a burning punch's, in the fire's colours
     ("ShockX", 0.5), ("ShockY", 0.5),          # the contact, 0..1 of the viewport, Y down
-    ("ShockDirX", 1.0), ("ShockDirY", 0.0),    # the blow's direction on the screen, unit, aspect applied
+    ("ShockDirX", 1.0), ("ShockDirY", 0.0),    # the blow's direction on the screen, aspect applied, as long as it is side-on (2026-12-23)
     ("ShockDepth", 0.0),    # scene depth there, cm
     ("ShockScale", 0.0),    # one figure pixel there, as a share of the viewport's height
     ("ShockSeed", 0.0),     # new sparks every blow
@@ -1203,6 +1205,7 @@ MPC_SCALARS = (
     # the trail on his heavy blows: its age (< 0: none), how deep and how big
     # a figure px at its nearest point, and its six points, the contact first
     ("TrailAge", -1.0), ("TrailDepth", 0.0), ("TrailScale", 0.0),
+    ("TrailBurn", 0.0),     # 1: a burning punch's, drawn as fire (2026-12-23)
     # the IK view (2026-12-16, Combat/SaudIKView.h, saud.ik.View): a ring on
     # each of the player's feet; each mark's state 0 none, 1 free, 2 held
     ("IKView", 0.0), ("IKScale", 0.0),      # on/off; one figure px there, a share of the height
@@ -1222,7 +1225,7 @@ PALETTE = (("Ink", "INK"), ("Bone", "BONE"), ("Blood", "BLOOD"), ("Ember", "EMBE
 LOOK_COLORS_CSV = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")),
                                "Content", "Data", "DT_LookColors.csv")
 FIRE_PARAMS = ("FireHeat", "FireX", "FireY", "FireDirX", "FireDirY", "FireDepth", "FireScale", "FireTime",
-               "BurnAge", "BurnX", "BurnY", "BurnDepth", "BurnScale", "BurnSeed")
+               "BurnAge", "BurnX", "BurnY", "BurnDepth", "BurnScale", "BurnSeed", "BurnDirX", "BurnDirY", "BurnRage")
 IKVIEW_PARAMS = ("IKView", "IKScale", "IKX0", "IKY0", "IKState0", "IKX1", "IKY1", "IKState1")
 HIT_PARAMS = ("ImpactTone", "Wound", "MarkAge", "MarkX", "MarkY", "MarkDepth", "MarkScale", "MarkSeed")
 SHOCK_PARAMS = ("ShockAge", "ShockTier", "ShockEmber", "ShockX", "ShockY", "ShockDirX", "ShockDirY",
@@ -1232,7 +1235,7 @@ POWER_PARAMS = ("Aura", "AuraX", "AuraY", "AuraDepth", "AuraScale", "AuraTime",
 SYS_PARAMS = ("SysPillarAge", "SysBurstAge", "SysBurstHawk", "SysRankAge", "SysQuestAge", "SysFlashAge",
               "SysX", "SysY", "SysFootX", "SysFootY", "SysDepth", "SysScale",
               "SysFlashX", "SysFlashY", "SysFlashDepth", "SysFlashScale",
-              "TrailAge", "TrailDepth", "TrailScale") + tuple("Trail%s%d" % (a, i) for i in range(6) for a in "XY")
+              "TrailAge", "TrailDepth", "TrailScale", "TrailBurn") + tuple("Trail%s%d" % (a, i) for i in range(6) for a in "XY")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -1726,14 +1729,15 @@ def hlsl_frame():
 const float3 LUMA = float3(0.2126, 0.7152, 0.0722);
 // the palette this material draws with, from MPC_Anime (the game fills it
 // from DT_LookColors.csv): linear in, sRGB-encoded once for this material,
-// which works on display values
-float3 InkD = InkColour.rgb <= 0.0031308 ? 12.92 * InkColour.rgb : 1.055 * pow(max(InkColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 BoneD = BoneColour.rgb <= 0.0031308 ? 12.92 * BoneColour.rgb : 1.055 * pow(max(BoneColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 BloodD = BloodColour.rgb <= 0.0031308 ? 12.92 * BloodColour.rgb : 1.055 * pow(max(BloodColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 EmberD = EmberColour.rgb <= 0.0031308 ? 12.92 * EmberColour.rgb : 1.055 * pow(max(EmberColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 SystemD = SystemColour.rgb <= 0.0031308 ? 12.92 * SystemColour.rgb : 1.055 * pow(max(SystemColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 IceD = IceColour.rgb <= 0.0031308 ? 12.92 * IceColour.rgb : 1.055 * pow(max(IceColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
-float3 ShadowD = ShadowColour.rgb <= 0.0031308 ? 12.92 * ShadowColour.rgb : 1.055 * pow(max(ShadowColour.rgb, 1e-6), 1.0 / 2.4) - 0.055;
+// which works on display values. (step, not ?: -- HLSL 2021 takes no vector
+// condition there)
+float3 InkD = lerp(12.92 * InkColour.rgb, 1.055 * pow(max(InkColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, InkColour.rgb));
+float3 BoneD = lerp(12.92 * BoneColour.rgb, 1.055 * pow(max(BoneColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, BoneColour.rgb));
+float3 BloodD = lerp(12.92 * BloodColour.rgb, 1.055 * pow(max(BloodColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, BloodColour.rgb));
+float3 EmberD = lerp(12.92 * EmberColour.rgb, 1.055 * pow(max(EmberColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, EmberColour.rgb));
+float3 SystemD = lerp(12.92 * SystemColour.rgb, 1.055 * pow(max(SystemColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, SystemColour.rgb));
+float3 IceD = lerp(12.92 * IceColour.rgb, 1.055 * pow(max(IceColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, IceColour.rgb));
+float3 ShadowD = lerp(12.92 * ShadowColour.rgb, 1.055 * pow(max(ShadowColour.rgb, 1e-6), 1.0 / 2.4) - 0.055, step(0.0031308, ShadowColour.rgb));
 float3 S = SceneTextureLookup(GetDefaultSceneTextureUV(Parameters, 14), 14, false).rgb;
 float2 UV = GetDefaultSceneTextureUV(Parameters, 1);
 float D = SceneTextureLookup(UV, 1, false).r;
@@ -1911,14 +1915,19 @@ return Out;
 
 def _real_frame(code):
     """The frame material's code with real_fx.py's effects in place of the
-    flat fire (8), shock (7e) and mark (7d), and the scene read through the
-    blow's air (2026-12-22)."""
+    flat ones: the fire (8), the power-up (8c), the System's events and the
+    trail (8d, 8e), the shock (7e), the wound (9) and the quest's glow; the
+    mark (7d) gone, and the scene read through the blow's air (2026-12-22,
+    2026-12-23)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import real_fx
     read = "float3 S = SceneTextureLookup(GetDefaultSceneTextureUV(Parameters, 14), 14, false).rgb;\n"
     a, b = code.index("// 7d. the mark"), code.index("// 7b. the cut")
     code = code[:a] + code[b:]
-    for old, new in ((read, real_fx.hlsl_air()), (hlsl_fire(), real_fx.hlsl_fire()), (hlsl_shock(), real_fx.hlsl_shock())):
+    a, b = code.index("// 9. the wound"), code.index("// 8b. film grain")
+    code = code[:a] + real_fx.hlsl_edges().lstrip("\n") + code[b:]
+    for old, new in ((read, real_fx.hlsl_air()), (hlsl_fire(), real_fx.hlsl_fire()), (hlsl_power(), real_fx.hlsl_power()),
+                     (hlsl_system(), real_fx.hlsl_system()), (hlsl_shock(), real_fx.hlsl_shock())):
         assert code.count(old) == 1, "the frame material no longer has the piece real_fx.py replaces"
         code = code.replace(old, new)
     return code
@@ -3797,7 +3806,9 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          "mark_inked", "ik_inked", "men_are_lamps",
          # 2026-12-22, the shock: what every clean blow throws
          "no_shock", "sparks_all_round", "still_shock", "no_ring", "linear_ring", "one_ring", "no_ground",
-         "cold_super", "soft_shock", "shock_through_men", "shock_timing", "shock_light_none", "shock_downgrade")
+         "cold_super", "soft_shock", "shock_through_men", "shock_timing", "shock_light_none", "shock_downgrade",
+         # 2026-12-23, the super hits: the rage finisher lands with its blast
+         "no_blast")
 
 
 def shock_checks(C, A, N, D, on, base, look):
@@ -5683,13 +5694,23 @@ def _check_names(bite=None):
         assert abs(F["TONGUE_W"][i] - (5.2 - 1.1 * i)) < 1e-9 and abs(F["TONGUE_LEN"][i] - (20.0 - 4.5 * i)) < 1e-9
     assert "5.2f - 1.1f" in fh and "20.f - 4.5f" in fh, "SaudFire.h's tongues are not the browser's"
     import real_fx
-    assert real_fx.FX["LIFE"] == LOOK["SHOCK_S"] and real_fx.FX["BEHIND_CM"] == LOOK["BURST_BEHIND_CM"], \
+    assert real_fx.FX["LIFE"][:3] == LOOK["SHOCK_S"] and real_fx.FX["BEHIND_CM"] == LOOK["BURST_BEHIND_CM"], \
         "real_fx.py's lengths are not the shock's"
+    for i, var in enumerate(("BlockSeconds", "ParrySeconds")):
+        m = re.search(r"constexpr float %s = ([0-9.]+)f;" % var, h)
+        assert m and abs(float(m.group(1)) - real_fx.FX["LIFE"][3 + i]) < 1e-6, \
+            "SaudAnime::Shock::%s is %s, real_fx.py's %s" % (var, m.group(1) if m else "missing", real_fx.FX["LIFE"][3 + i])
+    for i, var in enumerate(("Block", "Parry")):
+        assert re.search(r"constexpr int %s = %d;" % (var, i + 4), h), "SaudAnime::Shock::%s is not tier %d" % (var, i + 4)
+    m = re.search(r"constexpr float BurstSeconds = SparkLifeMax;", fh)
+    assert m and real_fx.FX["BURN_S"] == F["SPARK_LIFE"][1], "real_fx.py's fire does not last SaudFire::BurstSeconds"
     for path, (code_of, inputs, _) in MATERIALS.items():
         code = code_of()
         for name in inputs:
             if name.startswith("Mark") and _realistic():
                 continue                    # the flat star is the anime style's alone
+            if name in ("BurnDirX", "BurnDirY", "BurnRage", "TrailBurn") and not _realistic():
+                continue                    # and these the realistic fire's
             assert re.search(r"\b%s\b" % name, code), "%s does not read %s" % (path, name)
         # (a placeholder is LOOK's name for a number: NAME_WITH_PARTS, or one
         # of the bare words -- the look's names with no underscore)
@@ -5781,8 +5802,8 @@ def _check_names(bite=None):
     hl = h.replace("L.ShockTier = Shock::Light;", "") if bite == "shock_light_none" else h
     assert re.search(r"L\.ShockTier = Shock::Light;\s*return L;   // a light hit", hl), \
         "SaudAnime::ForBlow gives a light clean hit no shock"
-    hd = h.replace("L.ShockTier >= ShockTier", "true") if bite == "shock_downgrade" else h
-    assert "(ShockAge() < 0.f || L.ShockTier >= ShockTier)" in hd, \
+    hd = h.replace("Shock::Rank(L.ShockTier) >= Shock::Rank(ShockTier)", "true") if bite == "shock_downgrade" else h
+    assert "(ShockAge() < 0.f || Shock::Rank(L.ShockTier) >= Shock::Rank(ShockTier))" in hd, \
         "SaudAnime::FState lets a smaller shock cut a bigger one off"
     lc = open(os.path.join(ROOT, "Source", "SaudFighter", "Game", "SaudLookSubsystem.cpp")).read()
     assert 'GetCurrentAttackRow() == FName(TEXT("Special"))' in lc[lc.index("void USaudLookSubsystem::OnBlow("):
@@ -5812,6 +5833,11 @@ def _check_names(bite=None):
         "USaudFeelSubsystem::OnBlow hands it to the look"
     assert "Look->OnBurn(" in body(src("Combat", "SaudCharacter.cpp"), "void ASaudCharacter::OnHitLanded("), \
         "ASaudCharacter::OnHitLanded is where a burning punch reaches the look"
+    sc = src("Combat", "SaudCharacter.cpp")
+    if bite == "no_blast":
+        sc = sc.replace("Fire.Blast()", "false")
+    assert re.search(r'!SaudAnime::bAnimeStyle && GetCurrentAttackRow\(\) == FName\(TEXT\("Special"\)\) && Fire\.Blast\(\)\)\s*\{.*?Look->OnBlast\(Victim, Hit\);',
+                     body(sc, "void ASaudCharacter::OnHitLanded("), re.S), "the rage finisher lands without its blast"
     # the System's events (2026-10-07): the lengths SaudAnime::SystemFx runs
     # are the look's, its enum is the one the windows track calls with, and
     # the subsystem runs them in real time, takes the trail only off the

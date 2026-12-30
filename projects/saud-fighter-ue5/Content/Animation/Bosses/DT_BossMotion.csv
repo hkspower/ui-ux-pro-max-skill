@@ -148,3 +148,12 @@ A_Zayos_Pair_Saud_Knee,Zayos,,A_Zayos_Pair_Saud_Knee.fbx,0.467,14,4,,false,false
 A_Zayos_Pair_Saud_Special,Zayos,,A_Zayos_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Zayos_Pair_Saud_Combo_Jab_Cross,Zayos,,A_Zayos_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Zayos_Pair_Saud_Combo_Jab_Cross_Hook,Zayos,,A_Zayos_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook
+A_Boss_Block_Hit_Light,Boss,,A_Boss_Block_Hit_Light.fbx,0.200,6,-1,,false,false,Block,,
+A_Boss_Block_Hit_Heavy,Boss,,A_Boss_Block_Hit_Heavy.fbx,0.300,9,-1,,false,false,Block,,
+A_Boss_Parried,Boss,,A_Boss_Parried.fbx,0.460,14,-1,,false,false,Hit,,
+A_Saqr_Block_Hit_Light,Saqr,,A_Saqr_Block_Hit_Light.fbx,0.200,6,-1,,false,false,Block,,
+A_Saqr_Block_Hit_Heavy,Saqr,,A_Saqr_Block_Hit_Heavy.fbx,0.300,9,-1,,false,false,Block,,
+A_Saqr_Parried,Saqr,,A_Saqr_Parried.fbx,0.460,14,-1,,false,false,Hit,,
+A_Zayos_Block_Hit_Light,Zayos,,A_Zayos_Block_Hit_Light.fbx,0.200,6,-1,,false,false,Block,,
+A_Zayos_Block_Hit_Heavy,Zayos,,A_Zayos_Block_Hit_Heavy.fbx,0.300,9,-1,,false,false,Block,,
+A_Zayos_Parried,Zayos,,A_Zayos_Parried.fbx,0.460,14,-1,,false,false,Hit,,

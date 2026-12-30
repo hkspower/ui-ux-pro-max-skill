@@ -246,7 +246,11 @@ namespace SaudFeel
 		RunFwd, RunFwdLeft, RunLeft, RunBackLeft, RunBack, RunBackRight, RunRight, RunFwdRight,
 		TurnL90, TurnR90, Turn180, Pivot180,
 		// Saud standing easy, no one to fight (2026-12-22, build_stand_clip.py)
-		Stand
+		Stand,
+		// defence (2026-12-23, motion_guard.py): his guard gives under a blow it
+		// stops, light or heavy; the parry; and the man parried, thrown off his
+		// own strike
+		BlockHitLight, BlockHitHeavy, Parry, Parried
 	};
 
 	// ------------------------------------------------ the eight ways, two tiers
@@ -386,6 +390,10 @@ namespace SaudFeel
 		case EClip::Turn180:              return "Turn_180";
 		case EClip::Pivot180:             return "Pivot_180";
 		case EClip::Stand:                return "Stand";
+		case EClip::BlockHitLight:        return "Block_Hit_Light";
+		case EClip::BlockHitHeavy:        return "Block_Hit_Heavy";
+		case EClip::Parry:                return "Parry";
+		case EClip::Parried:              return "Parried";
 		default:               return "";
 		}
 	}
@@ -435,6 +443,12 @@ namespace SaudFeel
 		case EClip::Death:                return EClip::Down;
 		case EClip::Victory:
 		case EClip::Stand:                return EClip::Guard;   // (no Stand imported yet: his guard)
+		// defence: a heavy give is the light one, then his Block; no parry clip
+		// is his Block; a man parried reels as he did before he had the clip
+		case EClip::BlockHitHeavy:        return EClip::BlockHitLight;
+		case EClip::BlockHitLight:
+		case EClip::Parry:                return EClip::Block;
+		case EClip::Parried:              return EClip::HitHeavy;
 		// motion capture not imported yet: the guard's own step forward
 		case EClip::GaitWalkSlow: case EClip::GaitWalk: case EClip::GaitWalkBrisk:
 		case EClip::GaitJog: case EClip::GaitRun: return EClip::WalkFwd;
@@ -541,6 +555,15 @@ namespace SaudFeel
 		bool bDying = false;           // no health left: this Down is the last
 		float Victory = 0.f;           // seconds left of the win
 		float GettingUp = 0.f;         // seconds left of the get-up
+		/** Defence (2026-12-23). BlockGive: seconds left of his guard giving
+		    under the blow it just stopped (AFighterBase::BlockGiveRemaining),
+		    bBlockGiveHeavy whether that blow was a heavy one. Parry: seconds
+		    left of the parry he just made. bParried: this Hit is his own
+		    strike turned aside by a parry, not a blow landed on him. */
+		float BlockGive = 0.f;
+		bool bBlockGiveHeavy = false;
+		float Parry = 0.f;
+		bool bParried = false;
 		float Speed = 0.f;             // cm/s on the ground
 		FVector Facing = FVector(1.f, 0.f, 0.f);
 		FVector Heading = FVector(1.f, 0.f, 0.f);
@@ -700,6 +723,7 @@ namespace SaudFeel
 		{
 		case SAttack: return EClip::Attack;
 		case SHit:
+			if (In.bParried) return EClip::Parried;   // thrown off his own strike, not struck
 			switch (In.LastBlow)
 			{
 			case EBlow::HeadStraightLight: return EClip::HitHeadStraightLight;
@@ -731,9 +755,16 @@ namespace SaudFeel
 		if (In.Turn != SaudSteer::ETurn::None && !(In.Current == EClip::Stand && bEasy && !In.bBlocking
 			&& In.Turn != SaudSteer::ETurn::Pivot180 && In.Speed < WalkThreshold)) return TurnClip(In.Turn);
 		if (In.GettingUp > 0.f) return EClip::GetUp;
+		// the parry he just made plays out, guard still up or not
+		if (In.Parry > 0.f) return EClip::Parry;
 		// the win, standing: moving or guarding again ends it
 		if (In.Victory > 0.f && !In.bBlocking && In.State != SBlock && In.Speed < WalkThreshold) return EClip::Victory;
-		if (In.bBlocking || In.State == SBlock) return EClip::Block;
+		if (In.bBlocking || In.State == SBlock)
+		{
+			// his guard gives under the blow it has just stopped, then is his Block again
+			if (In.BlockGive > 0.f) return In.bBlockGiveHeavy ? EClip::BlockHitHeavy : EClip::BlockHitLight;
+			return EClip::Block;
+		}
 		if (In.Speed >= WalkThreshold)
 		{
 			const int Tier = PickTier(In.Speed, In.RunSpeed, TierOf(In.Current));
@@ -773,6 +804,8 @@ namespace SaudFeel
 		case EClip::HitLight: case EClip::HitHeavy:
 		case EClip::HitHeadStraightLight: case EClip::HitHeadStraight: case EClip::HitHeadSide:
 		case EClip::HitBodyFront: case EClip::HitBodySide: return EKind::Reel;
+		// a body answering a blow, as a reel is: in at once, from its first frame
+		case EClip::BlockHitLight: case EClip::BlockHitHeavy: case EClip::Parry: case EClip::Parried: return EKind::Reel;
 		case EClip::Down: case EClip::DownSide: case EClip::DownFold: case EClip::Death: return EKind::Fall;
 		case EClip::GetUp:   return EKind::Rise;
 		case EClip::Victory: return EKind::Win;
@@ -907,6 +940,37 @@ namespace SaudFeel
 	/** Seconds the win is held: A_<Set>_Victory is 2.0 s (motion_hits.
 	    VICTORY_SECONDS), and the harness holds the clip to this. */
 	constexpr float VictorySeconds = 2.0f;
+
+	// ------------------------------------------------------------- defence
+	// (2026-12-23, asked as "improve defense".) Until then a blow stopped on
+	// a guard moved nothing of the man behind it: the Block loop breathed on.
+	// A parry showed only on the attacker, as a heavy hit he had not taken.
+	// These are how long each answer shows, and the clips are built to them
+	// (Tools/blender/motion_guard.py reads this header); no number of the
+	// fight is here -- what a block costs and what a parry gives are
+	// AFighterBase's and the browser's, as they were.
+
+	/** His guard gives under a blow it stops: A_<Set>_Block_Hit_Light and
+	    _Heavy are this long, and AFighterBase::BlockGiveRemaining runs it. */
+	constexpr float BlockGiveLight = 0.20f;
+	constexpr float BlockGiveHeavy = 0.30f;
+	inline float BlockGiveSeconds(bool bHeavy) { return bHeavy ? BlockGiveHeavy : BlockGiveLight; }
+
+	/** The parry: A_Saud_Parry is this long -- the 0.30 s nothing can hit
+	    him after one (AFighterBase::ReceiveHit). Saud alone parries. */
+	constexpr float ParrySeconds = 0.30f;
+
+	/** The man parried is held this long (AFighterBase::ReceiveHit, the
+	    browser's att.hitT = 0.46), and A_<Set>_Parried is this long. */
+	constexpr float ParriedSeconds = 0.46f;
+
+	/** A give his set has no clip for is no new start: his Block plays on as
+	    it was (the Island's creatures), where any other one-shot standing in
+	    plays its stand-in once from the first frame (Restarts). */
+	inline bool StandsInQuietly(EClip C)
+	{
+		return C == EClip::BlockHitLight || C == EClip::BlockHitHeavy;
+	}
 
 	// ------------------------------------------------------------ the music
 

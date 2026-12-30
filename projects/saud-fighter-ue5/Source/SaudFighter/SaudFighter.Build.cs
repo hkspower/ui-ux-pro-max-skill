@@ -31,6 +31,8 @@ public class SaudFighter : ModuleRules
 			// GWhiteTexture, which the HUD's Canvas triangles are drawn with
 			// (Game/SaudHUD.cpp).
 			"RenderCore",
+			// The limiter on the final mix (Game/SaudAudioSubsystem.cpp).
+			"AudioMixer",
 			// Remote balance: the config subsystem fetches the tables the
 			// browser project exports. The game runs without it -- see
 			// Game/SaudConfigSubsystem.h -- but the modules are not optional

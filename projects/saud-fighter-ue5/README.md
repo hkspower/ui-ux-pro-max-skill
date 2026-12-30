@@ -748,10 +748,18 @@ contract and do not change. `Content/Audio/README.md` lists every file the
 table expects, by folder, with what each should sound like — the table's
 `Description` column, read before recording or buying.
 
-No `.wav` files are in the repository; that is yours to record or source. A
-cue whose file is not there **logs once and stays silent** — the game never
-fails to start over a missing sound. Play a stage and `LogSaudAudio` tells
-you what is still missing.
+All 39 effects and five music files are in the repository. They were generated,
+and their levels were set by measurement, not by ear. A cue whose file is
+not there **logs once and stays silent** — the game never fails to start over a
+missing sound. Play a stage and `LogSaudAudio` tells you what is still missing.
+
+**The final mix** (2026-12-22). How loud each effect is comes from a written
+plan (`Tools/audio/master.py`), so the table's `Volume` is measured, not
+guessed. Under the six big hits the music steps back for a moment (the table's
+`MusicDip`), and one limiter on the master submix keeps the sum under full
+scale: `Combat/SaudMix.h`, run by `USaudAudioSubsystem`. `python3
+Tools/audio/mix.py` plays a whole fight from those files and fails if any of
+it breaks.
 
 `USaudAudioSubsystem` is the player. Three buses (effects, interface, music)
 carry the volumes the settings screen moves; the profile's `bSound` and
@@ -828,8 +836,8 @@ do in the editor, because they are content rather than code:
 - The stage environments' art. The maps themselves now exist as blockouts —
   see **The stage maps** — and the map/briefing/settings UI (canvas in the
   browser build; UMG here).
-- Audio files. The cue table, the player and the wiring exist now (see
-  **Sound**); the `.wav` files do not.
+- The sound, checked by ear. The files, the cue table, the player and the
+  wiring exist now (see **Sound**); they were only ever measured.
 - Touch controls. The desktop and gamepad paths are bound; a mobile on-screen
   stick and four buttons still need a UMG layer feeding the same Input Actions.
 

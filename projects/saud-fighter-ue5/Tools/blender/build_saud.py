@@ -1297,6 +1297,10 @@ HEAVY_GUARD = _stance(
 # soles are left as they were.
 for _g in (KICKBOXER_GUARD, PEEKABOO_GUARD, HEAVY_GUARD):
     _g["knee_pole"] = "track"
+# And the street men's (2026-12-23, "improve motion"), the last stance whose
+# knees went straight ahead: its rear foot turns out 35 degrees, and its knee
+# stood 38 inside the toes in the Guard, 40 in the Block, 37 to 50 in a step.
+GUARD["knee_pole"] = "track"
 GUARDS = {"boxer": GUARD, "mma": MMA_GUARD, "kickboxer": KICKBOXER_GUARD,
           "peekaboo": PEEKABOO_GUARD, "heavy": HEAVY_GUARD}
 STANCE_OF = {"saud": "mma", "saqr": "kickboxer", "boss": "peekaboo", "zayos": "heavy"}
@@ -1635,6 +1639,7 @@ KICK = dict(
     spine_03=(0.14, -0.06, 0.99),
     head=(-0.10, -0.30, 0.95),
 )
+KICK.pop("knee_pole", None)            # a pole is the stance's, never the kick's
 
 
 # How he stands when he is not fighting (2026-12-22, "a natural stand"): arms

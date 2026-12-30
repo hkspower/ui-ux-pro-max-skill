@@ -146,7 +146,8 @@ static void State()
     Check(F.BurstSeed != Seed0, "a second burst throws different sparks");
     Check(F.Clock > 0.6f, "the sway's clock runs");
 
-    Check(std::strcmp(Param::FireHeat, "FireHeat") == 0 && std::strcmp(Param::BurnSeed, "BurnSeed") == 0,
+    Check(std::strcmp(Param::FireHeat, "FireHeat") == 0 && std::strcmp(Param::BurnSeed, "BurnSeed") == 0
+              && std::strcmp(Param::BurnDirX, "BurnDirX") == 0 && std::strcmp(Param::BurnDirY, "BurnDirY") == 0,
           "parameter names (anime_look.py checks the other side)");
 }
 

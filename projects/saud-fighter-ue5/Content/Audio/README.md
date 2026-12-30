@@ -76,7 +76,8 @@ dBFS, times a Volume of 0.60. `Weapon_Hit`, `Dash_Leap`, `Land`,
 `Exit_Travel` and `UI_Denied` were the others. A KO -- the loudest moment a
 fight has -- peaked 14 dB *under* a footstep.
 
-`Tools/audio/master.py` fixes what can be measured, and only that:
+The `Tools/audio/master.py` of that day (rewritten since, below) fixed what can
+be measured, and only that:
 
 - **DC offset off each channel.** `S_Whoosh_Light` sat 0.0106 off centre and
   `S_Hit_Light` 0.0081. That is headroom spent on nothing and a click on the
@@ -108,29 +109,66 @@ schedules off Lead -- `Whoosh_Light`, `Whoosh_Heavy`, `Weapon_Swing`, `Rage`
 -- agree to within 1 ms after mastering. Mastering cannot move them anyway:
 gain is uniform, so where a clip peaks is where it peaked.
 
-The tool prints the five rows that do disagree by more than 10 ms rather than
+That tool printed the five rows that do disagree by more than 10 ms rather than
 changing them, because they are judgement rather than error -- `Hit_Knockdown`
 (0.056 against 0.102) and `Dash` (0.074 against 0.030) are cues with two bangs
 in them, and which one is "the" transient is a decision, not a measurement.
 None of the five is a swing cue, so none of them changes when a sound plays.
 
-Run it from the Unreal project root:
+**And then set by how loud they sound (2026-12-22, Riyadh).** Asked as
+"improve game master sound", settled as the full master. A peak does not say
+how loud a sound is: set beside the fight music, the talent sound stood 13 dB
+over it, a light hit 1 dB under and the knockout level with it. And at its
+loudest a whole fight went 4 dB over full scale, which a sound card cuts off
+flat.
 
-    python3 Tools/audio/master.py            # master both ports in place
-    python3 Tools/audio/master.py --check    # measure what is on disk; fails if unmastered
+- **The plan** is `PLAN` in `Tools/audio/master.py`: how loud each cue is at
+  the speakers, in LUFS over its loudest 200 ms. On that scale the fight music
+  is -19.7, the finisher -9.5, the knockout -11.5, a knockdown -12.0, a heavy
+  hit -12.7, a light hit -17.5, a block -18.5, the swings -20.5 and -22.5, a
+  step -28.5. The order is the same on a television, which plays nothing much
+  under 150 Hz.
+- **The file** still peaks at -1 dBFS, and **Volume** is what is left between
+  it and the plan. The tool prints the Volume each row wants and fails when
+  the table is more than 0.5 dB off. It never writes the table. A mono cue can
+  go to 1.41, because each of two speakers gets 0.707 of it
+  (`MonoChannelUpmixMethod` in `Config/DefaultEngine.ini`).
+- **`MusicDip`** is a new column: how many dB the music steps back when the
+  cue plays. A heavy or armed hit 3, a burning one 4, a knockdown 5, the
+  knockout 6, the finisher 8, everything else 0. How fast it goes and comes
+  back, and the limiter on the final sound, are in
+  `Source/SaudFighter/Combat/SaudMix.h`.
+- **14 clips changed**, each only for what was measured in it. The other 25
+  and the music are the same bytes; the old ones are in git at `51fdbd1`.
 
-It is idempotent -- a second pass writes byte-identical files -- it mirrors
-every clip into the Unity port's `Assets/Resources/Audio` so the two builds
-cannot disagree about what a punch sounds like, and it does not write
-`DT_Sounds.csv`. An earlier version did, and threw partway through on a row
-whose description was written with commas and without quotes, truncating the
-table and taking the four music rows with it. The music is not touched
-either: those loops were cut to measured seams and levelled against each
-other, and peak-normalising a loop is the wrong operation on one.
+| Clips | What was done |
+| --- | --- |
+| `S_Whoosh_Heavy`, `S_Hit_Light`, `S_Hit_Knockdown`, `S_Block`, `S_Weapon_Swing`, `S_Footstep`, `S_Exit_Travel` | 5 to 63 % of each was rumble under 25 Hz, which nobody hears: cut under 35 Hz |
+| `S_Whoosh_Light` | a low thump under the swish: cut under 100 Hz |
+| `S_Rage` | one low note, silent on a television: overtones added that follow it |
+| `S_KO` | a tall crack over a quiet body, too quiet at full Volume: its peaks rounded off by 5.4 dB so the rest can come up |
+| `S_UI_Back` | nothing in it but rumble: made from `S_UI_Tap`, lower, which is what its row asks for |
+| `S_UI_Tap`, `S_UI_Denied`, `S_Wave_Start` | cut off while still sounding: faded over their last 30 ms |
+
+`Tools/audio/mix.py` plays a 23-second fight from the table, the clips and
+that header, over each of the four loops, and fails if the sound goes over
+full scale, the limiter works too hard, the order breaks, a hit is buried in
+the music or the music gives way late. The loudest moment was 4.1 dB over
+full scale before; it is 0.9 under now.
+
+    python3 Tools/audio/master.py            # master what needs it, in place
+    python3 Tools/audio/master.py --check    # measure only; fails if anything is off
+    python3 Tools/audio/mix.py               # the whole fight; --wav out.wav writes it
+
+Both have a `--bite`. A clip that passes is left alone, so a second run
+changes nothing. **None of it was checked by ear**: there is no audio output
+where it was made. And the dip and the limiter have never run in Unreal:
+`mix.py` works them out from the header.
 
 **To recast one**, open the flow, re-roll that node with a different prompt,
-drop the new take in over the file, and set its Lead. Nothing in code names a
-file, so nothing else has to change.
+drop the new take in over the file, and set its Lead. Then run `master.py`,
+put the Volume it asks for in the row, and run `mix.py`. Nothing in code names
+a file, so nothing else has to change.
 
 **Known suspect:**
 

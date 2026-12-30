@@ -386,8 +386,10 @@ ik|Source/SaudFighter/Combat/SaudIK.h|s#ClipStride >= StrideMinSpeed$#ClipStride
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float ReleaseSeconds = 0.08f;#constexpr float ReleaseSeconds = 0.10f;#|a foot is handed back inside the first third of the shortest walk swing
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float StepSeconds = 0.14f;#constexpr float StepSeconds = 0.30f;#|a shuffle step is quicker than any walk's own swing
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float StrideMinSpeed = 80.f;#constexpr float StrideMinSpeed = 300.f;#|every walk strides faster than StrideMinSpeed
-ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float StrideRateMax = 1.6f;#constexpr float StrideRateMax = 1.5f;#|every fighter's move speed walks his own clip inside the rate band
+# (1.45 since 2026-12-23: with the men's new runs nobody plays his own above 1.5 of its speed)
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float StrideRateMax = 1.6f;#constexpr float StrideRateMax = 1.45f;#|every fighter's move speed walks his own clip inside the rate band
 ik|Source/SaudFighter/Combat/SaudPlants.h|s#\({ "A_Saud_Walk_Fwd", [^{]*{ "\)[fb.]*#\1ffffffffffffffff#|every walk forward and back puts each foot down once a cycle
+ik|Source/SaudFighter/Combat/SaudPlants.h|s#\({ "A_Saqr_Run_Fwd", 0.571f, 17, \)439.6f#\1420.6f#|whichever way a man walks or runs, his planted feet go one speed
 ik|Source/SaudFighter/Combat/SaudPlants.h|s#{ "A_Saud_Guard", 2.618f, 79, 0.0f, { "f#{ "A_Saud_Guard", 2.618f, 79, 0.0f, { ".#|every guard and block stands on both feet
 ik|Source/SaudFighter/Combat/SaudPlants.h|s#"ffbbbbbbbbbbbbff", "b..............b" } },#"ffbbbbbbbbbbbbff", "bbbbbbbbbbbbbbbb" } },#|every kick and knee has its leg up as it lands
 ik|Source/SaudFighter/Combat/SaudPlants.h|s#{ "A_Saud_Jab", 0.260f, 8, 0.0f, { "ffffffff", "bbbbbbbb" } },#{ "A_Saud_Jab", 0.260f, 8, 0.0f, { "ffffffff", "........" } },#|every punch lands with both feet on the floor
@@ -594,11 +596,26 @@ feel|Source/SaudFighter/Combat/SaudFeel.h|s#Ways(WalkClip);#if (Tier == 0) Ways(
 # ---- the lean into a curve, a start, a stop
 ik|Source/SaudFighter/Combat/SaudIK.h|s#FMath::Atan(Sp \* FMath::Abs(YawRate) / Gravity)#FMath::Atan(FMath::Abs(YawRate) / Gravity * 100.f)#|on a circle he leans atan(v x yawrate / g)
 ik|Source/SaudFighter/Combat/SaudIK.h|s#(YawRate >= 0.f ? 1.0 : -1.0)#(YawRate >= 0.f ? -1.0 : 1.0)#|toward the circle's centre, either way round
-ik|Source/SaudFighter/Combat/SaudIK.h|s#CarryLean(S, Velocity);#(void)0;#|toward the circle's centre, either way round
+ik|Source/SaudFighter/Combat/SaudIK.h|s#CarryLean(S, Velocity, Dt);#(void)0;#|toward the circle's centre, either way round
+ik|Source/SaudFighter/Combat/SaudIK.h|s#if (FMath::Abs(Turn) > LeanCarryMaxRate \* Dt) return;#(void)Dt;#|it never turns over in a frame
+ik|Source/SaudFighter/Combat/SaudIK.h|s#if (FMath::Abs(Turn) > LeanCarryMaxRate \* Dt) return;#(void)Dt;#|a blow that catches him coming in does not turn his lean over
+ik|Source/SaudFighter/Combat/SaudIK.h|s#TurnEased(S.Body, C, Sn);#(void)0;#|on a steady curve he is not pitched along his way
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanWalkMaxDeg = 12.f;#constexpr float LeanWalkMaxDeg = 15.f;#|holds him at 12 degrees walking, 20 running
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanRunMaxDeg = 20.f;#constexpr float LeanRunMaxDeg = 25.f;#|holds him at 12 degrees walking, 20 running
 ik|Source/SaudFighter/Combat/SaudIK.h|s#Out += Centre \* Roll;#Out += Centre * Roll + B * 0.5f;#|going straight at a steady speed he does not lean
 ik|Source/SaudFighter/Combat/SaudIK.h|s#Out += Way \* Pitch;#Out += Way * (-Pitch);#|a start pitches him forward and a stop back
+# ---- a start and a stop have weight (2026-12-23): the pitch is read off his body, behind his feet
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanBodyOmega = 8.f;#constexpr float LeanBodyOmega = 80.f;#|with weight -- over 3.5 degrees of it
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanBodyOmega = 8.f;#constexpr float LeanBodyOmega = 2.f;#|for as long as a body takes to come up to its feet
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanLagShare = 2.f / 3.f;#constexpr float LeanLagShare = 0.05f;#|a start to his walk tips him less than a start to his run
+ik|Source/SaudFighter/Combat/SaudIK.h|s#FVector::DotProduct(V - Bd, Way));#Sp - Sb);#|a cut back the other way leans him into the new way
+ik|Source/SaudFighter/Combat/SaudIK.h|s#LeanLagShare \* FMath::Max(RunSpeed, 1.f)#LeanLagShare * 341.f#|a slower man's start to HIS run leans him as far
+ik|Source/SaudFighter/Combat/SaudIK.h|s#if (bOn \&\& S.bKnown) { S.Body\[0\].To#if (bOn) { S.Body[0].To#|going straight at a steady speed he does not lean
+ik|Source/SaudFighter/Combat/SaudIK.h|s#else { S.Body\[0\] = FEase(); S.Body\[1\] = FEase();#else if (!S.bKnown) { S.Body[0] = FEase(); S.Body[1] = FEase();#|nothing is owed when it comes back on
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanBodyOmega = 8.f;#constexpr float LeanBodyOmega = 80.f;#|a jab's push tips him about a degree with it
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanBodyOmega = 8.f;#constexpr float LeanBodyOmega = 2.f;#|the heaviest push a man is left standing by
+ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanPitchMaxDeg = 6.f;#constexpr float LeanPitchMaxDeg = 30.f;#|the heaviest push a man is left standing by
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const float Pitch = LeanPitchMaxDeg \* FMath::Clamp(Behind / (LeanLagShare \* FMath::Max(RunSpeed, 1.f)), -1.f, 1.f);#const float Pitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan((Sp - Sl) / Dt / Gravity)), -LeanPitchMaxDeg, LeanPitchMaxDeg); (void)Behind;#|with weight -- over 3.5 degrees of it
 ik|Source/SaudFighter/Combat/SaudIK.h|s#constexpr float LeanPitchMaxDeg = 6.f;#constexpr float LeanPitchMaxDeg = 30.f;#|to 6 degrees at the most
 ik|Source/SaudFighter/Combat/SaudIK.h|s#if (bTeleported) { const FLean Keep = S;#Dt = FMath::Max(Dt, 1.f / 60.f); if (bTeleported) { const FLean Keep = S;#|the freeze holds the lean
 ik|Source/SaudFighter/Combat/SaudIK.h|s#const FVector Want = bOn \&\& S.bKnown ?#const FVector Want = (static_cast<void>(bOn), S.bKnown) ?#|off the ground the lean eases out
@@ -1098,3 +1115,68 @@ brain|Content/Data/DT_BossStyles.csv|s#Saqr,StepOut,0.95,#Saqr,StepOut,2.5,#|AL-
 brain|Source/SaudFighter/Combat/SaudBrain.h|s#case EAfter::StepOut: return FMath::Min(Blow + StepOutSeconds, Whole);#case EAfter::StepOut: return FMath::Min(StepOutSeconds, Whole);#|...with time to do it once the kick is over
 brain|Source/SaudFighter/Combat/SaudBrain.h|s#constexpr float ComboHoldSeconds = 1.0f;#constexpr float ComboHoldSeconds = 0.4f;#|a combination is not let go while its own blow is still in the air
 ik|Source/SaudFighter/Combat/SaudIK.h|s#ShuffleShareOfSwing = 0.85f#ShuffleShareOfSwing = 0.60f#|a shuffle step is quicker than any walk's own swing
+
+# Which way a strike is going as it lands (StrikeWay, 2026-12-23): Saud's round kick and finisher have their own rows
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = SetIs("Saud");#const bool bRound = SetIs("Nobody");#|Saud's round kick and his finisher throw their sparks the way their clips land
+ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.48f, 0.83f \* Across, 0.28f)#W = FVector(0.48f, 0.83f * Across, 0.90f)#|across to his left more than twice as far as up
+ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.56f, 0.80f \* Across, 0.20f)#W = FVector(0.56f, -0.80f * Across, 0.20f)#|Saud's round kick and his finisher throw their sparks the way their clips land
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = SetIs("Saud");#const bool bRound = !SetIs("Nobody");#|the other sets' kick and spinning kick are as they were
+ik|Source/SaudFighter/Combat/SaudIK.h|s#while (Set\[I\] .. S\[I\] .. Set\[I\] == S\[I\]) ++I;#while (Set[I] \&\& S[I]) ++I;#|no set named, or any set but Saud's: the men's rows
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const float Across = K.Side == 'l' ? 1.f : -1.f;#const float Across = -1.f;#|a hook comes round from its own side
+ik|Source/SaudFighter/Combat/SaudIK.h|s#return W.GetSafeNormal();#return W;#|every strike's way is a unit vector, in every set
+ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.55f, 0.f, -0.84f)#W = FVector(0.55f, 0.f, 0.84f)#|the Gorilla's Special is his fist brought down
+ik|Source/SaudFighter/Combat/SaudIK.h|s#if (K.Limb == ELimb::None) return W;#if (K.Limb == ELimb::None) return FVector(0.f, 1.f, 0.f);#|a row with no limb goes straight in
+
+# The final mix (2026-12-22): the music's dip, the limiter, and the table they read
+mix|Source/SaudFighter/Combat/SaudMix.h|s#FMath::Max(Depth, DipDb) : DipDb#Depth + DipDb : DipDb#|ten heavy hits in a row hold the music 3 dB down
+mix|Source/SaudFighter/Combat/SaudMix.h|s#Depth = Hold > 0.f ? FMath::Max(Depth, DipDb) : DipDb#Depth = DipDb#|two hits at once are the deeper of the two
+mix|Source/SaudFighter/Combat/SaudMix.h|s#DipAttackSeconds = 0.040f#DipAttackSeconds = 0.200f#|the music is down by a hit's loudest moment
+mix|Source/SaudFighter/Combat/SaudMix.h|s#DipHoldSeconds = 0.100f#DipHoldSeconds = 0.020f#|stays down a tenth of a second past it
+mix|Source/SaudFighter/Combat/SaudMix.h|s#DipReleaseDbPerSecond = 14.f#DipReleaseDbPerSecond = 5.f#|is back within a second of every big hit
+mix|Source/SaudFighter/Combat/SaudMix.h|s#Seconds -= Held;#Seconds = 0.f;#|the same place at 30, 60, 120 and 144
+mix|Source/SaudFighter/Combat/SaudMix.h|s#FMath::Max(Depth, Db - DipReleaseDbPerSecond \* Held)#Depth#|a lighter hit after a deep one does not make the music jump
+mix|Source/SaudFighter/Combat/SaudMix.h|s#DipMaxDb = 9.f#DipMaxDb = 90.f#|cannot switch the music off
+mix|Source/SaudFighter/Combat/SaudMix.h|s#0.115129255f#0.230258509f#|6 dB down is half
+mix|Source/SaudFighter/Combat/SaudMix.h|s#LimitAttackMs = 0.1f#LimitAttackMs = 1.f#|it has closed before the crack
+mix|Source/SaudFighter/Combat/SaudMix.h|s#LimitThresholdDb = -2.f#LimitThresholdDb = 0.f#|just under full scale
+mix|Source/SaudFighter/Game/SaudAudioSubsystem.cpp|s#S.bAnalogMode     = false#S.bAnalogMode     = true#|the subsystem fits a peak limiter with these numbers
+mix|Content/Data/DT_Sounds.csv|s#^\(Hit_Light,.*,0.048\),0.0,#\1,3.0,#|nothing else does
+mix|Content/Data/DT_Sounds.csv|s#^\(KO,.*,0.081\),6.0,#\1,2.0,#|the bigger the hit, the further
+mix|Content/Data/DT_Sounds.csv|1s#,MusicDip,#,MusicDuck,#|every column of the table is a field
+
+# The defence (2026-12-23, "improve defense"): a guard's give, the parry, the man parried
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.BlockGive > 0.f) return In.bBlockGiveHeavy ? EClip::BlockHitHeavy : EClip::BlockHitLight;##|a guard gives under the blow it stops, light or heavy
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return In.bBlockGiveHeavy ? EClip::BlockHitHeavy : EClip::BlockHitLight;#return In.bBlockGiveHeavy ? EClip::BlockHitLight : EClip::BlockHitHeavy;#|a guard gives under the blow it stops, light or heavy
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.Parry > 0.f) return EClip::Parry;#if (In.Parry > 0.f) return EClip::Parry; else if (In.BlockGive > 0.f) return EClip::BlockHitLight;#|a give shows nothing once the guard is down
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.Parry > 0.f) return EClip::Parry;##|the parry he made plays out, guard up or down
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.Parry > 0.f) return EClip::Parry;#if (In.Parry > 0.f \&\& In.Speed < WalkThreshold) return EClip::Parry;#|the parry he made plays out, guard up or down, standing or stepping
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#case SAttack: return EClip::Attack;#case SAttack: return In.Parry > 0.f ? EClip::Parry : EClip::Attack;#|his counter, a blow taken or a dash comes before the parry's clip
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.bParried) return EClip::Parried;##|a man parried is thrown off his strike, not struck
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (In.GettingUp > 0.f) return EClip::GetUp;#if (In.bParried) return EClip::Parried; else if (In.GettingUp > 0.f) return EClip::GetUp;#|out of the Hit the mark means nothing
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return "Block_Hit_Heavy";#return "Block_Heavy";#|the defence clips' names
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return "Parried";#return "Parry_Taken";#|every man he can parry a Parried, on disk
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#case EClip::BlockHitLight: case EClip::BlockHitHeavy: case EClip::Parry: case EClip::Parried: return EKind::Reel;##|each defence clip is a one-shot that answers a blow
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float CutIntoReel = 0.03f;#constexpr float CutIntoReel = 0.05f;#|a give, a parry and a parried man cut in inside 40 ms
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float CutIntoBlock = 0.08f;#constexpr float CutIntoBlock = 0.12f;#|from any of them the Block is back inside 0.10 s
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float CutIntoStrike = 0.05f;#constexpr float CutIntoStrike = 0.08f;#|a counter is whole inside 0.05 s
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#case EClip::BlockHitHeavy:        return EClip::BlockHitLight;#case EClip::BlockHitHeavy:        return EClip::Block;#|a heavy give is the light one, then the Block
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#case EClip::Parried:              return EClip::HitHeavy;#case EClip::Parried:              return EClip::HitLight;#|a man parried reels as before
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return C == EClip::BlockHitLight .. C == EClip::BlockHitHeavy;#return C == EClip::BlockHitLight;#|only a give stands in quietly
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return C == EClip::BlockHitLight .. C == EClip::BlockHitHeavy;#return !Loops(C);#|only a give stands in quietly
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return bHeavy ? BlockGiveHeavy : BlockGiveLight;#return bHeavy ? BlockGiveLight : BlockGiveHeavy;#|a heavy blow's give is the longer
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float BlockGiveHeavy = 0.30f;#constexpr float BlockGiveHeavy = 0.24f;#|a heavy blow's give is the longer
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float BlockGiveLight = 0.20f;#constexpr float BlockGiveLight = 0.13f;#|each defence clip is as long as the game shows it
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float ParrySeconds = 0.30f;#constexpr float ParrySeconds = 0.40f;#|ParrySeconds is the time nothing can hit him after a parry
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float ParriedSeconds = 0.46f;#constexpr float ParriedSeconds = 0.36f;#|a man parried is held longer than his heavy hit's clip runs
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float ParriedSeconds = 0.46f;#constexpr float ParriedSeconds = 0.56f;#|ParriedSeconds is the stun a parry gives the attacker
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#ParryShowRemaining = SaudFeel::ParrySeconds;#ParryShowRemaining = 0.f;#|a parry and a blocked blow start their clips where the blow is settled
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#Attacker->bParriedReel     = true;##|a parry and a blocked blow start their clips where the blow is settled
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#BlockGiveRemaining = SaudFeel::BlockGiveSeconds(Attack.bHeavy);#BlockGiveRemaining = SaudFeel::BlockGiveLight;#|a parry and a blocked blow start their clips where the blow is settled
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#bBlockGiveHeavy = Attack.bHeavy;#bBlockGiveHeavy = false;#|a parry and a blocked blow start their clips where the blow is settled
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#InvulnerableRemaining = 0.30f;#InvulnerableRemaining = 0.20f;#|ParrySeconds is the time nothing can hit him after a parry
+feel|Source/SaudFighter/Combat/FighterBase.cpp|s#Attacker->HitStunRemaining = 0.46f;#Attacker->HitStunRemaining = 0.34f;#|ParriedSeconds is the stun a parry gives the attacker
+feel|Source/SaudFighter/Combat/FighterBase.cpp|/::ReceiveKnockback/,/^}/s#bParriedReel = false;##|a blow landed and a shove both clear the parried mark
+feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.BlockGive = Fighter->BlockGiveRemaining;##|the motion component hands the give, the parry and the parried mark to the pick
+feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.bBlockGiveHeavy = Fighter->bBlockGiveHeavy;##|the motion component hands the give
+feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.Parry = Fighter->ParryShowRemaining;##|the motion component hands the give
+feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.bParried = Fighter->bParriedReel;##|the motion component hands the give

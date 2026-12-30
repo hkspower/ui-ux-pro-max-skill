@@ -979,6 +979,36 @@ static void Contact()
     Check(BadTip == 0, "every strike lands the point motion_hits.py's TIP names, on its side");
     Check(BadCover == 0 && CoverSide('l') == 'r' && CoverSide('r') == 'l' && CoverSide(0) == 0,
           "a blow is met by the arm on the side it lands");
+
+    // ---- which way each strike is going as it lands (StrikeWay): the sparks and the fire are thrown that way
+    {
+        const char* Rows[] = {"Jab", "Cross", "Hook", "Kick", "Knee", "Special"};
+        const char* Sets[] = {"Saud", "Street", "Boss", "Saqr", "Zayos", "Monkey", "Gorilla"};
+        int NotUnit = 0;
+        for (const char* S : Sets)
+            for (const char* R : Rows)
+                if (!Near(static_cast<float>(StrikeWay(R, S).Size()), 1.f, 1e-4f)) ++NotUnit;
+        Check(NotUnit == 0, "every strike's way is a unit vector, in every set");
+        Check(StrikeWay("Jab", "Saud").X > 0.999 && StrikeWay("Cross", "Street").X > 0.999, "a jab and a cross go straight in");
+        Check(StrikeWay("Hook", "Saud").Y < -0.3 && StrikeWay("Hook", "Monkey").Y > 0.3,
+              "a hook comes round from its own side: the right hand's to his left, the Monkey's left hand's to his right");
+        // Saud's round kick and finisher: their clips' own last step into contact, forward, right, up
+        // (A_Saud_Kick and A_Saud_Special, measured off the baked clips 2026-12-23; measure again if they change)
+        const FVector ClipKick = FVector(0.48f, -0.83f, 0.28f).GetSafeNormal(), ClipSpecial = FVector(0.56f, -0.80f, 0.20f).GetSafeNormal();
+        const FVector SK = StrikeWay("Kick", "Saud"), SS = StrikeWay("Special", "Saud");
+        Check(FVector::DotProduct(SK, ClipKick) > 0.985 && FVector::DotProduct(SS, ClipSpecial) > 0.985,
+              "Saud's round kick and his finisher throw their sparks the way their clips land (within 10 degrees)");
+        Check(-SK.Y > 2.0 * SK.Z && -SS.Y > 2.0 * SS.Z && SK.X > 0.3 && SS.X > 0.3,
+              "... across to his left more than twice as far as up, and into the man");
+        const FVector MK = StrikeWay("Kick", "Street"), MS = StrikeWay("Special", "Boss");
+        Check(Near(static_cast<float>(MK.Z / MK.X), 0.70f / 0.55f) && Near(static_cast<float>(MK.Y / MK.X), -0.45f / 0.55f)
+              && Near(static_cast<float>(MS.Z / MS.X), 1.f) && Near(static_cast<float>(MS.Y / MS.X), -0.75f / 0.45f),
+              "the other sets' kick and spinning kick are as they were");
+        Check(FVector::Dist(StrikeWay("Kick"), MK) < 1e-6 && FVector::Dist(StrikeWay("Kick", "Saqr"), MK) < 1e-6,
+              "no set named, or any set but Saud's: the men's rows");
+        const FVector GS = StrikeWay("Special", "Gorilla");
+        Check(GS.Z < -0.8 && GS.Y == 0.0 && StrikeWay("Nothing", "Saud").X == 1.0, "the Gorilla's Special is his fist brought down; a row with no limb goes straight in");
+    }
     Check(Near(StrikeOf("Jab").Skin, 2.f) && Near(StrikeOf("Hook").Skin, 2.f) && Near(StrikeOf("Kick").Skin, 2.5f)
           && Near(StrikeOf("Special").Skin, 2.5f) && Near(StrikeOf("Knee").Skin, 5.f),
           "a blow lands its skin on the mark: the joint stops 2 cm short for the knuckles, 2.5 the ball, 5 the knee");
@@ -2331,6 +2361,29 @@ static void Plants()
     Check(!CycleOf.empty() && OffCycle == 0, "every walk-tier loop of a set shares one cycle length, and every run-tier loop one (the 360 spec)");
     Check(BadStraightRuns == 0, "every run forward and back puts each foot down once a cycle, the two in turn");
     Check(BadTierWalks == 0, "every walk-tier clip, sideways and diagonal too, alternates its feet: the old side walks' hop is gone");
+    {
+        // a tier's loops are all baked at the man's one speed, so one read well under the rest has a foot
+        // marked down while it was still coming in, and the game holds that foot short of where the clip
+        // puts it: AL-SAQR's run forward and back, read 6 % under his run sideways (2026-12-23)
+        std::map<std::string, std::pair<float, float>> Pace;     // a set's tier: its slowest and its fastest loop
+        int Loops = 0; float Apart = 0.f; std::string Worst;
+        for (const auto& R : Measured)
+        {
+            const std::string& Name = R.at("Name");
+            const SaudPlants::FClip* P = SaudPlants::Find(Name.c_str());
+            size_t At = Name.find("_Walk_");
+            if (At == std::string::npos) At = Name.find("_Run_");
+            if (!P || At == std::string::npos || Name.find("_Mocap_") != std::string::npos) continue;
+            ++Loops;
+            const std::string Tier = Name.substr(0, Name.find('_', At + 1));
+            if (!Pace.count(Tier)) Pace[Tier] = { P->Stride, P->Stride };
+            Pace[Tier].first = std::fmin(Pace[Tier].first, P->Stride); Pace[Tier].second = std::fmax(Pace[Tier].second, P->Stride);
+        }
+        for (const auto& T : Pace)
+            if (T.second.second / std::fmax(1.f, T.second.first) - 1.f > Apart) { Apart = T.second.second / std::fmax(1.f, T.second.first) - 1.f; Worst = T.first; }
+        std::printf("  %d walks and runs in %d tiers: a tier's own loops are %.2f %% apart in speed at the most (%s)\n", Loops, static_cast<int>(Pace.size()), 100.f * Apart, Worst.c_str());
+        Check(Loops > 0 && Loops == TierWalks && Apart < 0.05f, "whichever way a man walks or runs, his planted feet go one speed");
+    }
     Check(Legs >= 12 && BadLegs == 0, "every kick and knee has its leg up as it lands, on the other foot");
     Check(Punches >= 12 && BadPunches == 0, "every punch lands with both feet on the floor");
 
@@ -3145,6 +3198,99 @@ static float LeanOnCircle(float V, float R, float Hz, float Seconds, bool bCw, f
     return Deg;
 }
 
+/** The capsule as the game drives it (FighterBase: 6000 cm/s^2 unless
+    Accel says otherwise) from From to To cm/s along +X, after a quarter
+    second at From, and held; the lean stepped each frame at Hz for 2.5 s
+    more. The lean's furthest pitch along +X (signed, degrees), and in Done
+    the seconds after the change began when it was last over half a degree. */
+static float LeanOnChange(float From, float To, float RunSpeed, float Hz, float& Done, float Accel = 6000.f)
+{
+    FLean L; float Peak = 0.f; Done = 0.f;
+    const float Dt = 1.f / Hz, T0 = 0.25f;
+    const int N = (int)std::lround(2.75f * Hz);
+    for (int I = 0; I <= N; ++I)
+    {
+        const float T = I * Dt - T0;
+        const float Gone = Accel * std::fmax(0.f, T);
+        const float V = To >= From ? std::fmin(To, From + Gone) : std::fmax(To, From - Gone);
+        StepLean(L, FVector(V, 0.f, 0.f), 0.45f * RunSpeed, RunSpeed, true, Dt);
+        const float X = (float)L.Tilt[0].X;
+        if (std::fabs(X) > std::fabs(Peak)) Peak = X;
+        if (std::fabs(X) > 0.5f) Done = T;
+    }
+    return Peak;
+}
+
+/** A blow's push as the game makes it (AFighterBase::ReceiveKnockback and
+    ReceiveHit: LaunchCharacter with the attack's Knockback, DT_Attacks): the
+    capsule at Push cm/s along +X for the 0.055 s the launch has it off the
+    floor (SaudMotionAnimInstance.cpp: 0.052 to 0.059 s; still the ground's,
+    SaudIK::AirIsGround), then braked by the ground -- dv/dt = -(24 v + 4000):
+    FighterBase's GroundFriction 12 under the engine's own braking factor of
+    2, and its BrakingDecelerationWalking, stepped eight times a frame as the
+    engine sub-steps it. (The engine's part of that is read from its
+    documentation: no engine has run this.) The lean's furthest tilt WITH the
+    push, and in Back its furthest tilt against it afterwards; in Done the
+    seconds after the push when it was last over half a degree. */
+static float LeanOnPush(float Push, float RunSpeed, float Hz, float& Back, float& Done)
+{
+    FLean L; float With = 0.f, V = 0.f; Back = 0.f; Done = 0.f;
+    const float Dt = 1.f / Hz;
+    const int N0 = (int)std::lround(0.25f * Hz), N = (int)std::lround(2.75f * Hz);
+    for (int I = 0; I <= N; ++I)
+    {
+        const float T = (I - N0) * Dt;
+        if (I < N0) V = 0.f;
+        else if (I == N0) V = Push;
+        else if (T >= 0.055f) for (int K = 0; K < 8; ++K) V = std::fmax(0.f, V + (-24.f * V - 4000.f) * Dt / 8.f);
+        StepLean(L, FVector(V, 0.f, 0.f), 0.45f * RunSpeed, RunSpeed, true, Dt);
+        const float X = (float)L.Tilt[0].X;
+        With = std::fmax(With, X); Back = std::fmax(Back, -X);
+        if (std::fabs(X) > 0.5f) Done = T;
+    }
+    return With;
+}
+
+/** He sets off along +X from standing and Hold seconds later is sent back
+    the other way at Back cm/s: by himself (the capsule, 6000 cm/s^2), or by a
+    blow (bBlow: all of it in one frame, and that frame the first of the
+    freeze -- time at a thousandth, SaudFeel's -- before it runs on). The most
+    his lean moves between two frames, degrees; its time in OutAt. */
+static float LeanSentBack(float Hold, float Back, bool bBlow, float RunSpeed, float Hz, float& OutAt)
+{
+    FLean L; float Worst = 0.f, V = 0.f; OutAt = 0.f;
+    FVector Was;
+    bool bHit = false;
+    for (int I = 0; I <= (int)std::lround(2.f * Hz); ++I)
+    {
+        const float T = I / Hz;
+        float Dt = 1.f / Hz;
+        if (T < Hold) V = std::fmin(RunSpeed, 6000.f * T);
+        else if (!bBlow) V = std::fmax(-Back, V - 6000.f * Dt);
+        else if (!bHit) { V = -Back; bHit = true; Dt *= 0.001f; }
+        StepLean(L, FVector(V, 0.f, 0.f), 0.45f * RunSpeed, RunSpeed, true, Dt);
+        const FVector Now(L.Tilt[0].X, L.Tilt[1].X, 0.f);
+        const float D = (float)(Now - Was).Size();
+        if (D > Worst) { Worst = D; OutAt = T; }
+        Was = Now;
+    }
+    return Worst;
+}
+
+/** Round a circle of radius R at V cm/s for two seconds: how far his lean
+    points along his way (degrees, + forward) at the end of them. */
+static float LeanAlongOnCircle(float V, float R, float Hz)
+{
+    FLean L; FVector Way;
+    for (int I = 0; I <= (int)std::lround(2.f * Hz); ++I)
+    {
+        const float Th = V / R * I / Hz;
+        Way = FVector(-std::sin(Th), std::cos(Th), 0.f);
+        StepLean(L, Way * V, 0.45f * 341.f, 341.f, true, 1.f / Hz);
+    }
+    return (float)(L.Tilt[0].X * Way.X + L.Tilt[1].X * Way.Y);
+}
+
 static void Loco()
 {
     std::printf("360  (the lean, a turn clip, stops, kerbs at a run, traces ahead)\n");
@@ -3169,20 +3315,95 @@ static void Loco()
         Check(Near(Walk30, Walk, 0.1f), "...the same at 30 and 60 Hz");
         Check(Near(WalkMax, 12.f, 0.1f) && Near(RunMax, 20.f, 0.1f),
               "a curve tighter than he can lean into holds him at 12 degrees walking, 20 running");
-        FLean S;
-        for (int I = 0; I < 90; ++I) StepLean(S, FVector(341.f, 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f);
-        FVector A; float D = 0.f; LeanAxisAngle(S, A, D);
-        Check(D < 1e-3f, "going straight at a steady speed he does not lean");
-        // a start tips him forward, a stop back, never past 6
-        FLean St; float Fwd = 0.f, Back = 0.f;
-        for (int I = 0; I < 60; ++I) { StepLean(St, FVector(341.f * std::fmin(1.f, I / 4.f), 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f); Fwd = std::fmax(Fwd, (float)St.Tilt[0].X); }
-        for (int I = 0; I < 60; ++I) { StepLean(St, FVector(341.f * std::fmax(0.f, 1.f - I / 4.f), 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f); Back = std::fmin(Back, (float)St.Tilt[0].X); }
-        // and a long one, 0 to 341 over half a second (680 cm/s^2, 35 degrees by atan): held to 6
-        FLean Lg; float Long = 0.f;
-        for (int I = 0; I < 60; ++I) { StepLean(Lg, FVector(341.f * std::fmin(1.f, I / 30.f), 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f); Long = std::fmax(Long, (float)Lg.Tilt[0].X); }
-        std::printf("  a start to 341 cm/s in 4 frames pitches him %.2f forward, the stop %.2f back; over half a second, %.2f\n", Fwd, -Back, Long);
-        Check(Fwd > 1.f && Fwd <= 6.001f && Back < -1.f && Back >= -6.001f && Long > 5.f && Long <= 6.001f,
-              "a start pitches him forward and a stop back, to 6 degrees at the most");
+        // (every frame of it: a man first seen already at his run has a body at his run too)
+        FLean S; FVector A; float D = 0.f, Steady = 0.f;
+        for (int I = 0; I < 90; ++I) { StepLean(S, FVector(341.f, 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f); LeanAxisAngle(S, A, D); Steady = std::fmax(Steady, D); }
+        Check(Steady < 1e-3f, "going straight at a steady speed he does not lean");
+        // a start tips him forward, a stop back, never past 6 -- and with weight
+        // (2026-12-23): read off how far his body is behind his feet, for as long
+        // as it is, where it was read off the capsule's own three or four frames
+        // and the ease let 1.44 degrees of the 6 through
+        float D1 = 0.f, D2 = 0.f, D3 = 0.f, D4 = 0.f, D5 = 0.f, D6 = 0.f, D7 = 0.f;
+        const float Go = LeanOnChange(0.f, 341.f, 341.f, 60.f, D1);              // a start to his run
+        const float Halt = LeanOnChange(341.f, 0.f, 341.f, 60.f, D2);            // the stop
+        const float Stroll = LeanOnChange(0.f, 153.45f, 341.f, 60.f, D3);        // a start to his walk
+        const float Cut = LeanOnChange(341.f, -341.f, 341.f, 60.f, D4);          // a cut back the other way
+        const float Go30 = LeanOnChange(0.f, 341.f, 341.f, 30.f, D5);
+        const float Big = LeanOnChange(0.f, 259.f, 259.f, 60.f, D6);             // ZAYOS, to his own run
+        const float Slow = LeanOnChange(0.f, 341.f, 341.f, 60.f, D7, 682.f);     // half a second to his run
+        std::printf("  a start to his run (341 cm/s in 0.06 s) pitches him %.2f forward for %.2f s, the stop %.2f back for %.2f; to his walk %.2f; "
+                    "a cut back %.2f into the new way; at 30 Hz %.2f; ZAYOS to his own run %.2f; over half a second %.2f\n",
+                    Go, D1, -Halt, D2, Stroll, -Cut, Go30, Big, Slow);
+        Check(Go > 3.5f && Go <= 6.001f && Halt < -3.5f && Halt >= -6.001f && Cut >= -6.001f && Slow <= 6.001f,
+              "a start pitches him forward and a stop back, with weight -- over 3.5 degrees of it -- and to 6 degrees at the most");
+        Check(D1 > 0.5f && D1 < 1.1f && D2 > 0.5f && D2 < 1.1f,
+              "...for as long as a body takes to come up to its feet: over half a second, under 1.1");
+        Check(Stroll > 0.35f * Go && Stroll < 0.60f * Go, "a start to his walk tips him less than a start to his run: about its share");
+        Check(Cut < -4.8f && Cut < Halt, "a cut back the other way leans him into the new way, harder than a stop");
+        Check(Near(Go30, Go, 0.15f), "a start leans him the same at 30 and 60 Hz");
+        {
+            // a cut back soon after a start, with the start's lean still on him, and
+            // a blow that catches him coming in: his way turns right round in one
+            // frame, and until 2026-12-23 his lean was turned over with it
+            float Cutting = 0.f, Hit = 0.f, At = 0.f, CutAt = 0.f, HitAt = 0.f;
+            for (float Hz : { 30.f, 60.f, 120.f })
+            {
+                for (float Hold : { 0.15f, 0.20f, 0.25f, 0.30f, 0.40f, 0.60f })
+                {
+                    const float C = LeanSentBack(Hold, 341.f, false, 341.f, Hz, At) * Hz;
+                    if (C > Cutting) { Cutting = C; CutAt = Hold; }
+                    for (float Push : { 168.f, 648.f, 720.f })
+                    {
+                        const float H = LeanSentBack(Hold, Push, true, 341.f, Hz, At) * Hz;
+                        if (H > Hit) { Hit = H; HitAt = Hold; }
+                    }
+                }
+            }
+            std::printf("  cut back 0.15 to 0.6 s after a start, his lean moves %.0f degrees a second at the most (at %.2f s); sent back by a blow, %.0f (at %.2f)\n",
+                        Cutting, CutAt, Hit, HitAt);
+            Check(Cutting < 60.f, "a cut back soon after a start eases his lean over: it never turns over in a frame");
+            Check(Hit < 60.f, "a blow that catches him coming in does not turn his lean over");
+            const float A1 = LeanAlongOnCircle(341.f, 200.f, 60.f), A2 = LeanAlongOnCircle(341.f, 100.f, 60.f), A3 = LeanAlongOnCircle(150.f, 100.f, 30.f);
+            std::printf("  round a circle he is pitched along his way %.2f (341 cm/s, 2 m), %.2f (1 m), %.2f (150 cm/s, 1 m)\n", A1, A2, A3);
+            Check(std::fabs(A1) < 0.1f && std::fabs(A2) < 0.1f && std::fabs(A3) < 0.1f, "on a steady curve he is not pitched along his way: his body goes round it with him");
+        }
+        Check(Near(Big, Go, 0.05f), "a slower man's start to HIS run leans him as far: the share is of his own run");
+        Check(Slow > 2.5f && Slow < Go, "a start taken over half a second leans him less than one taken at once");
+        {
+            // a blow's push is the same law: he gives with it and catches himself against it,
+            // by the blow's size -- a jab's 168 cm/s, a kick's 648, a lit hook's 720 (DT_Attacks'
+            // Knockback; HAWK FIST's 216 more), the heaviest a man is left standing by
+            float B1 = 0.f, B2 = 0.f, B3 = 0.f, B4 = 0.f, E1 = 0.f, E2 = 0.f, E3 = 0.f, E4 = 0.f;
+            const float Jab = LeanOnPush(168.f, 341.f, 60.f, B1, E1);
+            const float Kick = LeanOnPush(648.f, 341.f, 60.f, B2, E2);
+            const float Lit = LeanOnPush(720.f, 341.f, 60.f, B3, E3);
+            const float Lit30 = LeanOnPush(720.f, 341.f, 30.f, B4, E4);
+            std::printf("  a blow's push: a jab's 168 cm/s tips him %.2f with it and %.2f back; a kick's 648, %.2f and %.2f; "
+                        "a lit hook's 720, %.2f and %.2f, settled in %.2f s (at 30 Hz %.2f and %.2f)\n",
+                        Jab, B1, Kick, B2, Lit, B3, E3, Lit30, B4);
+            Check(Jab > 0.5f && Jab < 1.3f && B1 < 0.6f, "a jab's push tips him about a degree with it, and hardly back");
+            Check(Lit < 2.2f && B3 > 1.5f && B3 < 2.8f && E3 < 1.0f,
+                  "the heaviest push a man is left standing by gives under 2.2 degrees with it, 1.5 to 2.8 back as he catches himself, settled inside a second");
+            Check(Kick > Jab && B2 > B1 && Lit >= Kick && B3 > B2, "a heavier push tips him more than a lighter");
+            // Saud's own blows land on slower men than he is, and the pitch is a share of a
+            // man's own run: the slowest of them on his feet (the Grappler, 235 cm/s)
+            float B5 = 0.f, E5 = 0.f;
+            const float Lit235 = LeanOnPush(720.f, 235.f, 60.f, B5, E5);
+            std::printf("  the same lit hook on the slowest man, %.2f and %.2f back, settled in %.2f s\n", Lit235, B5, E5);
+            Check(Lit235 < 2.2f && B5 < 3.8f && E5 < 1.0f, "...on the slowest man it lands on, no more than 3.8 back, and settled as soon");
+            Check(std::fabs(Lit30 - Lit) < 0.4f && std::fabs(B4 - B3) < 0.4f, "a push tips him about the same at 30 and 60 Hz");
+            // off the ground, down or dashing his body's speed is the capsule's: a run, a second
+            // down while the capsule stops, and the lean back on -- nothing is owed
+            FLean Dn; float Owed = 0.f;
+            for (int I = 0; I < 60; ++I) StepLean(Dn, FVector(341.f, 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f);
+            for (int I = 0; I < 60; ++I) StepLean(Dn, FVector(std::fmax(0.f, 341.f - 100.f * I), 0.f, 0.f), 153.45f, 341.f, false, 1.f / 60.f);
+            for (int I = 0; I < 60; ++I) { StepLean(Dn, FVector::ZeroVector, 153.45f, 341.f, true, 1.f / 60.f); Owed = std::fmax(Owed, std::fabs((float)Dn.Tilt[0].X)); }
+            std::printf("  back on his feet after a second down, he leans %.2f\n", Owed);
+            Check(Owed < 0.05f, "while the lean is off his body's speed is the capsule's: nothing is owed when it comes back on");
+        }
+        FLean St;
+        for (int I = 0; I < 20; ++I) StepLean(St, FVector(341.f * std::fmin(1.f, I / 4.f), 0.f, 0.f), 153.45f, 341.f, true, 1.f / 60.f);
+        Check(std::fabs((float)St.Tilt[0].X) > 1.f, "(the freeze's test has a lean to hold)");
         const FLean Was = St;
         StepLean(St, FVector(0.f, 300.f, 0.f), 153.45f, 341.f, true, 0.f);
         Check(St.Tilt[0].X == Was.Tilt[0].X && St.Tilt[1].X == Was.Tilt[1].X, "the freeze holds the lean");

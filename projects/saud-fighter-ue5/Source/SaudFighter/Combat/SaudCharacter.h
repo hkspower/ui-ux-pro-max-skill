@@ -36,6 +36,7 @@ public:
 	virtual float GetBlockCostMultiplier(bool bPush) const override;
 	virtual float GetAttackReachBonus(const FAttackDef& Attack) const override;
 	virtual float GetAttackKnockbackBonus(const FAttackDef& Attack) const override;
+	virtual FName GetHitSound(const FAttackDef& Attack) const override;
 
 	// ------------------------------------------------------------ HAWK FIST
 	/*
@@ -73,6 +74,10 @@ public:
 	void GetFlameBones(FName& OutHand, FName& OutForearm) const;
 
 	const SaudFire::FState& GetFire() const { return Fire; }
+
+	/** The punch he is throwing now carries the fire (SaudFire::Burning,
+	    decided as it started). */
+	bool IsAttackBurning() const { return bAttackBurning && State == EFighterState::Attack; }
 
 	/** Rebuilds max health, stamina and speed from the saved upgrade levels. */
 	UFUNCTION(BlueprintCallable, Category = "Progression")

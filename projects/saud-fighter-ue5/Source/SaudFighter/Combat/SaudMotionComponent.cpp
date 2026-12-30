@@ -83,6 +83,10 @@ void USaudMotionComponent::PlayPicked(float DeltaSeconds)
 	In.bDying = Fighter->GetHealth() <= 0.f;
 	In.Victory = Fighter->VictoryRemaining;
 	In.GettingUp = Fighter->GetUpRemaining;
+	In.BlockGive = Fighter->BlockGiveRemaining;
+	In.bBlockGiveHeavy = Fighter->bBlockGiveHeavy;
+	In.Parry = Fighter->ParryShowRemaining;
+	In.bParried = Fighter->bParriedReel;
 	const FVector Vel = Fighter->GetVelocity();
 	const FVector Flat(Vel.X, Vel.Y, 0.f);
 	In.Speed = Flat.Size();
@@ -107,7 +111,7 @@ void USaudMotionComponent::PlayPicked(float DeltaSeconds)
 	const bool bTurnStarted = TurnHold.Step(Fighter->GetLocoTurn(), Fighter->GetLocoTurnSerial(), DeltaSeconds);
 	In.Turn = TurnHold.Turn;
 
-	const SaudFeel::EClip Clip = SaudFeel::Pick(In);
+	SaudFeel::EClip Clip = SaudFeel::Pick(In);
 	const SaudFeel::EKind Kind = SaudFeel::KindOf(Clip);
 	if (Kind == SaudFeel::EKind::Strike || Kind == SaudFeel::EKind::Reel || Kind == SaudFeel::EKind::Fall
 		|| Kind == SaudFeel::EKind::Dash)
@@ -149,6 +153,12 @@ void USaudMotionComponent::PlayPicked(float DeltaSeconds)
 		for (int32 I = 1; I < Chain.Num && !Seq; ++I)
 		{
 			Seq = Find(Fighter->MotionSet, FString(ANSI_TO_TCHAR(SaudFeel::ClipSuffix(Chain.Clip[I]))));
+			// a give his set has no clip for: what stands in is played as itself
+			// (his Block: a loop already playing, which plays on)
+			if (Seq && SaudFeel::StandsInQuietly(Clip))
+			{
+				Clip = Chain.Clip[I];
+			}
 		}
 	}
 	// a second jab, hit, dash or win from its first frame, even while the

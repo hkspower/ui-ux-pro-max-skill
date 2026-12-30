@@ -214,6 +214,14 @@ public:
 	virtual float GetAttackReachBonus(const FAttackDef& Attack) const { return 0.f; }
 	virtual float GetAttackKnockbackBonus(const FAttackDef& Attack) const { return 0.f; }
 
+	/** What a clean blow of his sounds like landing (Content/Data/DT_Sounds.csv):
+	    the row's weight, for everyone but Saud, whose burning punch has its
+	    own. A knockdown's sound is over either. */
+	virtual FName GetHitSound(const FAttackDef& Attack) const
+	{
+		return Attack.bHeavy ? FName(TEXT("Hit_Heavy")) : FName(TEXT("Hit_Light"));
+	}
+
 	/** A strike StartAttack has just accepted, before its first frame: the
 	    place to decide what this swing carries. */
 	virtual void OnAttackStarted(const FAttackDef& Attack) {}
@@ -292,6 +300,17 @@ public:
 	/** Seconds left of getting up after Down -- the same 0.6 s as the
 	    invulnerability, and the length of A_Saud_GetUp. */
 	float GetUpRemaining = 0.f;
+
+	/** Defence, as it shows (2026-12-23; SaudFeel.h, "defence"). Seconds left
+	    of his guard giving under the blow it just stopped
+	    (A_<Set>_Block_Hit_Light / _Heavy), and whether that blow was heavy;
+	    seconds left of the parry he just made (A_Saud_Parry); and whether the
+	    Hit he is in is his own strike turned aside (A_<Set>_Parried). They
+	    pick clips and nothing else: no rule of the fight reads them. */
+	float BlockGiveRemaining = 0.f;
+	bool bBlockGiveHeavy = false;
+	float ParryShowRemaining = 0.f;
+	bool bParriedReel = false;
 
 	/** Moves on every start of something that must play from its first
 	    frame even when the clip is already the one playing: a second jab, a

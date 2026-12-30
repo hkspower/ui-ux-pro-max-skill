@@ -59,34 +59,83 @@ namespace
 	// to say since 2026-11-11, with SaudIK::AirGrace; the sink was a typed
 	// 50 cm/s here, which the launch's own fall passes before it lands.)
 
-	const FName& MarkBoneOf(SaudIK::EMarkBone B)
-	{
-		return B == SaudIK::EMarkBone::Head ? HeadBone : B == SaudIK::EMarkBone::Spine02 ? Spine02Bone : Spine03Bone;
-	}
-
-	/** A man's size against Saud's: his reference pose's head over Saud's, times the mesh's own scale. */
-	float ScaleOf(const USkeletalMeshComponent* M)
-	{
-		if (!M || !M->GetSkeletalMeshAsset()) return 1.f;
-		const FReferenceSkeleton& Ref = M->GetSkeletalMeshAsset()->GetRefSkeleton();
-		const int32 H = Ref.FindBoneIndex(HeadBone);
-		if (H == INDEX_NONE) return 1.f;
-		const float Height = static_cast<float>(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, H).GetLocation().Z);
-		return SaudIK::BodyScale(Height) * static_cast<float>(M->GetComponentScale().Z);
-	}
-
-	/** A fighter's motion set by name ("Saud" for none): an Island creature
-	    throws with his own limbs (SaudIK::StrikeOf(Row, Set)). */
-	FString SetOf(const AFighterBase* F)
-	{
-		return !F || F->MotionSet.IsNone() ? FString(TEXT("Saud")) : F->MotionSet.ToString();
-	}
-
 	/** An attack row as a number for SaudIK::FStrikeTrack: -1 for none. */
 	int32 RowIdOf(FName Row)
 	{
 		return Row.IsNone() ? -1 : static_cast<int32>(GetTypeHash(Row) & 0x7fffffff);
 	}
+}
+
+/* ========================================================= where it lands */
+
+const FName& SaudMark::BoneOf(SaudIK::EMarkBone B)
+{
+	return B == SaudIK::EMarkBone::Head ? HeadBone : B == SaudIK::EMarkBone::Spine02 ? Spine02Bone : Spine03Bone;
+}
+
+float SaudMark::ScaleOf(const USkeletalMeshComponent* M)
+{
+	if (!M || !M->GetSkeletalMeshAsset()) return 1.f;
+	const FReferenceSkeleton& Ref = M->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 H = Ref.FindBoneIndex(HeadBone);
+	if (H == INDEX_NONE) return 1.f;
+	const float Height = static_cast<float>(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, H).GetLocation().Z);
+	return SaudIK::BodyScale(Height) * static_cast<float>(M->GetComponentScale().Z);
+}
+
+FString SaudMark::SetOf(const AFighterBase* F)
+{
+	return !F || F->MotionSet.IsNone() ? FString(TEXT("Saud")) : F->MotionSet.ToString();
+}
+
+FVector SaudMark::Contact(const AFighterBase* Victim, const AFighterBase* Attacker, bool bGuarded)
+{
+	const FVector Him = Victim->GetActorLocation(), Me = Attacker->GetActorLocation(), HisFacing = Victim->GetFacing();
+	const USkeletalMeshComponent* Body = Victim->GetMesh();
+	const USkeletalMeshComponent* Mine = Attacker->GetMesh();
+	const SaudIK::FStrike K = SaudIK::StrikeOf(TCHAR_TO_ANSI(*Attacker->GetCurrentAttackRow().ToString()),
+	                                           TCHAR_TO_ANSI(*SetOf(Attacker)));
+	if (K.Limb == SaudIK::ELimb::None || !Mine || !Body || !Body->DoesSocketExist(BoneOf(K.Bone)))
+	{
+		return Him + FVector(0.f, 0.f, 60.f);
+	}
+	// USaudMotionAnimInstance::UpdateStrike's own mark and belt, and the
+	// strike step's reach, off the bones as they were last drawn: the limb
+	// itself is still a frame short of him when the sweep finds him.
+	const float Scale = ScaleOf(Body);
+	const FVector Mark = SaudIK::MarkPoint(Body->GetSocketLocation(BoneOf(K.Bone)), Him, Me, K.Mark, Scale, HisFacing);
+	const bool bArm = K.Limb == SaudIK::ELimb::Arm;
+	const int32 S = K.Side == 'r' ? 1 : 0;
+	const FVector Root = Mine->GetSocketLocation(bArm ? UpperBone[S] : ThighBone[S]);
+	if (bGuarded)
+	{
+		return SaudIK::MeetPoint(Mark, Root, (SaudIK::BlockStandOff + SaudIK::BlockFaceGap) * Scale);
+	}
+	const FVector Mid = Mine->GetSocketLocation(bArm ? LowerBone[S] : CalfBone[S]);
+	const FVector Tip = K.Tip == SaudIK::ETip::Knuckles ? Mine->GetSocketLocation(HandEndBone[S])
+		: K.Tip == SaudIK::ETip::Ball ? Mine->GetSocketLocation(BallBone[S]) : Mid;
+	const float Reach = static_cast<float>(FVector::Dist(Root, Mid) + FVector::Dist(Mid, Tip)) * SaudIK::MaxStretch
+		+ SaudIK::SkinOf(K, ScaleOf(Mine));
+	const FVector Low = SaudIK::MarkPoint(Body->GetSocketLocation(PelvisBone), Him, Me, FVector(SaudIK::BeltForward, 0.f, 0.f), Scale, HisFacing);
+	return SaudIK::ReachableMark(Root, Reach, Mark, Low, static_cast<float>(Tip.Z));
+}
+
+FVector SaudMark::Way(const AFighterBase* Attacker)
+{
+	const FVector W = SaudIK::StrikeWay(TCHAR_TO_ANSI(*Attacker->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SetOf(Attacker)));
+	const FVector Fwd = Attacker->GetFacing();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Fwd);      // X forward, Z up: +Y is his right
+	return (Fwd * W.X + Right * W.Y + FVector::UpVector * W.Z).GetSafeNormal();
+}
+
+FQuat SaudMark::HeadTurn(const USkeletalMeshComponent* M)
+{
+	if (!M || !M->GetSkeletalMeshAsset()) return FQuat::Identity;
+	const FReferenceSkeleton& Ref = M->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const int32 H = Ref.FindBoneIndex(HeadBone);
+	if (H == INDEX_NONE) return FQuat::Identity;
+	const FQuat Rest = M->GetComponentQuat() * FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, H).GetRotation();
+	return (M->GetSocketQuaternion(HeadBone) * Rest.Inverse()).GetNormalized();
 }
 
 /* ================================================================= proxy */
@@ -935,7 +984,7 @@ void USaudMotionAnimInstance::Measure(const USkeletalMeshComponent* Mesh)
 			}
 		}
 	}
-	BodyScale = ScaleOf(Mesh);
+	BodyScale = SaudMark::ScaleOf(Mesh);
 	bMeasured = true;
 }
 
@@ -987,7 +1036,7 @@ void USaudMotionAnimInstance::UpdateFeet(AFighterBase* Fighter, const FSaudFeetB
 	if (Fighter->MotionSet != ShuffleSet || ShuffleSeconds <= 0.f)
 	{
 		ShuffleSet = Fighter->MotionSet;
-		ShuffleSeconds = SaudIK::ShuffleFor(TCHAR_TO_ANSI(*SetOf(Fighter)));
+		ShuffleSeconds = SaudIK::ShuffleFor(TCHAR_TO_ANSI(*SaudMark::SetOf(Fighter)));
 	}
 	Frame.StepSeconds = ShuffleSeconds;
 
@@ -1007,7 +1056,7 @@ void USaudMotionAnimInstance::UpdateFeet(AFighterBase* Fighter, const FSaudFeetB
 	if (bAttacking)
 	{
 		char Side = 0;
-		if (SaudIK::StrikingLimb(TCHAR_TO_ANSI(*Fighter->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SetOf(Fighter)), Side) == SaudIK::ELimb::Leg)
+		if (SaudIK::StrikingLimb(TCHAR_TO_ANSI(*Fighter->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SaudMark::SetOf(Fighter)), Side) == SaudIK::ELimb::Leg)
 		{
 			Frame.StrikeLeg = Side == 'r' ? 1 : 0;
 		}
@@ -1061,7 +1110,7 @@ void USaudMotionAnimInstance::UpdateStrike(AFighterBase* Fighter, float DeltaSec
 	USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
 	const FAttackDef* Attack = Fighter->State == EFighterState::Attack ? Fighter->GetCurrentAttack() : nullptr;
 	const FName Row = Attack ? Fighter->GetCurrentAttackRow() : NAME_None;
-	const SaudIK::FStrike Kind = Attack ? SaudIK::StrikeOf(TCHAR_TO_ANSI(*Row.ToString()), TCHAR_TO_ANSI(*SetOf(Fighter))) : SaudIK::FStrike();
+	const SaudIK::FStrike Kind = Attack ? SaudIK::StrikeOf(TCHAR_TO_ANSI(*Row.ToString()), TCHAR_TO_ANSI(*SaudMark::SetOf(Fighter))) : SaudIK::FStrike();
 	const bool bLive = bHandsOnContact && Mesh && Kind.Limb != SaudIK::ELimb::None;
 	const int32 RowId = RowIdOf(Row);
 	const float Elapsed = Fighter->GetAttackElapsed();
@@ -1123,7 +1172,7 @@ void USaudMotionAnimInstance::UpdateStrike(AFighterBase* Fighter, float DeltaSec
 			if (Victim)
 			{
 				StrikeVictim = Victim;
-				StrikeScale = ScaleOf(Victim->GetMesh());
+				StrikeScale = SaudMark::ScaleOf(Victim->GetMesh());
 			}
 		}
 	}
@@ -1140,7 +1189,7 @@ void USaudMotionAnimInstance::UpdateStrike(AFighterBase* Fighter, float DeltaSec
 	{
 		const FVector Him = Victim->GetActorLocation(), Me = Fighter->GetActorLocation(), HisFacing = Victim->GetFacing();
 		USkeletalMeshComponent* Body = Victim->GetMesh();
-		const FVector MarkW = SaudIK::MarkPoint(Body->GetSocketLocation(MarkBoneOf(Strike.Bone)), Him, Me, Strike.Mark, StrikeScale, HisFacing);
+		const FVector MarkW = SaudIK::MarkPoint(Body->GetSocketLocation(SaudMark::BoneOf(Strike.Bone)), Him, Me, Strike.Mark, StrikeScale, HisFacing);
 		const FVector LowW = SaudIK::MarkPoint(Body->GetSocketLocation(PelvisBone), Him, Me, FVector(SaudIK::BeltForward, 0.f, 0.f), StrikeScale, HisFacing);
 		// a guarded blow stops in front of his guard, on the line from the root of the striking limb
 		const int32 S = Strike.Side == 'r' ? 1 : 0;
@@ -1179,7 +1228,7 @@ void USaudMotionAnimInstance::UpdateBlock(AFighterBase* Fighter, float DeltaSeco
 		if (!IsValid(A) || A->State != EFighterState::Attack) return nullptr;
 		const FAttackDef* Att = A->GetCurrentAttack();
 		char Side = 0;
-		if (!Att || SaudIK::StrikingLimb(TCHAR_TO_ANSI(*A->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SetOf(A)), Side) == SaudIK::ELimb::None) return nullptr;
+		if (!Att || SaudIK::StrikingLimb(TCHAR_TO_ANSI(*A->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SaudMark::SetOf(A)), Side) == SaudIK::ELimb::None) return nullptr;
 		if (!SaudIK::InBlowBox(A->GetActorLocation(), A->GetFacing(), Me, Att->Reach + A->GetAttackReachBonus(*Att), Att->DepthTolerance)) return nullptr;
 		return SaudArena::Covers(MyFacing, A->GetActorLocation() - Me) ? Att : nullptr;
 	};
@@ -1225,12 +1274,12 @@ void USaudMotionAnimInstance::UpdateBlock(AFighterBase* Fighter, float DeltaSeco
 	if (From && Att && From->GetMesh() && Mesh)
 	{
 		BlockClock = From->GetAttackElapsed();
-		const SaudIK::FStrike K = SaudIK::StrikeOf(TCHAR_TO_ANSI(*BlockRow.ToString()), TCHAR_TO_ANSI(*SetOf(From)));
+		const SaudIK::FStrike K = SaudIK::StrikeOf(TCHAR_TO_ANSI(*BlockRow.ToString()), TCHAR_TO_ANSI(*SaudMark::SetOf(From)));
 		// the striker's own clock, his whole wind-up: the guard arrives as the blow does
 		SaudIK::FBlowSeen Blow;
 		Blow.Elapsed = BlockClock; Blow.Startup = Att->Startup; Blow.Active = Att->Active;
 		const float S = SaudIK::BlowSchedule(Blow);
-		const FVector Mark = SaudIK::MarkPoint(Mesh->GetSocketLocation(MarkBoneOf(K.Bone)), Me, From->GetActorLocation(), K.Mark, BodyScale, MyFacing);
+		const FVector Mark = SaudIK::MarkPoint(Mesh->GetSocketLocation(SaudMark::BoneOf(K.Bone)), Me, From->GetActorLocation(), K.Mark, BodyScale, MyFacing);
 		const int32 HisSide = K.Side == 'r' ? 1 : 0;
 		const FVector HisRoot = From->GetMesh()->GetSocketLocation(K.Limb == SaudIK::ELimb::Arm ? UpperBone[HisSide] : ThighBone[HisSide]);
 		BlockMeetW = SaudIK::MeetPoint(Mark, HisRoot, SaudIK::BlockStandOff * BodyScale);
@@ -1360,7 +1409,7 @@ void USaudMotionAnimInstance::UpdateGuard(AFighterBase* Fighter, float DeltaSeco
 	const bool bSwinging = St == EFighterState::Attack && Fighter->GetCurrentAttack();
 	char Side = 0;
 	const SaudIK::ELimb Limb = bSwinging
-		? SaudIK::StrikingLimb(TCHAR_TO_ANSI(*Fighter->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SetOf(Fighter)), Side) : SaudIK::ELimb::None;
+		? SaudIK::StrikingLimb(TCHAR_TO_ANSI(*Fighter->GetCurrentAttackRow().ToString()), TCHAR_TO_ANSI(*SaudMark::SetOf(Fighter)), Side) : SaudIK::ELimb::None;
 	for (int32 S = 0; S < 2; ++S)
 	{
 		const bool bThrowing = Limb == SaudIK::ELimb::Arm && Side == (S ? 'r' : 'l');
@@ -1380,7 +1429,7 @@ void USaudMotionAnimInstance::UpdatePosture(AFighterBase* Fighter)
 		StanceSet = Fighter->MotionSet;
 		// his own stance, else the street men's whose guard he stands in (SaudIK::StanceFor,
 		// 2026-11-10: by the row alone the eight street men had none and no posture)
-		StanceOf = SaudIK::StanceFor(TCHAR_TO_ANSI(*SetOf(Fighter)));
+		StanceOf = SaudIK::StanceFor(TCHAR_TO_ANSI(*SaudMark::SetOf(Fighter)));
 		bStanceLooked = true;
 	}
 	Frame.Stance = StanceOf;

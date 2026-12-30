@@ -536,8 +536,15 @@ struct FHitResultData
 	UPROPERTY(BlueprintReadOnly, Category = "Hit")
 	bool bKnockdown = false;
 
+	/** Where the blow landed: the place on him his striker's limb is drawn to
+	    (SaudMark::Contact), in front of his guard when it stopped there. */
 	UPROPERTY(BlueprintReadOnly, Category = "Hit")
 	FVector ImpactPoint = FVector::ZeroVector;
+
+	/** Which way the blow was going there: a direction in the world, unit;
+	    zero when nothing landed (SaudIK::StrikeWay). */
+	UPROPERTY(BlueprintReadOnly, Category = "Hit")
+	FVector ImpactDir = FVector::ZeroVector;
 };
 
 /** Static gameplay constants shared across the module. */

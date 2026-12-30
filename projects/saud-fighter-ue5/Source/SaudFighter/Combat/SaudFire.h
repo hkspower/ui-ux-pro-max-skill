@@ -133,6 +133,8 @@ namespace SaudFire
 	constexpr float SparkRadiusMax = 5.f;
 	/** The burst is over when the last spark can have died. */
 	constexpr float BurstSeconds = SparkLifeMax;
+	/** The finisher sweeps through several men: one blast in this long. */
+	constexpr float BlastHoldSeconds = 0.20f;
 
 	// ------------------------------------------------------------ the rules
 	/** hawkReady(): the talent carried and the MP to burn. */
@@ -192,11 +194,25 @@ namespace SaudFire
 		float BurstAge = -1.f;     // seconds since the burning hit; -1 for none
 		float BurstSeed = 0.f;     // changes per burst, so the sparks do
 		float Clock = 0.f;         // for the sway
+		bool bRage = false;        // the burst is the rage finisher's blast (2026-12-23), not fire
 
-		void Burn()
+		void Burn(bool bInRage = false)
 		{
 			BurstAge = 0.f;
 			BurstSeed += 1.f;
+			bRage = bInRage;
+		}
+
+		/** The finisher's blast goes off on the first man it lands on: on the
+		    others of the same swing, no other, while it is still opening. */
+		bool Blast()
+		{
+			if (bRage && Bursting() && BurstAge < BlastHoldSeconds)
+			{
+				return false;
+			}
+			Burn(true);
+			return true;
 		}
 
 		void Tick(float GameSeconds, bool bLit)
@@ -240,5 +256,10 @@ namespace SaudFire
 		constexpr const SaudChar* BurnDepth = SAUD_TEXT("BurnDepth");
 		constexpr const SaudChar* BurnScale = SAUD_TEXT("BurnScale");
 		constexpr const SaudChar* BurnSeed = SAUD_TEXT("BurnSeed");
+		/** The burning punch's direction on the screen (2026-12-23), as the
+		    shock's (SaudAnime::ScreenWay): the fire is thrown along it. */
+		constexpr const SaudChar* BurnDirX = SAUD_TEXT("BurnDirX");
+		constexpr const SaudChar* BurnDirY = SAUD_TEXT("BurnDirY");
+		constexpr const SaudChar* BurnRage = SAUD_TEXT("BurnRage");    // 1: the finisher's blast, in his rage's colour
 	}
 }
