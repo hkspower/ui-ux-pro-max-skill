@@ -739,6 +739,11 @@ def build_fighter(spec, argv=None):
         json.dump(man, open(CHECK + ".man", "w"), indent=1, sort_keys=True)
         open(CHECK + ".hair", "w").write(hair_style + "\n")
         bpy.ops.wm.save_as_mainfile(filepath=CHECK)
+    if hair_style == "quiff":
+        # his faded sides and back are skin painted on the hair material: it
+        # lights like the skin beside it, or a line shows at the hairline
+        # (2026-12-30, "fix suad hair from behind")
+        F.skin_scatter(mats["hair"], SKIN_SSS)
 
     # ---- the body under the garments is never seen and pokes through after
     # decimation, so it goes; a band is kept inside every hem.

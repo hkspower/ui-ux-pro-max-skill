@@ -772,6 +772,49 @@ def set_hair(style, grey=0.0):
     HAIR["style"] = style
     HAIR["grey"] = float(grey)
 
+# The back of Saud's quiff, 2026-12-30 ("fix suad hair from behind"). His
+# fade took the back of the head with the sides -- 80 % skin from 1.735 down,
+# and nothing at all below the hairline plane, 1.718 at the nape -- so from
+# behind he was a dark patch on a bare head. The back is a low taper: full
+# hair down from the crown, thinning to a soft neckline by the ears' lobes.
+NAPE_Z = (1.648, 1.662, 1.680, 1.702, 1.726, 1.772)   # heights up the back
+NAPE_D = (0.00, 0.34, 0.60, 0.74, 0.86, 1.00)         # the hair's share there
+NAPE_DOTS = 0.094    # the mean of the dots below, so they speckle and do not darken
+
+def quiff_back(P):
+    """(back, cover) at P: how far round to the back of the head it is (0 at
+    the ears' sides and forward), and the share of hair over skin on the back
+    at its height, speckled like clipped hair. One function for the hair
+    material's paint and for the skin under it, so the two meet."""
+    n = P - HEAD_C
+    n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    back = ramp(n[:, 1], 0.02, 0.80)     # wide: the faded sides into the back
+    # the neckline ragged, and a little higher toward its corners
+    z = (P[:, 2] + 0.006 * (fbm(P, 170.0, 2, 83.0) - 0.5)
+         - 0.008 * ramp(np.abs(P[:, 0]), 0.025, 0.060))
+    d = np.interp(z, NAPE_Z, NAPE_D)
+    dots = follicles(P, cell=0.0011, radius=0.00042, seed=91.0)
+    return back, np.clip(d + 0.55 * (dots - NAPE_DOTS) * 4.0 * d * (1.0 - d), 0.0, 1.0)
+
+def quiff_nape(P):
+    """The hair painted on the SKIN at the back of his head, 0..1: the taper
+    running on below the hair material, which ends at the hairline plane. Not
+    on the ears, which stand off the skull."""
+    back, cover = quiff_back(P)
+    # an ear is what stands proud of the skull's loft: more than 1.5-3.5 mm
+    # out from it, under the ear's top
+    zs = [r[0] for r in A.HEAD_ROWS]
+    cy, rx, ry = (np.interp(P[:, 2], zs, [r[i] for r in A.HEAD_ROWS]) for i in (1, 2, 3))
+    skull = rx * np.sqrt(np.clip(1.0 - ((P[:, 1] - cy) / ry) ** 2, 0.0, 1.0))
+    ear = (ramp(np.abs(P[:, 0]) - skull, 0.0015, 0.0035) * ramp(P[:, 1], 0.064, 0.056)
+           * ramp(P[:, 2], 1.705, 1.695))
+    return back * cover * (1.0 - ear)
+
+def quiff_short(P):
+    """0..1: the part of the quiff at P that is clipped short -- the back,
+    under the crown. No strands or clumps there, and matt."""
+    return quiff_back(P)[0] * ramp(P[:, 2], 1.776, 1.746)
+
 def hair_fade(P):
     """How much skin shows through the hair at P, 0..1 -- the fade. One
     formula for the hair material's own paint and for the hairline band
@@ -820,8 +863,11 @@ def hair_fade(P):
         return 0.45 * crop
     if style == "quiff":
         # 2026-09-26: a faded quiff -- the sides taken lower, so the length
-        # on top reads against them (0.55 * crop before, the same as a crop)
-        return 0.80 * sides * ramp(z, 1.772, 1.735)
+        # on top reads against them (0.55 * crop before, the same as a crop).
+        # 2026-12-30: the sides only; the back is a taper (quiff_back).
+        side = 0.80 * ramp(np.abs(Qn[:, 0]), 0.50, 0.80) * ramp(z, 1.772, 1.735)
+        back, cover = quiff_back(P)
+        return side * (1.0 - back) + (1.0 - cover) * back
     return 0.55 * crop
 
 def hair_grey(P):

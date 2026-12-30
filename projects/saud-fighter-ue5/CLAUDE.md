@@ -7258,3 +7258,30 @@ import keeps the mesh's vertex colour.
 touched: 13 sabotage cases for the retired night colours and "grime under the
 floor". The material check fails on AL-SAQR's 9 unused maps (above).
 
+
+## Saud's hair from behind -- 2026-12-30
+
+Asked as "fix suad hair from behind". From behind -- the fight's usual view --
+his head was bare skin under a dark cap with a hard edge: the quiff's fade
+took the back with the sides (80 % skin from z 1.735 down), and nothing at all
+was painted below the hairline plane, 1.718 at the nape.
+
+The back is a low taper now (`face.quiff_back`): full hair from the crown,
+thinning through clipped dots to a soft neckline about 1.65, by the ears'
+lobes. It is painted on both materials -- the hair's and the skin below it
+(`face.quiff_nape`, off the ears) -- so the two meet, and it runs softly into
+the faded sides. Clipped hair has no strands or clumps and is matt
+(`face.quiff_short`). His face, forehead and the front half of the sides did
+not change.
+
+His hair material scatters light like his skin now (`pipeline.py`, and
+`rigs/Saud.blend` patched the same way): without that a darker line showed at
+the hairline. When the skin gets a Subsurface Profile in Unreal, the hair
+material needs the same one. Textures rebuilt: `T_Saud_Skin_{BaseColor,
+Roughness}` and `T_Saud_Hair_{BaseColor,Normal,Roughness}`. The mesh and the
+FBX did not change. A very faint line can still be seen from very close.
+
+**Not verified:** pictures are Blender previews; no engine has imported the
+maps. **Found, not fixed:** `build_saud.py` stops under NumPy 2.5 in
+`assembly.check_eye_open` (`float()` of a one-item array); it was run around
+it, the check itself unchanged.
