@@ -6394,7 +6394,7 @@ Don't re-discover them; don't fix them without being told to.
   AlHilal, AlTariqAlMasdud and AlHalqa still carry night colours under the day
   light; Monkey Island is still a night level; `build_map_scenes.render()`
   misses `import bpy` for the prologue; the map pictures in `Docs/renders` are
-  the old look; the souq's puddle reads as a flat pale shape in daylight.
+  the old look.
 
 - **The player's rage finisher did nothing -- fixed 2026-12-22.** It asked
   for a `Rage` attack row that has never existed; it throws `Special` now,
@@ -7226,3 +7226,35 @@ his hair and clothes) describes the man he replaced.
   code exists. His HP bar is the boss bar at the top of the screen, unchanged.
 - **Unused now:** `Content/Textures/Saqr/T_Saqr_{Hair,Shoe,Tee}_*` (9 maps).
   Left on disk.
+
+## The shirt's black specks, and the puddles -- 2026-12-30
+
+Asked as "fix suad shirt black specks and the puddle", seen in a new souq
+render.
+
+**The specks** were not the mesh or the light. A few faces run a little past
+the edge of their texture (his shirt 9, trousers 26, shoes 17, neck and arm
+skin 7). The texture repeats there, so those texels were read from its far
+side, where nothing was ever baked: black, and roughness 0. `finish.pad_wraps`
+now fills them from their own row at the edge, after every repaint in
+`hero/pipeline.py`, and the build stops if any is left (`wraps_left`). His
+eight colour and roughness maps were padded the same way -- only texels that
+were empty changed; the mesh and FBX did not. **The thug, the brawler,
+AL-WAHSH and ZAYOS have the same fault**; rebuilding a man now fills his.
+Not rebuilt: only Saud's was asked for.
+
+**The puddles** read as a flat brown patch: a 20-sided opaque slab that hid
+the flagstones. Each is now a lobed, uneven outline (`puddle_outline`, inside
+the same reach, so placement did not move) with a rim the water thins away
+over (vertex colour "Wet"), and the shipped material is water at 72 % over
+the stones (`Souq.wet_film`, casting no shadow), so their joints show through
+and the stalls are mirrored in it. Check 21 now measures the darkness seen
+through the water; a hard edge or a film too thin to see fails. In Unreal the
+set takes its own translucent `M_Puddle` (`Tools/look/surfaces.py`), and the
+import keeps the mesh's vertex colour.
+
+**Not verified:** pictures are Blender previews; no engine has built
+`M_Puddle` or imported the vertex colour. Silent before and after this, not
+touched: 13 sabotage cases for the retired night colours and "grime under the
+floor". The material check fails on AL-SAQR's 9 unused maps (above).
+

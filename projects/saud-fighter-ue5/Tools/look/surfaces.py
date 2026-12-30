@@ -61,6 +61,8 @@ MODELS = os.path.join(ROOT, "Content", "Models")
 GAME_TEXTURES = "/Game/Textures"
 SURFACE_DIR = "/Game/Materials/Surface"
 SURFACE = SURFACE_DIR + "/M_Surface"
+WATER = SURFACE_DIR + "/M_Puddle"        # the puddles' own, translucent
+WATER_SET = "Souq_Puddle"
 
 # what each kind of map is: how it was written (srgb), how Unreal stores it,
 # which sampler reads it, and the M_Surface parameter it fills (None: imported
@@ -107,6 +109,7 @@ def constants():
         "Souq_Iron": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
         "Souq_Ember": dict(metallic=0.0, emissive=tuple(c * B.EMBER["strength"] for c in B.EMBER["emission"])),
         "Souq_Glass": dict(metallic=0.0, emissive=tuple(c * 3.0 for c in lantern)),
+        "Souq_Puddle": dict(metallic=0.0, emissive=(0.0, 0.0, 0.0), film=B.PUDDLE["film"]),
         # the city's (Tools/blender/build_city.py, 2026-10-03): its metal,
         # its glass, its lit windows and its floodlights
         "City_Steel": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
@@ -233,6 +236,42 @@ BITES = {
 
 
 # ------------------------------------------------------------------ editor
+def _water(film, first):
+    """Inside the editor: M_Puddle, the street's standing water -- the set's
+    maps, translucent, its opacity the mesh's vertex alpha times `film`
+    (build_souq's PUDDLE), so the flagstones show through and the edge thins
+    to nothing; lit per pixel, so it reflects. Read-reviewed, not run."""
+    import unreal  # noqa: E402
+    EAL = unreal.EditorAssetLibrary
+    MEL = unreal.MaterialEditingLibrary
+    if EAL.does_asset_exist(WATER):
+        return unreal.load_asset(WATER)
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        "M_Puddle", SURFACE_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    y = 0
+    for role, out, prop in (("BaseColor", "RGB", unreal.MaterialProperty.MP_BASE_COLOR),
+                            ("Normal", "RGB", unreal.MaterialProperty.MP_NORMAL),
+                            ("Roughness", "R", unreal.MaterialProperty.MP_ROUGHNESS)):
+        e = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, y)
+        e.set_editor_property("parameter_name", role)
+        e.set_editor_property("sampler_type", getattr(unreal.MaterialSamplerType, ROLES[role]["sampler"]))
+        e.set_editor_property("texture", first(role))
+        MEL.connect_material_property(e, out, prop)
+        y += 260
+    wet = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -600, y)
+    k = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -600, y + 200)
+    k.set_editor_property("parameter_name", "Film"); k.set_editor_property("default_value", film)
+    mul = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -300, y)
+    MEL.connect_material_expressions(wet, "A", mul, "A")
+    MEL.connect_material_expressions(k, "", mul, "B")
+    MEL.connect_material_property(mul, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    return m
+
+
 def build():
     """Inside the editor: import and set every texture, build M_Surface and
     an instance per set, and put them on every mesh slot that names a set.
@@ -310,7 +349,11 @@ def build():
         path = "%s/MI_%s" % (SURFACE_DIR, s)
         mi = unreal.load_asset(path) if EAL.does_asset_exist(path) else AT.create_asset(
             "MI_" + s, SURFACE_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        MEL.set_material_instance_parent(mi, surface)
+        # water is not a surface of the street but a film over it
+        parent = surface
+        if s == WATER_SET:
+            parent = _water(consts[s]["film"], lambda role: tex[(s, role)])
+        MEL.set_material_instance_parent(mi, parent)
         for role in roles:
             if ROLES[role]["param"] and (s, role) in tex:
                 MEL.set_material_instance_texture_parameter_value(mi, ROLES[role]["param"], tex[(s, role)])

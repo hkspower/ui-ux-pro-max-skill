@@ -1090,6 +1090,102 @@ def _dilate(a, cov, rounds=3):
     return out
 
 
+def _past_edge(me, size, slot=None):
+    """The texels each triangle reaches past the edge of a `size` texture,
+    with 2 more round it for the filter: (X, Y) in unwrapped coordinates."""
+    W, H = size
+    me.calc_loop_triangles()
+    uv = np.empty(len(me.uv_layers.active.data) * 2, dtype=np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2).astype(np.float64)
+    out = []
+    for t in me.loop_triangles:
+        if slot is not None and t.material_index != slot:
+            continue
+        P = uv[list(t.loops)] * (W, H)
+        if P.min() >= 0 and P[:, 0].max() <= W and P[:, 1].max() <= H:
+            continue
+        x0, y0 = np.floor(P.min(0)).astype(int) - 2
+        x1, y1 = np.ceil(P.max(0)).astype(int) + 2
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        d = (P[1, 1] - P[2, 1]) * (P[0, 0] - P[2, 0]) + (P[2, 0] - P[1, 0]) * (P[0, 1] - P[2, 1])
+        if abs(d) < 1e-9:
+            continue
+        l0 = ((P[1, 1] - P[2, 1]) * (xs - P[2, 0]) + (P[2, 0] - P[1, 0]) * (ys - P[2, 1])) / d
+        l1 = ((P[2, 1] - P[0, 1]) * (xs - P[2, 0]) + (P[0, 0] - P[2, 0]) * (ys - P[2, 1])) / d
+        inside = (l0 >= 0) & (l1 >= 0) & (l0 + l1 <= 1)
+        near = inside.copy()
+        for _ in range(2):
+            n = near.copy()
+            n[1:] |= near[:-1]; n[:-1] |= near[1:]; n[:, 1:] |= near[:, :-1]; n[:, :-1] |= near[:, 1:]
+            near = n
+        X, Y = np.floor(xs[near]).astype(int), np.floor(ys[near]).astype(int)
+        past = (X < 0) | (X >= W) | (Y < 0) | (Y >= H)
+        out.append(np.stack([X[past], Y[past]], 1))
+    return np.concatenate(out) if out else np.zeros((0, 2), dtype=int)
+
+
+def _empty(a):
+    return a[..., :3].max(axis=2) < 1.5 / 255.0
+
+
+def wraps_left(me, imgs, slot=None):
+    """Texels a chart reaches past the edge that are still empty, over the
+    colour and roughness maps. Anything but 0 shows as black on the mesh."""
+    left = 0
+    for key in ("albedo", "roughness"):
+        if key not in imgs:
+            continue
+        a = _img_array(imgs[key]); H, W = a.shape[:2]
+        q = _past_edge(me, (W, H), slot)
+        left += int(_empty(a)[q[:, 1] % H, q[:, 0] % W].sum())
+    return left
+
+
+def pad_wraps(me, imgs, slot=None, grow=8):
+    """A limb's unwrap can run a little past the texture's edge, and the
+    texture repeats there, so those texels are read from its far side --
+    where nothing was ever baked: black, and roughness 0. On Saud they were
+    five black nicks down the back of his shirt and one in his neck, in
+    every light. Each takes the value of its own row (or column) at the edge
+    it ran over, and that is grown `grow` texels into the empty space round
+    it for the mip levels. Only texels the bake left empty change. Returns
+    how many were filled."""
+    filled = 0
+    for key in ("albedo", "roughness"):
+        if key not in imgs:
+            continue
+        a = _img_array(imgs[key]); H, W = a.shape[:2]
+        q = _past_edge(me, (W, H), slot)
+        if not len(q):
+            continue
+        empty = _empty(a)
+        X, Y = q[:, 0], q[:, 1]
+        sx, sy = np.clip(X, 0, W - 1), np.clip(Y, 0, H - 1)
+        stepx = np.where(X < 0, 1, np.where(X >= W, -1, 0))
+        stepy = np.where(Y < 0, 1, np.where(Y >= H, -1, 0))
+        for _ in range(max(W, H) // 8):        # in from the edge to the first painted texel
+            bare = empty[sy, sx]
+            if not bare.any():
+                break
+            sx = np.where(bare, np.clip(sx + stepx, 0, W - 1), sx)
+            sy = np.where(bare, np.clip(sy + stepy, 0, H - 1), sy)
+        tx, ty = X % W, Y % H
+        use = empty[ty, tx] & ~empty[sy, sx]
+        done = np.zeros(empty.shape, dtype=bool)
+        a[ty[use], tx[use]] = a[sy[use], sx[use]]
+        done[ty[use], tx[use]] = True
+        for _ in range(grow):
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                new = np.roll(done, (dy, dx), (0, 1)) & empty & ~done
+                a[new] = np.roll(a, (dy, dx), (0, 1))[new]
+                done |= new
+        if done.any():
+            _img_write(imgs[key], a)
+        filled += int(done.sum())
+    return filled
+
+
 def apply_relief(imgs, pos, cov, rel, on, size):
     """A relief (metres, + proud) over the texels `cov` of a chart into the
     normal map, on top of what the bake put there, where `on` > 0. Returns

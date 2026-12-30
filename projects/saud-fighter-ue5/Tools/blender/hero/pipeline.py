@@ -1007,6 +1007,11 @@ def build_fighter(spec, argv=None):
             # roughness are per texel (face.hair_strands); it had only the
             # vertex paint the bake carried, 3 mm between vertices.
             stamp("repainted %d %s texels" % (F.repaint_kit(obj, key, baked[key], size, pal, jl), key))
+        # a chart run past its texture's edge is read from the far side,
+        # where nothing was baked: fill it there, after every repaint
+        charts = [obj] + (soles if key == "shoe" else [])
+        stamp("filled %d %s texels past the texture's edge" % (sum(F.pad_wraps(o.data, baked[key]) for o in charts), key))
+        assert not sum(F.wraps_left(o.data, baked[key]) for o in charts), "%s: a face reaches empty texels past its texture's edge (black on the mesh)" % key
         if obj not in (tee, pants) and obj not in eyes: bpy.data.objects.remove(obj, do_unlink=True)
         stamp("baked %s at %d" % (key, size))
     # bald: "hair" was never baked (no faces to bake), so the material

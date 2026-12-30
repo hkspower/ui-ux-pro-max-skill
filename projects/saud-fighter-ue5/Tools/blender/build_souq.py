@@ -478,8 +478,13 @@ MOON = dict(energy=1.2, colour=(0.854, 0.639, 0.817), angle=0.55, sky="#62384b",
 # keep their places, the rest are laid by this build's hash
 DRESS = dict(every_m=265.0 * PX / 100.0 / 0.70, jitter=0.30, fire_clear_m=2.5, gap_cm=20.0,
              kinds=(("crate", 0.35), ("crate_broken", 0.30), ("barrel", 0.35)), per_100m=(8.0, 14.0))
+# the water: a lobed edge (waves and a little jitter on `body`, never inside
+# `inlet` or past 1 + wobble), thinning away over its outer rings (radius,
+# wetness), and `film` of it over the flagstones, so their joints show through
 PUDDLE = dict(near_fire_m=(2.0, 6.0), every_m=22.0, r_cm=(40.0, 110.0), aspect=(0.5, 1.0), z_cm=0.3,
-              wobble=0.10, sides=20, darker=0.55, gloss=0.10)
+              wobble=0.10, sides=48, darker=0.55, gloss=0.10, film=0.72,
+              body=0.80, lobes=((1, 0.06), (2, 0.15), (4, 0.10), (7, 0.04)), jitter=0.010, inlet=0.55,
+              rings=((0.62, 1.0), (0.84, 0.8), (1.0, 0.0)))
 TATTER = dict(strips=7, cut=(0.0, 0.38), slit=0.01, tip=0.04)
 AWNING = dict(out=1.10, drop=0.35, tongues=9, tongue=(0.0, 0.30), tip=0.03, share=0.40, below_top=0.10,
               min_clear_cm=220.0, variant_h=380.0, clear_street_cm=30.0)
@@ -854,6 +859,21 @@ def _dress(P):
                             yaw=yaw + (hash01(seed + 4) - 0.5) * 30.0, t=at_s / total, dressing=True))
         ss += every; n += 1
     return out
+
+
+def puddle_outline():
+    """The water's edge at scale 1 (a metre across): lobes from a few waves
+    and a little jitter on hashed phases, never past the reach the placement
+    allows, 0.5 * (1 + wobble)."""
+    n = PUDDLE["sides"]; reach = 0.5 * (1.0 + PUDDLE["wobble"])
+    pts = []
+    for k in range(n):
+        a = 2.0 * math.pi * k / n
+        f = PUDDLE["body"] + sum(amp * math.sin(m * a + 2.0 * math.pi * hash01(9901 + m * 13)) for m, amp in PUDDLE["lobes"])
+        f += PUDDLE["jitter"] * (2.0 * hash01(9907 + k * 13) - 1.0)
+        r = reach * min(1.0, max(PUDDLE["inlet"], f))
+        pts.append((math.cos(a) * r, math.sin(a) * r))
+    return pts
 
 
 def _puddles(P):
@@ -1284,7 +1304,8 @@ def check(P, against_levels=True):
         assert abs(q["z"] - (STREET_Z_CM + PUDDLE["z_cm"])) < 1e-6, "a puddle is not on the flagstones' face"
         assert q["slot"] == "Wet", "a puddle is solid"
     flag = palette("M_Souq_Flagstone"); flag_y = (_luma(flag[0]) + _luma(flag[1])) * 0.5
-    assert _luma(tones("M_Souq_Puddle")["puddle"]) <= PUDDLE["darker"] * flag_y, "a puddle is as light as the street"
+    seen = PUDDLE["film"] * _luma(tones("M_Souq_Puddle")["puddle"]) + (1.0 - PUDDLE["film"]) * flag_y    # through the water
+    assert seen <= PUDDLE["darker"] * flag_y, "a puddle is as light as the street"
     assert ROUGH["puddle"] <= PUDDLE["gloss"] and ROUGH["flagstone"][0] >= 0.50, \
         "a puddle does not shine (roughness %.2f against the street's %.2f)" % (ROUGH["puddle"], ROUGH["flagstone"][0])
     # 22. an awning hangs over its own plot, clear of the street and a man's head
@@ -1641,6 +1662,7 @@ def bite(verbose=True):
     case("solid puddle", puddle_solid, "a puddle is solid")
     case("matte puddle", none, "does not shine", [(ROUGH, "puddle", 0.8)])
     case("light puddle", none, "as light as the street", [(G, "PUDDLE_TONE", 1.0)])
+    case("puddle too thin to see", none, "as light as the street", [(PUDDLE, "film", 0.3)])
     # 22. awnings
     def awning_low(P):
         b = min((b for b in P["blocks"] if b["kind"] == "stall" and P["meshes"][b["mesh"]]["h"] != AWNING["variant_h"]), key=lambda b: b["scale"][2])
@@ -1694,6 +1716,7 @@ def bite_meshes(verbose=True):
     run("banner wound in", {"banner_wound_in"}, "wound away from the street")
     run("awning wound up", {"awning_wound_up"}, "wound away from the street")
     run("banner 20 x 20", {"banner_budget"}, "over its 32 budget")
+    run("hard-edged puddle", (), "a puddle's edge is hard", tables=[(PUDDLE, "rings", ((0.62, 1.0), (1.0, 1.0)))])
     run("grime under the floor (baked)", (), "under the ink floor", bake=True, tables=[(globals(), "_toward", unclamped)])
     shutil.rmtree(out, ignore_errors=True)
     if verbose:
@@ -2158,6 +2181,8 @@ class Souq:
                 bb.inputs["Emission Strength"].default_value = bsdf.inputs["Emission Strength"].default_value
             baked.name = name          # the procedural one keeps its node tree under another name
             mat.name = name + "_procedural"
+            if name == "M_Souq_Puddle":
+                self.wet_film(baked)
             out[name] = baked
         bpy.data.objects.remove(tile, do_unlink=True)
         # every mesh built so far swaps to the baked material
@@ -2622,20 +2647,39 @@ class Souq:
         o = self._new(name, bm, [wood], uv_tile=TILE); self.kinds[name] = o; return o
 
     def build_puddle(self, name):
-        """Standing water: a 20-gon a metre across at scale 1, its edge
-        wobbled by this build's hash (PUDDLE wobble), flat, facing up."""
+        """Standing water a metre across at scale 1, flat, facing up: a lobed
+        outline (puddle_outline) and a rim the water thins away over, held as
+        vertex colour "Wet" (alpha 1 in the water, 0 at its edge)."""
         import bmesh
         wet = self.material("M_Souq_Puddle", "puddle")
         bm = bmesh.new()
-        n = PUDDLE["sides"]
-        c = bm.verts.new((0, 0, 0))
-        ring = []
-        for k in range(n):
-            a = 2.0 * math.pi * k / n; r = 0.5 * (1.0 + PUDDLE["wobble"] * (2.0 * hash01(9901 + k * 13) - 1.0))
-            ring.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, 0.0)))
-        for k in range(n):
-            f = bm.faces.new((c, ring[k], ring[(k + 1) % n])); f.material_index = 0
+        alpha = bm.loops.layers.float_color.new("Wet")
+        edge = puddle_outline(); n = len(edge)
+        centre = bm.verts.new((0, 0, 0)); wetness = {centre: 1.0}
+        rings = []
+        for frac, w in PUDDLE["rings"]:
+            ring = [bm.verts.new((x * frac, y * frac, 0.0)) for x, y in edge]
+            wetness.update((v, w) for v in ring); rings.append(ring)
+        faces = [(centre, rings[0][k], rings[0][(k + 1) % n]) for k in range(n)]
+        for a, b in zip(rings, rings[1:]):
+            for k in range(n):
+                j = (k + 1) % n
+                faces += [(a[k], b[k], b[j]), (a[k], b[j], a[j])]
+        for vs in faces:
+            f = bm.faces.new(vs); f.material_index = 0
+            for l in f.loops:
+                l[alpha] = (1.0, 1.0, 1.0, wetness[l.vert])
         o = self._new(name, bm, [wet]); self.kinds[name] = o; return o
+
+    def wet_film(self, mat):
+        """The puddle is water over the flagstones, not a slab on them: the
+        shipped material lets the street show through it, by PUDDLE film in
+        the water and nothing at all at its edge."""
+        nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
+        attr = nt.nodes.new("ShaderNodeVertexColor"); attr.layer_name = "Wet"
+        m = nt.nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; m.inputs[1].default_value = PUDDLE["film"]
+        nt.links.new(attr.outputs["Alpha"], m.inputs[0]); nt.links.new(m.outputs[0], bsdf.inputs["Alpha"])
+        bsdf.inputs["IOR"].default_value = 1.33          # water, not glass
 
     def build_kinds(self):
         P = self.P
@@ -2672,6 +2716,8 @@ class Souq:
                 o = src; bpy.context.scene.collection.objects.unlink(o); coll.objects.link(o)
             else:
                 o = bpy.data.objects.new("%s_%03d" % (r["mesh"], i), src.data); coll.objects.link(o)
+                if r["mesh"] == "SM_Souq_Puddle":
+                    o.visible_shadow = False    # water casts none; it would shade the stones seen through it
             o.location = (r["x"] / 100.0, r["y"] / 100.0, r["z"] / 100.0)
             o.rotation_euler = (0, 0, math.radians(r["yaw"])); o.scale = tuple(r["scale"])
             r["object"] = o.name; self.placed.append(o)
@@ -2682,6 +2728,27 @@ class Souq:
         return rows
 
     # --------------------------------------------------------------- export
+    def _gltf_wet(self):
+        """For the glTF export only: its exporter writes a vertex alpha only
+        when the material uses the vertex colour too, while the FBX one keeps
+        a texture only when it is wired straight in. So the water's colour is
+        multiplied by "Wet" (white, so nothing changes) and unwired after.
+        Returns the undo."""
+        mat = self.mats.get("M_Souq_Puddle")
+        nt = mat.node_tree if mat else None
+        attr = next((n for n in nt.nodes if n.type == "VERTEX_COLOR"), None) if nt else None
+        if attr is None:
+            return lambda: None
+        bsdf = nt.nodes["Principled BSDF"]; src = bsdf.inputs["Base Color"].links[0].from_socket
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"
+        pins = {i.identifier: i for i in mix.inputs}; pins["Factor_Float"].default_value = 1.0
+        nt.links.new(src, pins["A_Color"]); nt.links.new(attr.outputs["Color"], pins["B_Color"])
+        nt.links.new(next(o for o in mix.outputs if o.identifier == "Result_Color"), bsdf.inputs["Base Color"])
+
+        def undo():
+            nt.links.new(src, bsdf.inputs["Base Color"]); nt.nodes.remove(mix)
+        return undo
+
     def export_kind(self, name):
         """One kind's FBX, at the origin. Returns its path."""
         bpy = self.bpy
@@ -2725,8 +2792,10 @@ class Souq:
         bpy.ops.object.select_all(action="DESELECT")
         for o in self.placed: o.select_set(True)
         gltf = os.path.join(self.models, "SouqAlDawar.gltf")
+        unwire = self._gltf_wet()
         bpy.ops.export_scene.gltf(filepath=gltf, export_format="GLTF_SEPARATE", use_selection=True, export_yup=True,
                                   export_apply=False, export_keep_originals=True)
+        unwire()
         written["SouqAlDawar.gltf"] = os.path.getsize(gltf)
         # the manifest
         rows = instances(self.P)
@@ -2766,7 +2835,7 @@ class Souq:
         import bmesh
         budget = {"ground": 400, "street": 2000, "stall": 6000, "warehouse": 6000, "wall": 1500, "minaret": 4000, "banner": 32,
                   "gate": 200, "crate": 400, "barrel": 600, "awning": 64, "brazier": 600, "cresset": 400, "crate_broken": 500,
-                  "puddle": 40}
+                  "puddle": 260}
         report = {}
         for name, m in self.P["meshes"].items():
             o = self.kinds[name]; me = o.data
@@ -2787,6 +2856,17 @@ class Souq:
                 report_plinth = self._plinth_cover(name, me, mats)
             else:
                 report_plinth = None
+            if m["kind"] == "puddle":
+                wet = [0.0] * len(me.loops)
+                if "Wet" in me.color_attributes:
+                    wet = [d.color[3] for d in me.color_attributes["Wet"].data]
+                sides = {}
+                for p in me.polygons:
+                    for e in p.edge_keys:
+                        sides[e] = sides.get(e, 0) + 1
+                rim = {v for e, c in sides.items() if c == 1 for v in e}
+                hard = max([wet[i] for i, l in enumerate(me.loops) if l.vertex_index in rim], default=1.0)
+                assert hard <= 0.01 and max(wet) >= 0.99, "%s: a puddle's edge is hard (%.2f wet at the rim)" % (name, hard)
             if m["kind"] in ("banner", "awning"):
                 want = (0.0, -1.0, 0.0) if m["kind"] == "banner" else (0.0, -0.7071, -0.7071)
                 bad = sum(1 for p in me.polygons if p.normal.dot(want) <= 0.0)
@@ -3024,6 +3104,7 @@ def import_meshes(names):
         t.automated = True; t.save = True; t.replace_existing = True
         ui = unreal.FbxImportUI(); ui.import_mesh = True; ui.import_materials = True; ui.import_textures = True
         ui.import_as_skeletal = False; ui.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
+        ui.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
         t.options = ui; tasks.append(t)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
     # every texture set as its data was written and every slot on its
