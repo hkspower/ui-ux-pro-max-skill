@@ -339,7 +339,7 @@ def scar_strokes(P, strokes):
     return core, np.clip(puck - core, 0.0, 1.0)
 
 
-def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None):
+def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None, bare=False):
     """Colour and relief for points on the head.
 
     P        (N,3) positions, metres, in the build's frame
@@ -355,6 +355,8 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
     base_rgb (N,3) colour to start from, or None to start from `skin`
     out      a dict, or None: given one, shade() leaves the beard's own
              weight in out["beard"] (N,) for the roughness to read
+    bare     the skin alone, no hairline and no clipped hair: what shows
+             through the hair material (finish.kit_colour)
 
     returns  (rgb (N,3) linear, relief (N,) metres, on_face (N,) 0..1)
     """
@@ -429,23 +431,31 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
     darken(blob(P, EAR_X - 0.009, EAR_Z, 0.006, 0.026), 0.28)           # where the ear meets
 
     # ---- 4. the hairline, feathered -----------------------------------
-    hw = hairline_weight(P)
+    hw = np.zeros(len(P)) if bare else hairline_weight(P)
+    quiff = HAIR["style"] == "quiff"
     # his own hair colour, grey at the temples where he is going grey, in
     # the cut's strands and clumps -- the same ones the hair material
     # wears above the seam (hair_strands), so the two meet
     st_rel, st_shade, _st_rough = hair_strands(P)
-    w_h = (np.clip(hw, 0, 1) * on_face)[:, None]
-    col[:] = col * (1 - w_h) + hair_colour(P, hair) * st_shade[:, None] * w_h
     # the fade, the same one the hair material itself wears
     # (finish.kit_colour): the material boundary sits above the hairline on
     # the front and the sides (assembly.HAIR_MARGIN), so the band between
     # is this paint, and it must match the hair above it
-    over(hw * hair_fade(P), skin, 1.0)
+    if quiff:
+        # one coverage over this face's own colour, not over the flat skin,
+        # which drew a line where the band ran along the side of the head
+        w_h = (np.clip(hw, 0, 1) * (1.0 - hair_fade(P)) * on_face)[:, None]
+        col[:] = col * (1 - w_h) + hair_colour(P, hair) * (st_shade * hair_texture(P))[:, None] * w_h
+    else:
+        w_h = (np.clip(hw, 0, 1) * on_face)[:, None]
+        col[:] = col * (1 - w_h) + hair_colour(P, hair) * st_shade[:, None] * w_h
+        over(hw * hair_fade(P), skin, 1.0)
     # Not a 1 mm step of relief across the hairline any more: that, with
     # the shell's own step (assembly.HAIR_TAPER), was the pale rope across
     # every forehead. The hair's own strands, where there is hair.
-    rel += hw * st_rel
-    darken(hw * (1.0 - hw) * 4.0 * 0.10, 0.30)                          # a little shade at the edge
+    rel += hw * st_rel * (1.0 - quiff_short(P) if quiff else 1.0)
+    # a little shade at the edge -- the forehead's, not along his faded sides
+    darken(hw * (1.0 - hw) * 4.0 * 0.10 * (1.0 - quiff_temple(P) if quiff else 1.0), 0.30)
 
     # ---- 5. the brows: two of them ------------------------------------
     # They were one Gaussian a side with sigma 26 mm at x = +-31 mm, which
@@ -582,6 +592,8 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
         blotch = fbm(P, 90.0, 3, 41.0) - 0.5
         col[:] = np.clip(col * (1.0 + (0.20 * blotch + 0.10 * pore) * on_face)[:, None], 0.0, 1.0)
         rel += (0.00010 * pore + 0.00022 * blotch) * on_face
+        if not bare:
+            _quiff_over(P, fwd, on_face, col, hair, out)
         _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck)
         rel *= on_face
         return col, rel, on_face
@@ -659,6 +671,8 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
     blotch = fbm(P, 90.0, 3, 41.0) - 0.5
     col[:] = np.clip(col * (1.0 + (0.20 * blotch + 0.10 * pore) * on_face)[:, None], 0.0, 1.0)
     rel += (0.00010 * pore + 0.00022 * blotch) * on_face
+    if not bare:
+        _quiff_over(P, fwd, on_face, col, hair, out)
     _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck)
 
     rel *= on_face
@@ -732,6 +746,9 @@ def hairline_weight(P):
     # alone gave half-strength dots over the whole forehead wherever the
     # patchiness was 0 (the first fast build, speckled like freckles)
     stray = dots * ramp(prob - patch, 0.0, 0.08) * (prob > 0.0)
+    if HAIR["style"] == "quiff":
+        # not behind his temple line: the clipped side is painted there
+        stray = stray * (1.0 - quiff_temple(P))
     hw = np.maximum(core, 0.85 * stray)
     # a temple recession, which every young man has and a swim cap does not.
     # Bounded to the band under plane + 7.5 mm: the hair MATERIAL starts at
@@ -772,48 +789,95 @@ def set_hair(style, grey=0.0):
     HAIR["style"] = style
     HAIR["grey"] = float(grey)
 
-# The back of Saud's quiff, 2026-12-30 ("fix suad hair from behind"). His
-# fade took the back of the head with the sides -- 80 % skin from 1.735 down,
-# and nothing at all below the hairline plane, 1.718 at the nape -- so from
-# behind he was a dark patch on a bare head. The back is a low taper: full
-# hair down from the crown, thinning to a soft neckline by the ears' lobes.
+# The back and sides of Saud's quiff, 2026-12-30 ("fix suad hair from
+# behind", then "... from the side"). His fade took them 80 % to skin from
+# 1.735 down and nothing at all was painted below the hairline plane, so he
+# was a dark cap on a bare head. They are a clipped taper now: full hair from
+# the crown, thinning to a soft neckline by the ears' lobes behind, and to a
+# sideburn and a temple line at the sides.
 NAPE_Z = (1.648, 1.662, 1.680, 1.702, 1.726, 1.772)   # heights up the back
 NAPE_D = (0.00, 0.34, 0.60, 0.74, 0.86, 1.00)         # the hair's share there
+SIDE_Z = (1.655, 1.668, 1.690, 1.712, 1.735, 1.772)   # and up the sides
+SIDE_D = (0.00, 0.20, 0.42, 0.62, 0.78, 1.00)
+# the side hair's front edge, hair behind it: the sideburn before the ear,
+# the point of the temple over it, and the corner where it meets the
+# forehead's hairline
+TEMPLE_Z = (1.655, 1.672, 1.684, 1.696, 1.712, 1.735, 1.755, 1.770)
+TEMPLE_Y = (-0.016, -0.019, -0.025, -0.040, -0.050, -0.048, -0.056, -0.070)
 NAPE_DOTS = 0.094    # the mean of the dots below, so they speckle and do not darken
 
-def quiff_back(P):
-    """(back, cover) at P: how far round to the back of the head it is (0 at
-    the ears' sides and forward), and the share of hair over skin on the back
-    at its height, speckled like clipped hair. One function for the hair
-    material's paint and for the skin under it, so the two meet."""
+def _quiff_where(P):
+    """(back, side) at P, by the way the skull faces: how far round to the
+    back of the head, and how far onto its side. Under 1.72 everything that
+    is not the back is side."""
     n = P - HEAD_C
     n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-    back = ramp(n[:, 1], 0.02, 0.80)     # wide: the faded sides into the back
-    # the neckline ragged, and a little higher toward its corners
-    z = (P[:, 2] + 0.006 * (fbm(P, 170.0, 2, 83.0) - 0.5)
-         - 0.008 * ramp(np.abs(P[:, 0]), 0.025, 0.060))
-    d = np.interp(z, NAPE_Z, NAPE_D)
-    dots = follicles(P, cell=0.0011, radius=0.00042, seed=91.0)
-    return back, np.clip(d + 0.55 * (dots - NAPE_DOTS) * 4.0 * d * (1.0 - d), 0.0, 1.0)
+    back = ramp(n[:, 1], 0.02, 0.80)     # wide: the sides into the back
+    side = np.maximum(ramp(np.abs(n[:, 0]), 0.50, 0.80), ramp(P[:, 2], 1.745, 1.720))
+    return back, side
 
-def quiff_nape(P):
-    """The hair painted on the SKIN at the back of his head, 0..1: the taper
-    running on below the hair material, which ends at the hairline plane. Not
-    on the ears, which stand off the skull."""
-    back, cover = quiff_back(P)
-    # an ear is what stands proud of the skull's loft: more than 1.5-3.5 mm
+def quiff_cover(P):
+    """The share of hair over skin at P: 1 on top, clipped and speckled down
+    the back and sides. One function for the hair material's paint and for
+    the skin under it, so the two meet."""
+    back, side = _quiff_where(P)
+    ragged = 0.006 * (fbm(P, 170.0, 2, 83.0) - 0.5)
+    dots = follicles(P, cell=0.0011, radius=0.00042, seed=91.0)
+    def speckle(d):
+        return np.clip(d + 0.55 * (dots - NAPE_DOTS) * 4.0 * d * (1.0 - d), 0.0, 1.0)
+    # the neckline a little higher toward its corners
+    behind = speckle(np.interp(P[:, 2] + ragged - 0.008 * ramp(np.abs(P[:, 0]), 0.025, 0.060),
+                               NAPE_Z, NAPE_D))
+    beside = speckle(np.interp(P[:, 2] + ragged, SIDE_Z, SIDE_D))
+    return (1.0 - back) * (1.0 - side * (1.0 - beside)) + back * behind
+
+def quiff_temple(P):
+    """1 behind the side hair's front edge, 0 in front of it."""
+    edge = np.interp(P[:, 2], TEMPLE_Z, TEMPLE_Y) + 0.005 * (fbm(P, 220.0, 2, 37.0) - 0.5)
+    return ramp(P[:, 1] - edge, -0.0060, 0.0040)
+
+def quiff_skin(P):
+    """The clipped hair painted on the SKIN, 0..1: the taper running on below
+    the hair material, which ends at the hairline plane. Behind the temple
+    line, and not on the ears, which stand off the skull."""
+    # an ear is what stands proud of the skull's loft: more than 3.5-6 mm
     # out from it, under the ear's top
     zs = [r[0] for r in A.HEAD_ROWS]
     cy, rx, ry = (np.interp(P[:, 2], zs, [r[i] for r in A.HEAD_ROWS]) for i in (1, 2, 3))
     skull = rx * np.sqrt(np.clip(1.0 - ((P[:, 1] - cy) / ry) ** 2, 0.0, 1.0))
-    ear = (ramp(np.abs(P[:, 0]) - skull, 0.0015, 0.0035) * ramp(P[:, 1], 0.064, 0.056)
+    ear = (ramp(np.abs(P[:, 0]) - skull, 0.0035, 0.0060) * ramp(P[:, 1], 0.064, 0.056)
            * ramp(P[:, 2], 1.705, 1.695))
-    return back * cover * (1.0 - ear)
+    return quiff_cover(P) * quiff_temple(P) * (1.0 - ear)
 
 def quiff_short(P):
-    """0..1: the part of the quiff at P that is clipped short -- the back,
-    under the crown. No strands or clumps there, and matt."""
-    return quiff_back(P)[0] * ramp(P[:, 2], 1.776, 1.746)
+    """0..1: the part of the quiff at P that is clipped short -- the back and
+    the sides, under the crown. No strands or clumps there, and matt."""
+    return np.maximum(*_quiff_where(P)) * ramp(P[:, 2], 1.776, 1.746)
+
+def quiff_flat(P):
+    """Where the hair's shell is pulled back flush onto the skull: the
+    clipped back and sides, under the crown. Left standing, its lower edge
+    drew a line round his head (assembly.flatten_clipped)."""
+    n = P - HEAD_C
+    n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    round_him = np.maximum(ramp(n[:, 1], 0.02, 0.80), ramp(np.abs(n[:, 0]), 0.50, 0.80))
+    return round_him * ramp(P[:, 2], 1.778, 1.755)
+
+def _quiff_over(P, fwd, on_face, col, hair, out):
+    """quiff_skin laid over everything shade() painted, so no zone or crease
+    erases it -- on the back of the head too, where shade() paints nothing
+    else. Step 4 has already laid some of it above the hairline; this adds
+    only the rest."""
+    if HAIR["style"] != "quiff":
+        return
+    cover = quiff_skin(P)
+    done = np.clip(hairline_weight(P), 0.0, 1.0) * on_face
+    left = 1.0 - cover * done
+    w = np.where(left > 1e-6, cover * (1.0 - done) / np.maximum(left, 1e-6), 0.0)[:, None]
+    _rel, strands, _rough = hair_strands(P)
+    col[:] = col * (1 - w) + hair_colour(P, hair) * (hair_texture(P) * strands)[:, None] * w
+    if out is not None:
+        out["quiff"] = cover
 
 def hair_fade(P):
     """How much skin shows through the hair at P, 0..1 -- the fade. One
@@ -864,10 +928,8 @@ def hair_fade(P):
     if style == "quiff":
         # 2026-09-26: a faded quiff -- the sides taken lower, so the length
         # on top reads against them (0.55 * crop before, the same as a crop).
-        # 2026-12-30: the sides only; the back is a taper (quiff_back).
-        side = 0.80 * ramp(np.abs(Qn[:, 0]), 0.50, 0.80) * ramp(z, 1.772, 1.735)
-        back, cover = quiff_back(P)
-        return side * (1.0 - back) + (1.0 - cover) * back
+        # 2026-12-30: the back and sides are a clipped taper (quiff_cover).
+        return 1.0 - quiff_cover(P)
     return 0.55 * crop
 
 def hair_grey(P):

@@ -826,6 +826,13 @@ def build_fighter(spec, argv=None):
     # close over the globe and the fissure must still be open
     shown, leak = B.check_eye_open(body, eyes)
     stamp("eyes after decimation: globe over %.0f %% of the fissure, %.1f %% outside the lids" % (shown * 100, leak * 100))
+    if hair_style == "quiff":
+        # his clipped back and sides lie on the skull: the hair shell's
+        # lower edge there drew a line round his head ("from the side").
+        # After the collapse, so the rest of him comes out as it did.
+        for o in (body, hi["body"]):
+            moved, most = B.flatten_clipped(o, FA.quiff_flat, B.QUIFF_SHELL)
+            stamp("flattened %d clipped-hair vertices of %s, up to %.1f mm" % (moved, o.name, most * 1000))
     # every material the body carries still has faces to bake -- said here,
     # rather than as a bake that finds nothing ten minutes later
     left = {k: sum(1 for p in body.data.polygons if p.material_index == i) for k, i in slots.items()}

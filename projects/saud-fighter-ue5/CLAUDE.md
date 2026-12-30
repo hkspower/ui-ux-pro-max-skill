@@ -7285,3 +7285,31 @@ FBX did not change. A very faint line can still be seen from very close.
 maps. **Found, not fixed:** `build_saud.py` stops under NumPy 2.5 in
 `assembly.check_eye_open` (`float()` of a one-item array); it was run around
 it, the check itself unchanged.
+
+## Saud's hair from the side -- 2026-12-30
+
+Asked as "fix suad hair from the side". Side on he was a dark cap on a bare
+head: skin from the hairline down with a pale patch over the ear, a stepped
+edge, and a line round his head where the hair's shell ended.
+
+The sides are clipped hair now, like the back: full under the crown, thinning
+through dots to nothing by the ear's lobe (`face.SIDE_Z` / `SIDE_D`), with a
+temple line and a short sideburn (`face.TEMPLE_Z` / `TEMPLE_Y`), round the
+ear. Both materials paint it from one function, so they meet (`face.quiff_cover`;
+`quiff_skin` on the skin). It replaces `quiff_back` and `quiff_nape` from the
+section above.
+
+The line was geometry, not paint: the shell's lower edge, 4 mm over 12 mm.
+The clipped back and sides are pulled flush onto the skull after the collapse
+(`assembly.flatten_clipped`, weighted by `face.quiff_flat`), on the model and
+on the surface its maps are baked from. Only head vertices moved, up to 4 mm;
+skeleton, weights and triangle count are unchanged. That also removes the
+faint line from behind noted above.
+
+Changed: `T_Saud_{Skin,Hair}_{BaseColor,Normal,Roughness}`,
+`Saud.{fbx,gltf,bin}`, and `rigs/Saud.blend` (head positions and UVs only).
+
+**Not verified:** pictures are Blender previews; no engine has imported the
+maps or the model. **Seen, not changed:** the tip of one front lock still
+shows as a small dark point at the corner of the hairline, and there is a thin
+sliver behind the ear; both were there before.

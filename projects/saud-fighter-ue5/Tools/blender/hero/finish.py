@@ -688,13 +688,6 @@ def kit_colour(P, kind, pal, joints_l, base=None, parts=None, edge=None):
                 over(nw, nail)
                 if parts is not None:
                     parts["nail"] = np.maximum(parts.get("nail", np.zeros(n)), np.clip(nw, 0, 1))
-        if FA.HAIR["style"] == "quiff" and pal["hair"] is not None:
-            # the back of his quiff runs on down the skin below the hair
-            # material (face.quiff_nape), in the same colour and strands
-            nape = FA.quiff_nape(P)
-            over(nape, FA.hair_colour(P, hair) * (FA.hair_texture(P) * FA.hair_strands(P)[1])[:, None])
-            if parts is not None:
-                parts["nape"] = nape
     elif kind == "hair":
         # his colour (grey at the temples) in the cut's own texture, then
         # the fade -- skin showing through, face.hair_fade, shared with the
@@ -702,7 +695,15 @@ def kit_colour(P, kind, pal, joints_l, base=None, parts=None, edge=None):
         # and, since 2026-09-26, its strands and clumps (face.hair_strands)
         _rel, shade, _rough = FA.hair_strands(P)
         col[:] = FA.hair_colour(P, hair) * (FA.hair_texture(P) * shade)[:, None]
-        over(FA.hair_fade(P), skin)
+        under = skin
+        if FA.HAIR["style"] == "quiff":
+            # what shows through his clipped sides is his own face's skin,
+            # zone for zone, or the two materials meet in a line
+            grain = FA.body_grain(P, np.tile(np.asarray(pal["skin"], dtype=float), (len(P), 1)),
+                                  skin=pal["skin"], joints_l=joints_l)
+            under = FA.shade(P, skin, hair, pal["beard"], base_rgb=grain, beard_k=pal.get("beard_k", 1.0),
+                             scar=pal.get("scar", False), bare=True)[0]
+        over(FA.hair_fade(P), under)
         over(FA.hair_part(P), skin)
         kit[:] = 1.0
     elif kind == "shoe":
@@ -1275,7 +1276,8 @@ def repaint_head(obj, imgs, size, pal=None):
     # band where the head and the body have to meet.
     extra = {}
     rgb, rel, on = FA.shade(P, skin, hair, beard, base_rgb=lin[cov], beard_k=pal.get("beard_k", 1.0), scar=pal.get("scar", False), out=extra)
-    live = on > 0.002
+    # the clipped hair reaches the back of the head, where the face paints nothing
+    live = (on > 0.002) | (extra.get("quiff", np.zeros(len(P))) > 0.002)
     if not live.any():
         return 0, coherent
     buf = np.zeros(pos.shape); buf[cov] = rgb
@@ -1312,10 +1314,11 @@ def repaint_head(obj, imgs, size, pal=None):
              # glossy as the cheek above it
              + 0.12 * extra.get("beard", 0.0))
         r = np.clip(r, 0.18, 0.80)
-        if FA.HAIR["style"] == "quiff" and pal["hair"] is not None:
-            # behind the ears the face's roughness would shine through the
-            # clipped hair (face.quiff_nape, matt as in repaint_kit)
-            nw = FA.quiff_nape(P)
+        if "quiff" in extra:
+            # clipped hair is matt (face.quiff_skin); behind the face's reach
+            # the body's own roughness stays under it
+            nw = extra["quiff"]
+            r = np.where(on > 0.002, r, rough[..., 0][cov])
             r = r * (1 - nw) + 0.70 * nw
         if "nose_tape" in extra:
             # tape is paper, not skin
@@ -1533,9 +1536,8 @@ def repaint_kit(obj, kind, imgs, size, pal, joints_l, keep=None):
         tape_w = parts.get("tape", np.zeros(len(P))); nail_w = parts.get("nail", np.zeros(len(P)))
         r = r * (1 - tape_w) + 0.82 * tape_w
         r = r * (1 - nail_w) + 0.30 * nail_w
-        # dried blood on the tape, a scab: rough, dull (pipeline.KIT), and
-        # the clipped hair down the back of his head, matt (face.quiff_nape)
-        for k in ("blood", "scab", "nape"):
+        # dried blood on the tape, a scab: rough, dull (pipeline.KIT)
+        for k in ("blood", "scab"):
             w = parts.get(k, np.zeros(len(P)))
             r = r * (1 - w) + 0.70 * w
         rough = _img_array(imgs["roughness"])

@@ -592,6 +592,32 @@ def _taper_to_hairline(obj, d, width=HAIR_TAPER):
     obj.data.update()
     return obj
 
+def flatten_clipped(obj, weight, d):
+    """Take the hair's shell back off where a cut is clipped to the skull:
+    each vertex moves toward its ring's centre by what _taper_to_hairline
+    left of the shell there, times weight(P) (0..1, face.quiff_flat). Run
+    on the finished body and on the surface its maps are baked from.
+    Returns (vertices moved, the most any moved, metres)."""
+    import numpy as np
+    mw = obj.matrix_world; inv = mw.inverted()
+    P = np.array([mw @ v.co for v in obj.data.vertices])
+    w = weight(P)
+    moved, most = 0, 0.0
+    for i in np.nonzero((w > 0.0) & (P[:, 2] > min(HAIRLINE) - 0.02))[0]:
+        c = Vector(P[i])
+        k = min(1.0, max(0.0, (c.z - _hairline_z(c.y)) / HAIR_TAPER))
+        pull = d * k * k * (3.0 - 2.0 * k) * float(w[i])
+        cy = _skull_cy(c.z)
+        dx, dy = c.x, c.y - cy
+        r = math.hypot(dx, dy)
+        if pull <= 0.0 or r < 1e-6:
+            continue
+        s = max(0.0, (r - pull) / r)
+        obj.data.vertices[i].co = inv @ Vector((dx * s, cy + dy * s, c.z))
+        moved, most = moved + 1, max(most, pull)
+    obj.data.update()
+    return moved, most
+
 def hair_shell(d, taper=True, extra=None):
     """The hair as one volume over the skull: the skull's own surface
     (dense rings, see below) pushed out along its normals by d -- plus
@@ -902,6 +928,8 @@ def hair_parts(style="quiff"):
     # reads as a short crop with some length left on top.
     return [cap]
 
+QUIFF_SHELL = 0.0040    # the quiff's shell over the skull
+
 def _quiff():
     """Saud's quiff, rebuilt 2026-09-26. It was the crop's cap (an
     ellipsoid with a step at its cut: the pale rope across every face
@@ -920,7 +948,7 @@ def _quiff():
         f = front * top * mid
         # forward and a little up: over the brow, where there is room
         return Vector((0.0, -0.022 * f, 0.008 * f + 0.003 * _sm(z, 1.770, 1.790)))
-    parts = [hair_shell(0.0040, extra=length)]
+    parts = [hair_shell(QUIFF_SHELL, extra=length)]
     # the front edge broken into locks, lying forward over the brow
     n = 5
     for i in range(n):
