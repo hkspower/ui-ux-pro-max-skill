@@ -7118,24 +7118,78 @@ the old right knee.
 Asked as "improve game border render"; read as the pink light at Saud's edge
 when his rage is full, in this build. The men's plain outlines were measured and
 show no dark or light fringe. **No number of the fight changed.** The light was
-banded: outside him it was read on three rings, each drawing his outline again,
-and on his dark trousers its light on his own edge came in five flat stripes.
-In `Tools/look/real_fx.py`, shader and numpy mirror together:
+banded (outside him it was read on three rings, each drawing his outline again,
+and on his dark trousers its light on his own edge came in five flat stripes),
+and it stopped on a straight line beside a stretched leg. In
+`Tools/look/real_fx.py`, shader and numpy mirror together:
 
 - outside him, 48 reads on a golden-angle spiral, from 0.17 to 1.16 of the
-  reach, the far reads counting less (`AURA_SPAN`, `AURA_FAR`), for three rings
-  of sixteen: the same number of reads;
+  reach, the far reads counting less (`AURA_SPAN`, `AURA_FAR` 0.4), for three
+  rings of sixteen: the same number of reads;
 - on his edge, 24 reads spread over a disc, rising as a power of 1.4
-  (`EDGE_TAPS`, `EDGE_FALL`; `AURA_RIM_PX` 4.0), for two rings and a soft step;
-  a skill's light on his edge reads the same way (`RIM_PX` 3.5);
-- each octave of the flames' noise turned, so its squares do not line up;
-- `AURA_REACH` 1.75 to 1.92: the glow is 94 to 96 % of its old size.
+  (`EDGE_TAPS`, `EDGE_FALL`; `AURA_RIM` 0.35, `AURA_RIM_PX` 4.0), for two rings
+  and a soft step; a skill's light on his edge reads the same way (`RIM_PX` 3.5);
+- each octave of the flames' noise turned, so its squares do not line up (both
+  noises are made in `_flames()`, which the check reads);
+- `AURA_REACH` 1.75 to 1.92, with which the glow is as large as it was (within
+  4 %; its highest flames 9 % higher), and it lays as much light on him as before;
+- the box it is worked out in reaches 45 figure px past its base each side, not
+  20 (`AURA_PAD`), and the light dies away over the box's last 20 (`AURA_FADE`).
+  While the rage burns, up to about 28 % more pixels run the reads; the cost in
+  Unreal is not measured.
 
 The spiral's turn is written into the shader with ten figures: six put the far
-reads on the wrong pixel, which the mirror check caught. On a test figure the
-light on dark trousers takes 10 shades, not 5, and its biggest one-pixel step
-is 9.5 brightness steps, not 12.9; hard one-pixel jumps outside him fell from
-52 to 1. Three new checks, `ringed_rage`, `ringed_edge` and `square_noise`.
+reads on the wrong pixel, which the mirror check caught.
 
-**Checked:** `real_fx.py`, `--hlsl` (17 pictures), `--bite` (67 of 67),
+**Measured against the light as it was before this work, with the same bar for
+both.** Round Saud's own outline (six finisher moments, two strengths), one-pixel
+jumps outside him of more than 8 / 14 / 20 brightness steps (L*): 13,968 / 343 /
+56 before, 11,410 / 154 / 1 after; the biggest, 45.5 before, 20.0 after. On his
+dark trousers the light on his edge takes 10 shades, not 5, and its biggest step
+there is 8.0, not 12.9. On a flat test figure the single biggest jump beside him
+is a little larger, 21.0 from 19.1. A first version of this note said the hard
+jumps "fell from 52 to 1": each picture had been counted against its own biggest
+step, and the claim was wrong.
+
+Checks `ringed_rage` (a straight side, and round a small disc), `ringed_edge`,
+`square_noise`, `tilted_noise`, `spoked_rage`, `cut_box` and `tight_box`.
+**Checked:** `real_fx.py`, `--hlsl` (18 pictures), `--bite` (71 of 71),
 `anime_look.py`. **Not verified:** nothing compiled or run in Unreal.
+
+## The HUD, clearer -- 2026-12-30
+
+Asked as "improve game hud"; read as this build. Three designs, scored by two
+judges; the one called "clear" was built, with the better parts of the others.
+**No number of the fight changed**, and the menus draw exactly as before (84
+pages compared byte for byte). Measured over thirteen level frames, white and
+black, taking the worse of the two ways a see-through panel can be blended:
+
+| | before | after |
+|---|---|---|
+| STATUS and COMBO headings, at worst | 1.08 : 1 | 5.30 : 1 |
+| WARNING heading, at worst | 1.12 : 1 | 5.53 : 1 |
+| the name and the count, over white | 3.2 : 1 | 15.5 : 1 |
+| boss fights one on one with WARNING over Saud | 71 % | none |
+| of him, under it in the finisher (median) | 16 % | 2 % |
+| the windows, of a 16:9 screen (4:3) | 12.6 % (16.8) | 7.0 % (9.4) |
+
+- The panels are solid: a heading is 5.3 : 1 on the plum, and under 4.5 with
+  2 % of a white sky through it. The System's pop-ups share the window.
+- STATUS reads in the order he needs: health, the one thick bar; stamina, a
+  thin dimmer line; rage's five cells and, with HAWK FIST, "MP" and a pip a
+  burning punch, which the HUD did not show before.
+- A full rage is one solid amber block saying READY in dark letters, dimmed
+  while health is in danger; the name stays. In danger STATUS stands dark on a
+  solid vermilion cell.
+- COMBO is the count alone (HITS is gone), 172 x 148 for 280 x 206, three
+  digits drawn smaller, never over 999.
+- WARNING is one line 48 high, under the men's feet (it was 112 high).
+- `Tools/harness/behind.h` (new) holds each word to what is really behind it,
+  in `anime` and `system`.
+
+**Checked:** `anime`, `system`, `menu`, and their 313 sabotage lines: all
+caught but seven that were stale already (five no longer find their code, two
+name a check by an old message). `hud_preview.py`, `system_preview.py`.
+**Not verified:** nothing compiled or run in Unreal, and the engine draws its
+own Roboto where the previews draw DejaVu. **Seen, not changed:** a pop-up
+can still lie over heads in a close camera, as before.

@@ -5,9 +5,9 @@
  *
  *   hud_dump W H [key=value ...]
  *
- * keys: health ghost stamina rage ready kits combo since boss boss_health
- * boss_ghost enraged boss_since clock player, and street=X:Y:Fill:Ghost
- * (repeatable, screen px). Prints {"tris": [[x0,y0,r,g,b,a, x1,...,
+ * keys: health ghost stamina rage ready kits hawk mana punch combo since
+ * boss boss_health boss_ghost enraged boss_since clock player, and
+ * street=X:Y:Fill:Ghost (repeatable, screen px). Prints {"tris": [[x0,y0,r,g,b,a, x1,...,
  * group, part], ...], "texts": [...], "overflow": bool}. Colours are
  * linear, as the header holds them.
  */
@@ -49,6 +49,9 @@ int main(int argc, char** argv)
         else if (Is("rage")) S.Rage = F;
         else if (Is("ready")) S.bRageReady = F > 0.5f;
         else if (Is("kits")) S.Kits = std::atoi(V);
+        else if (Is("hawk")) S.bHawk = F > 0.5f;
+        else if (Is("mana")) S.Mana = F;
+        else if (Is("punch")) S.ManaPunch = F;
         else if (Is("combo")) S.Combo = std::atoi(V);
         else if (Is("since")) S.SinceCombo = F;
         else if (Is("boss")) S.bBoss = F > 0.5f;

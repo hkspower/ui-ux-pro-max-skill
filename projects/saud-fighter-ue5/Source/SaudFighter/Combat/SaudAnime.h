@@ -859,10 +859,13 @@ namespace SaudAnime
  *
  * The look, since 2026-10-03 (the System's style): every part is a window
  * -- a plum panel cut at two corners, a glowing edge, a heading strip,
- * cream corner marks -- STATUS, COMBO and WARNING; see "the layout" below. From
- * 2026-09-28 it was a dark seinen's page (an ink-wash sweep, leaning blood
- * slashes, a blood splat); from 2026-09-26 a dark fantasy's (translucent
- * plates in a bronze keyline); before that a manga page's.
+ * cream corner marks -- STATUS, COMBO and WARNING; see "the layout" below.
+ * Since 2026-12-23 they are a frame round the two men, not a page over
+ * them: about half as big, solid, so a heading reads over a day's sky, and
+ * a boss's on one line under the men's feet. From 2026-09-28 it was a dark
+ * seinen's page (an ink-wash sweep, leaning blood slashes, a blood splat);
+ * from 2026-09-26 a dark fantasy's (translucent plates in a bronze
+ * keyline); before that a manga page's.
  *
  * The whole picture is one pure function, Build(): it emits every triangle
  * (with a colour per vertex) and every text item, and SaudHUD.cpp only
@@ -892,14 +895,12 @@ namespace SaudHud
 	constexpr float Lean = 0.f;
 	constexpr float TextStroke = 3.f;           // the plum edge round every letter, page px: 2 screen px at 720 lines
 
-	constexpr float NameText = 38.f;            // page pixels, cap height class (36 until 2026-09-28, 46 until the System)
 	/** The combo count at rest, as a share of ComboText; it punches up from
 	    here. The HUD rasters it at this size and scales only the punch. */
 	constexpr float ComboRest = 0.8f;
-	constexpr float ComboText = 96.f;           // (112 in the splat, 104 before)
-	constexpr float BossNameText = 52.f;        // (56, 40)
-	constexpr float HitsText = 32.f;            // "HITS"
-	constexpr float TitleText = 30.f;           // a window's heading: STATUS, COMBO, WARNING
+	constexpr float ComboText = 96.f;           // page px: the count is about 48 high at rest, read from three metres
+	constexpr float BossNameText = 40.f;        // on the bar's own line, over its heading (52 on a line of its own)
+	constexpr float TitleText = 30.f;           // a window's heading and every word beside one: his name, READY, MP, a count
 	/** Nothing the player must read is smaller than this share of the
 	    screen's height: about 30 px at 1080, legible at three metres. */
 	constexpr float MinTextShare = 1.f / 36.f;
@@ -950,7 +951,7 @@ namespace SaudHud
 	{
 		constexpr FRgba Ink{0.0026f, 0.0016f, 0.0033f, 1.f};     // #09050B: aubergine black (the look's)
 		constexpr FRgba Bone{0.5923f, 0.5127f, 0.4169f, 1.f};    // #CABEAD, a parry's tone: warm cream (the look's)
-		constexpr FRgba Blood{0.4564f, 0.0070f, 0.0273f, 1.f};   // #B4142E, the wound (2.33:1 on the trough: no bar is drawn in it)
+		constexpr FRgba Blood{0.4564f, 0.0070f, 0.0273f, 1.f};   // #B4142E, the wound: in the trough of a health in danger (2.33:1 on it: no bar is drawn in it)
 		constexpr FRgba Ember{0.7094f, 0.1860f, 0.0725f, 1.f};   // #DB774C, a burning punch's tone: salmon (the look's)
 		constexpr FRgba Trough{0.0273f, 0.0110f, 0.0356f, 1.f};  // #2E1B35, every bar's trough: deep plum
 		constexpr FRgba Ash{0.5089f, 0.9301f, 0.6939f, 1.f};     // #BDF7D9, stamina: pale mint
@@ -1064,26 +1065,54 @@ namespace SaudHud
 	// glowing cerise edge, a heading strip -- the way a game's own system
 	// would talk to the man playing it. Page px, from the safe corner they
 	// hang off.
-	constexpr float PanelAlpha = 0.78f;
+	constexpr float PanelAlpha = 1.f;                   // solid: a heading is 5.3:1 on plum, and under 4.5 with 2 % of a white sky through it
 	constexpr float CutPx = 16.f;                       // the panel's two cut corners
 	constexpr float EdgePx = 2.f;                       // its glowing edge
 	constexpr float GlowPx = 10.f;                      // ...and the glow fading out from it
 	constexpr float GlowAlpha = 0.45f;
 	constexpr float HeadH = 40.f;                       // the heading strip
-	constexpr float HeadAlpha = 0.18f;                  // its tint of the edge's colour
 	constexpr float BracketPx = 26.f, BracketW = 3.f;   // the corner marks outside the uncut corners
 	constexpr float PadPx = 22.f;
-	constexpr float PlayerW = 620.f, PlayerH = 134.f;   // STATUS: his name, rage, stamina, health
-	/** The repair kits he carries, at the right of STATUS's heading: a cross
-	    this wide, its bars this thick, the count KitTextGap right of it. */
-	constexpr float KitCross = 24.f, KitBar = 8.f, KitTextGap = 14.f;
 	/** Every window stands this far in from the safe lines, so its glow and
 	    corner marks end on them, not past them. */
 	constexpr float WindowInset = EdgePx + GlowPx;
-	constexpr float ComboW = 280.f, ComboH = 206.f;     // COMBO: the count
-	constexpr float ComboFromRight = 172.f;             // the window's centre, in from the right safe line
-	constexpr float ComboDown = 300.f;                  // ...and down from the top one
-	constexpr float BossW = 1080.f, BossH = 112.f;      // WARNING: a boss, bottom on the safe line
+
+	// STATUS, top left. Down it, in the order he needs them: health, the one
+	// thick bar; stamina, a thin line; then rage's five cells and, once he
+	// carries HAWK FIST, a pip for each burning punch. About 7 page px of bare
+	// plum between any two bars' frames.
+	constexpr float PlayerW = 500.f, PlayerH = 137.f;   // its glow ends a page px above the fight's box, which starts at 216 of the 1080
+	constexpr float DividerAt = 152.f;                  // a hairline parts STATUS, 115 wide, from his name
+	constexpr float NameFrom = 168.f;
+	constexpr float HealthDown = 50.f, HealthH = 28.f;
+	constexpr float StaminaDown = 89.f, StaminaH = 8.f;
+	constexpr float StaminaAlpha = 0.6f;                // Ash is the lightest colour here: at full strength this thin line outshone his health
+	constexpr float CellsDown = 107.f, CellsH = 22.f;   // rage at the left, MP at the right: one line, one height
+	constexpr float RageCellW = 26.f, RageGap = 12.f;   // 8 clear between two cells' frames: five cells at a glance
+	constexpr float ManaFrom = 194.f;                   // "MP", in from the first cell: a place of its own
+	constexpr float ManaWordW = 56.f;                   // ...and its gap, before the first pip
+	constexpr float PipMaxW = 28.f, PipGap = 9.f;       // a pip a burning punch: they share the room to the bars' end, this wide at most
+	constexpr float PipFourGap = 6.f;                   // that much more after the fourth: an eye takes in four, not eight
+	constexpr int MaxPips = 8;                          // the top level's 116 MP, at 14 a punch
+	constexpr float ReadyCut = 8.f;                     // the full rage's block: its two cut corners
+	constexpr float ReadyDim = 0.75f;                   // ...and its weight while health is in danger, so health is still found first
+	/** The repair kits he carries, at the right of STATUS's heading: a cross
+	    this wide, its bars this thick, the count KitTextGap right of it. */
+	constexpr float KitCross = 24.f, KitBar = 8.f, KitTextGap = 14.f;
+
+	// COMBO, against the right safe line: two digits with room to spare at
+	// their punch.
+	constexpr float ComboW = 172.f, ComboH = 148.f;
+	constexpr float ComboDown = 178.f;                  // its top, down from STATUS's: under the band the System speaks in
+	constexpr float ComboThree = 0.73f;                 // three digits are drawn this much smaller, to stay inside
+
+	// WARNING: a boss, along the bottom safe line. One line tall, his heading
+	// in a tab at its left: his shoes come down to 953 of the 1080 lines one
+	// on one (SaudCamera.h), and its glow starts at 954.
+	constexpr float BossW = 1080.f, BossH = 48.f;
+	constexpr float BossTabW = 188.f;                   // WARNING is 144 wide, PadPx each side
+	constexpr float BossNameFrom = 206.f;               // his name, just right of the tab
+	constexpr float BossBarFrom = 472.f, BossBarH = 32.f;   // clear of the longest name, SILVERBACK, 245 wide
 	constexpr float BannerRevealSeconds = 0.40f;        // the window wipes open when he is first seen...
 	constexpr float BannerCutInSeconds = 0.20f;         // ...and his name and its heading cut in here
 	constexpr float EnemyBarW = 124.f, EnemyBarH = 10.f;   // over a street man
@@ -1092,9 +1121,14 @@ namespace SaudHud
 	    danger and pulses (the blood drips until the System). */
 	constexpr float DangerBelow = 0.30f;
 	constexpr float DangerPulseHz = 1.6f;
-	/** The full rage pulses its cells this fast, toward cream. */
+	/** ...and what is gone of his health takes this much of Blood, a dark
+	    red: with a sliver left, stamina and rage outshone the bar just when
+	    he needs it. Past 0.2 the sliver is under 3:1 on it. */
+	constexpr float DangerTrough = 0.16f;
+	/** The full rage's frame beats this fast. */
 	constexpr float RagePulseHz = 1.4f;
 	// shared with the menus (Combat/SaudMenu.h) until they take the System too
+	constexpr float HeadAlpha = 0.18f;                  // their strip's tint of the edge's colour (this HUD's is solid plum, see Window)
 	constexpr float TearPx = 7.f;
 	constexpr float PitchPx = 14.f;
 	constexpr float SlashLean = 1.0f;
@@ -1105,11 +1139,11 @@ namespace SaudHud
 		FRect Player;
 		FPoint PlayerTitle, Name;
 		FPoint Kits;                                    // the carried repair kits: the cross's centre
+		FRect Health, Stamina;
 		FRect Rage[RageBlocks];
-		FRect Stamina;
-		FRect Health;
+		FRect Pips;                                     // the room for MP's pips, after its word
 		FRect Combo;
-		FPoint ComboTitle, Count;
+		FPoint ComboTitle, Count;                       // the count's is its middle: it punches about it
 		FRect Boss;
 		FPoint BossTitle, BossName;
 		FRect BossBar;
@@ -1120,30 +1154,62 @@ namespace SaudHud
 	{
 		FLayout L;
 		const float X = P.Left() + P.Px(WindowInset), Y = P.Top() + P.Px(WindowInset);
-		const float Pad = P.Px(PadPx), Head = P.Px(HeadH);
+		const float Pad = P.Px(PadPx), Inner = P.Px(PlayerW) - 2.f * Pad;
+		const float InHead = 0.5f * P.Px(HeadH - TitleText);        // a heading's words, down from its strip's top
 		L.Player = {X, Y, P.Px(PlayerW), P.Px(PlayerH)};
-		L.PlayerTitle = {X + Pad, Y + 0.5f * (Head - P.Px(TitleText))};
-		L.Name = {X + Pad, Y + Head + P.Px(6.f)};
-		L.Kits = {X + P.Px(PlayerW) - Pad - P.Px(KitTextGap + KitCross), Y + 0.5f * Head};
+		L.PlayerTitle = {X + Pad, Y + InHead};
+		L.Name = {X + P.Px(NameFrom), Y + InHead};
+		L.Kits = {X + P.Px(PlayerW) - Pad - P.Px(KitTextGap + KitCross), Y + 0.5f * P.Px(HeadH)};
+		L.Health = {X + Pad, Y + P.Px(HealthDown), Inner, P.Px(HealthH)};
+		L.Stamina = {X + Pad, Y + P.Px(StaminaDown), Inner, P.Px(StaminaH)};
 		for (int i = 0; i < RageBlocks; ++i)
 		{
-			L.Rage[i] = {X + P.Px(300.f + 58.f * static_cast<float>(i)), Y + Head + P.Px(18.f), P.Px(48.f), P.Px(16.f)};
+			L.Rage[i] = {X + Pad + P.Px((RageCellW + RageGap) * static_cast<float>(i)), Y + P.Px(CellsDown), P.Px(RageCellW), P.Px(CellsH)};
 		}
-		L.Stamina = {X + Pad, Y + P.Px(88.f), P.Px(420.f), P.Px(10.f)};
-		L.Health = {X + Pad, Y + P.Px(102.f), P.Px(PlayerW) - 2.f * Pad, P.Px(22.f)};
-		const float CW = P.Px(ComboW), CH = P.Px(ComboH);
-		const float CX = P.Right() - P.Px(ComboFromRight), CY = Y + P.Px(ComboDown);
-		L.Combo = {CX - 0.5f * CW, CY - 0.5f * CH, CW, CH};
-		L.ComboTitle = {CX, L.Combo.Y + 0.5f * (Head - P.Px(TitleText))};
-		L.Count = {CX, L.Combo.Y + Head + 0.5f * (CH - Head - P.Px(HitsText) - P.Px(10.f))};
-		const float BW = P.Px(BossW), BH = P.Px(BossH);
-		L.Boss = {0.5f * P.ScreenW - 0.5f * BW, P.Bottom() - P.Px(WindowInset) - BH, BW, BH};
-		L.BossTitle = {L.Boss.X + Pad, L.Boss.Y + 0.5f * (Head - P.Px(TitleText))};
-		L.BossName = {L.Boss.X + Pad, L.Boss.Y + Head + 0.5f * (BH - Head - P.Px(BossNameText))};
-		L.BossBar = {L.Boss.X + P.Px(360.f), L.Boss.Y + Head + 0.5f * (BH - Head - P.Px(22.f)), BW - P.Px(360.f) - Pad, P.Px(22.f)};
+		const float First = L.Rage[0].X + P.Px(ManaFrom + ManaWordW);
+		L.Pips = {First, L.Rage[0].Y, L.Health.X + L.Health.W - First, P.Px(CellsH)};
+		L.Combo = {P.Right() - P.Px(WindowInset + ComboW), Y + P.Px(ComboDown), P.Px(ComboW), P.Px(ComboH)};
+		const float CX = L.Combo.X + 0.5f * L.Combo.W;
+		L.ComboTitle = {CX, L.Combo.Y + InHead};
+		L.Count = {CX, L.Combo.Y + 0.5f * P.Px(HeadH + ComboH)};
+		L.Boss = {0.5f * P.ScreenW - 0.5f * P.Px(BossW), P.Bottom() - P.Px(WindowInset + BossH), P.Px(BossW), P.Px(BossH)};
+		const float Line = L.Boss.Y + 0.5f * L.Boss.H;               // everything in it stands on one line
+		L.BossTitle = {L.Boss.X + Pad, Line - 0.5f * P.Px(TitleText)};
+		L.BossName = {L.Boss.X + P.Px(BossNameFrom), Line - 0.5f * P.Px(BossNameText)};
+		L.BossBar = {L.Boss.X + P.Px(BossBarFrom), Line - 0.5f * P.Px(BossBarH), P.Px(BossW - BossBarFrom) - Pad, P.Px(BossBarH)};
 		L.EnemyBarW = P.Px(EnemyBarW);
 		L.EnemyBarH = P.Px(EnemyBarH);
 		return L;
+	}
+
+	/** How many whole burning punches a share of his MP is: the ones he can
+	    throw (SaudFire::Lit), so no pip promises a punch that would be cold. */
+	inline int Punches(float Mana, float ManaPunch)
+	{
+		const int N = ManaPunch > 0.f ? static_cast<int>(Mana / ManaPunch + 1e-4f) : 0;   // the hair over is float's own
+		return N < MaxPips ? N : MaxPips;
+	}
+
+	/** A pip's width, page px, when he can hold Most: they share the room
+	    from the word to the bars' end, and are never wider than PipMaxW. */
+	inline float PipWide(int Most)
+	{
+		const float Room = PlayerW - 2.f * PadPx - ManaFrom - ManaWordW;
+		const int N = Most > 0 ? Most : 1;
+		const float W = (Room - PipGap * static_cast<float>(N - 1) - PipFourGap * static_cast<float>((N - 1) / 4)) / static_cast<float>(N);
+		return W < PipMaxW ? W : PipMaxW;
+	}
+
+	/** Where pip i of Most starts, page px right of the first. */
+	inline float PipAt(int Most, int i)
+	{
+		return (PipWide(Most) + PipGap) * static_cast<float>(i) + PipFourGap * static_cast<float>(i / 4);
+	}
+
+	/** Pip i of the Most he can hold: on rage's line, as high as its cells. */
+	inline FRect PipRect(const FPage& P, const FLayout& L, int Most, int i)
+	{
+		return {L.Pips.X + P.Px(PipAt(Most, i)), L.Pips.Y, P.Px(PipWide(Most)), L.Pips.H};
 	}
 
 	inline void LeanQuad(const FRect& R, float Fill, float LeanShare, FPoint Out[4])
@@ -1237,12 +1303,13 @@ namespace SaudHud
 	    it (the backing for coverage, the rim, the drips, the fill). */
 	enum class EHudPart : unsigned char
 	{
-		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill, Kit
+		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill, Kit,
+		Cell            // STATUS's own cell: the hairline that closes it, and its fill in danger
 	};
 	/** Which string a text item is: SaudHUD.cpp has the strings (the name,
-	    the count, "HITS", the boss's DisplayName, a window's heading by
-	    ETitle); none is invented here. */
-	enum class EHudText : unsigned char { Name, Count, Hits, BossName, Title, Kits };
+	    the count, the boss's DisplayName, a window's heading by ETitle, READY
+	    and MP, the browser game's own words); none is invented here. */
+	enum class EHudText : unsigned char { Name, Count, BossName, Title, Kits, Ready, Mana };
 	/** A window's heading, by Value of an EHudText::Title. */
 	enum class ETitle : unsigned char { Status, Combo, Warning };
 
@@ -1341,6 +1408,9 @@ namespace SaudHud
 		float Health = 1.f, Ghost = 1.f, Stamina = 1.f, Rage = 0.f;
 		bool bRageReady = false;
 		int Kits = 0;                      // repair kits carried; none draws nothing
+		bool bHawk = false;                // he carries HAWK FIST: only then does MP mean anything
+		float Mana = 1.f;                  // MP, a share of the most he can hold
+		float ManaPunch = 0.35f;           // what one burning punch costs, the same share (SaudFire::ManaCost / his max MP)
 		int Combo = 0;
 		float SinceCombo = 1000.f;         // seconds since the count last went up
 		bool bBoss = false;
@@ -1349,7 +1419,7 @@ namespace SaudHud
 		float BossSince = 1000.f;          // seconds since he was first seen: the banner's reveal
 		FStreetBar Street[MaxStreetBars];
 		int NumStreet = 0;
-		float Clock = 0.f;                 // real seconds: the rage pulse and the drips
+		float Clock = 0.f;                 // real seconds: the pulses
 	};
 
 	inline FRgba WithAlpha(FRgba C, float A)
@@ -1361,8 +1431,8 @@ namespace SaudHud
 	{
 		return {FMath::Lerp(A.R, B.R, T), FMath::Lerp(A.G, B.G, T), FMath::Lerp(A.B, B.B, T), FMath::Lerp(A.A, B.A, T)};
 	}
-	/** The System's colour for a LINE of lettering (HITS, a status, a reward,
-	    a section), as opposed to a heading: the cerise lifted LineLift of the
+	/** The System's colour for a LINE of lettering (a status, a reward, a
+	    section), as opposed to a heading: the cerise lifted LineLift of the
 	    way to cream. The cerise itself is 5.83:1 on ink (5.3 on its plum edge) -- enough
 	    for a heading (4.5:1), not for a line (7:1); lifted it is 8.08:1. Its
 	    shapes (an edge, a bar's fill) stay the cerise itself. */
@@ -1432,10 +1502,15 @@ namespace SaudHud
 	}
 
 	/** A System window: the glow fading out from its edge, the plum panel,
-	    the heading strip tinted the edge's colour, the edge, and the two
-	    corner marks outside its uncut corners. Edge is the System's cerise, or
-	    danger. Glow scales the glow (a pulse). */
-	inline void Window(FDrawList& Out, const FPage& P, const FRect& R, const FRgba& Edge, float Glow, EHudGroup G)
+	    its heading's strip, the edge, and the two corner marks outside its
+	    uncut corners. Edge is the System's cerise, or danger. Glow scales the
+	    glow (a pulse). The strip runs along the top; in a window one line
+	    tall it is a tab TabW wide at the left instead.
+	    The panel is solid and the strip untinted (2026-12-23): a heading is
+	    lettered in the edge's own colour, 5.3:1 on the bare plum and under
+	    4.5 on anything lighter. See-through and tinted, as it was, it left
+	    the letters 1.1:1 over a day's sky. */
+	inline void Window(FDrawList& Out, const FPage& P, const FRect& R, const FRgba& Edge, float Glow, EHudGroup G, float TabW = 0.f)
 	{
 		if (R.W <= 2.f * P.Px(CutPx) + 2.f || R.H <= P.Px(HeadH) + 2.f)
 		{
@@ -1449,13 +1524,17 @@ namespace SaudHud
 		Band(Out, EdgeOut, GlowOut, 6, WithAlpha(Edge, GlowAlpha * Glow), WithAlpha(Edge, 0.f), G, EHudPart::Glow);
 		const FPoint Centre = {R.X + 0.5f * R.W, R.Y + 0.5f * R.H};
 		Out.Fan(Centre, Ring, 6, WithAlpha(Colour::Panel, PanelAlpha), G, EHudPart::Panel);
-		// the heading: the strip, and a hairline under it
-		const float Head = P.Px(HeadH), C = FMath::Min(P.Px(CutPx), Head);
-		const FPoint Strip[5] = {{R.X + C, R.Y}, {R.X + R.W, R.Y}, {R.X + R.W, R.Y + Head}, {R.X, R.Y + Head}, {R.X, R.Y + C}};
-		Out.Fan({R.X + 0.5f * R.W, R.Y + 0.5f * Head}, Strip, 5, WithAlpha(Edge, HeadAlpha), G, EHudPart::Head);
+		// a hairline parts the heading from the rest: under a strip, right of
+		// a tab (once a window still wiping open is past it)
+		const bool bTab = TabW > 0.f;
 		const float Line = FMath::Max(1.f, P.Px(1.5f));
-		const FPoint L[4] = {{R.X, R.Y + Head}, {R.X + R.W, R.Y + Head}, {R.X + R.W, R.Y + Head + Line}, {R.X, R.Y + Head + Line}};
-		Out.Quad(L, WithAlpha(Edge, 0.7f), G, EHudPart::Head);
+		const FRect H = bTab ? FRect{R.X + P.Px(TabW), R.Y, Line, R.H} : FRect{R.X, R.Y + P.Px(HeadH), R.W, Line};
+		if (!bTab || R.W > P.Px(TabW + CutPx) + Line)
+		{
+			FPoint Q[4];
+			LeanQuad(H, 1.f, 0.f, Q);
+			Out.Quad(Q, WithAlpha(Edge, 0.7f), G, EHudPart::Head);
+		}
 		Band(Out, Ring, EdgeOut, 6, Edge, Edge, G, EHudPart::Edge);
 		// the corner marks: an L outside the top-right and bottom-left corners
 		const float B = P.Px(BracketPx), W = FMath::Max(1.f, P.Px(BracketW)), O = E + P.Px(3.f);
@@ -1471,12 +1550,12 @@ namespace SaudHud
 		Out.Quad(BL2, Ice, G, EHudPart::Bracket);
 	}
 
-	/** A System bar: an edge-coloured frame KeyPx round it, the dark
-	    trough, the cream trail where the bar was (Ghost), then the fill.
+	/** A System bar: a frame KeyPx round it, the dark trough (Empty), the
+	    cream trail where the bar was (Ghost), then the fill.
 	    ClipW, when under R.W, cuts the whole bar off there -- clipped,
 	    never squeezed, so it never shows more health than there is. */
 	inline void SysBar(FDrawList& Out, const FRect& R, float Fill, float Ghost, const FRgba& C, const FRgba& Frame,
-	                   float KeyPx, float ClipW, EHudGroup G)
+	                   float KeyPx, float ClipW, EHudGroup G, const FRgba& Empty = Colour::Trough)
 	{
 		const float W = FMath::Min(R.W, ClipW);
 		if (W <= 1.f)
@@ -1489,7 +1568,7 @@ namespace SaudHud
 		LeanQuad(Grow(V, KeyPx), 1.f, 0.f, Q);
 		Out.Quad(Q, Frame, G, EHudPart::Keyline);
 		BarQuad(V, 1.f, Q);
-		Out.Quad(Q, Colour::Trough, G, EHudPart::Trough);
+		Out.Quad(Q, Empty, G, EHudPart::Trough);
 		const float F = FMath::Clamp(Fill, 0.f, 1.f) * Span;
 		const float Gh = FMath::Clamp(Ghost, 0.f, 1.f) * Span;
 		const float MinShare = 0.5f / FMath::Max(W, 1.f);   // under half a pixel is not drawn
@@ -1511,6 +1590,138 @@ namespace SaudHud
 		return 0.5f + 0.5f * FMath::Sin(Clock * Hz * 6.2831853f);
 	}
 
+	/** The repair kits he carries: a cream cross and their count. */
+	inline void DrawKits(FDrawList& Out, const FPage& P, const FPoint& K, int Kits)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		const float H = 0.5f * P.Px(KitCross), B = 0.5f * P.Px(KitBar);
+		const FPoint Tall[4] = {{K.X - B, K.Y - H}, {K.X + B, K.Y - H}, {K.X + B, K.Y + H}, {K.X - B, K.Y + H}};
+		const FPoint West[4] = {{K.X - H, K.Y - B}, {K.X - B, K.Y - B}, {K.X - B, K.Y + B}, {K.X - H, K.Y + B}};
+		const FPoint East[4] = {{K.X + B, K.Y - B}, {K.X + H, K.Y - B}, {K.X + H, K.Y + B}, {K.X + B, K.Y + B}};
+		Out.Quad(Tall, Colour::Ice, G, EHudPart::Kit);
+		Out.Quad(West, Colour::Ice, G, EHudPart::Kit);
+		Out.Quad(East, Colour::Ice, G, EHudPart::Kit);
+		Out.Text(EHudText::Kits, Kits, {K.X + H + P.Px(KitTextGap) - B, K.Y - 0.5f * P.Px(TitleText)}, P.Px(TitleText),
+		         Colour::Ice, P.Px(TextStroke), false, G);
+	}
+
+	/** His rage: five cells in its own colour (Gold, amber). Full, the
+	    finisher is there to be thrown, and in the cells' place stands one
+	    solid block that says READY in dark letters: a still picture tells it
+	    from nearly full. It beats toward the plum, never toward a pale one.
+	    While his health is in danger the block is dimmed, so health is still
+	    found first. */
+	inline void DrawRage(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S, float Key, bool bDanger)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		if (!S.bRageReady)
+		{
+			for (int i = 0; i < RageBlocks; ++i)
+			{
+				SysBar(Out, L.Rage[i], RageBlock(S.Rage, i), 0.f, Colour::Gold, WithAlpha(Colour::Gold, 0.9f), Key, L.Rage[i].W, G);
+			}
+			return;
+		}
+		const FRect& Last = L.Rage[RageBlocks - 1];
+		// a page px over the cells above and below: room for the word, and still
+		// under a third of his health
+		const FRect Block = {L.Rage[0].X, Last.Y - 0.5f * Key, Last.X + Last.W - L.Rage[0].X, Last.H + Key};
+		const FRgba C = LerpColour(Colour::Gold, Colour::Panel, 0.2f * Pulse(S.Clock, RagePulseHz));
+		const FPoint Mid = {Block.X + 0.5f * Block.W, Block.Y + 0.5f * Block.H};
+		FPoint Ring[6];
+		WindowRing(Block, P.Px(ReadyCut), Ring);
+		Out.Fan(Mid, Ring, 6, WithAlpha(C, bDanger ? ReadyDim : 1.f), G, EHudPart::Fill);
+		Out.Text(EHudText::Ready, 0, {Mid.X, Mid.Y - 0.5f * P.Px(TitleText)}, P.Px(TitleText), Colour::Ink, 0.f, true, G);
+	}
+
+	/** His MP, as burning punches: a pip for each he can hold, bright when
+	    he has the MP for it, the one filling up dim until it is whole. */
+	inline void DrawMana(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S, float Key)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		const int Most = Punches(1.f, S.ManaPunch), Has = Punches(S.Mana, S.ManaPunch);
+		Out.Text(EHudText::Mana, 0, {L.Pips.X - P.Px(ManaWordW), L.Pips.Y + 0.5f * (L.Pips.H - P.Px(TitleText))}, P.Px(TitleText),
+		         Colour::Ice, P.Px(TextStroke), false, G);
+		for (int i = 0; i < Most; ++i)
+		{
+			const float Fill = S.Mana / S.ManaPunch - static_cast<float>(i);
+			const float A = i < Has ? 1.f : 0.4f;
+			const FRect R = PipRect(P, L, Most, i);
+			SysBar(Out, R, Fill, 0.f, WithAlpha(Colour::Shadow, A), WithAlpha(Colour::Shadow, 0.9f * A), Key, R.W, G);
+		}
+	}
+
+	/** STATUS: his health first and biggest, then stamina, rage and MP. */
+	inline void DrawStatus(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S, float Key)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		const float T = P.Px(TitleText), Stroke = P.Px(TextStroke);
+		// at DangerBelow or under, the window is edged in danger and pulses,
+		// its heading's cell is solid danger, and his health's trough reddens
+		const bool bDanger = S.Health <= DangerBelow;
+		const float Glow = bDanger ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f;
+		const FRgba Edge = bDanger ? Colour::Danger : Colour::System;
+		const FRgba Gone = bDanger ? LerpColour(Colour::Trough, Colour::Blood, DangerTrough) : Colour::Trough;
+		Window(Out, P, L.Player, Edge, Glow, G);
+		// STATUS in a cell of its own, a hairline from his name. In danger the
+		// cell is solid and the word dark: the loudest sign of it, and not the
+		// whole width, or it would read as a second health bar.
+		const FRect& R = L.Player;
+		const float Cell = P.Px(DividerAt), Head = P.Px(HeadH), C = P.Px(CutPx), Hair = FMath::Max(1.f, P.Px(1.5f));
+		if (bDanger)
+		{
+			const FPoint Q[5] = {{R.X + C, R.Y}, {R.X + Cell, R.Y}, {R.X + Cell, R.Y + Head}, {R.X, R.Y + Head}, {R.X, R.Y + C}};
+			Out.Fan({R.X + 0.5f * Cell, R.Y + 0.5f * Head}, Q, 5, Colour::Danger, G, EHudPart::Cell);
+		}
+		FPoint Rule[4];
+		LeanQuad({R.X + Cell, R.Y, Hair, Head}, 1.f, 0.f, Rule);
+		Out.Quad(Rule, WithAlpha(Edge, 0.7f), G, EHudPart::Cell);
+		Out.Text(EHudText::Title, static_cast<int>(ETitle::Status), L.PlayerTitle, T, bDanger ? Colour::Ink : Edge,
+		         bDanger ? 0.f : Stroke, false, G);
+		Out.Text(EHudText::Name, 0, L.Name, T, Colour::Ice, Stroke, false, G);
+		if (S.Kits > 0)
+		{
+			DrawKits(Out, P, L.Kits, S.Kits);
+		}
+		SysBar(Out, L.Health, S.Health, S.Ghost, Colour::Health, WithAlpha(Colour::Ice, 0.9f), Key, L.Health.W, G, Gone);
+		SysBar(Out, L.Stamina, S.Stamina, 0.f, WithAlpha(Colour::Ash, StaminaAlpha), WithAlpha(Colour::Ash, StaminaAlpha), Key, L.Stamina.W, G);
+		DrawRage(Out, P, L, S, Key, bDanger);
+		if (S.bHawk)
+		{
+			DrawMana(Out, P, L, S, Key);
+		}
+	}
+
+	/** COMBO: the count alone, growing about its middle as it punches. */
+	inline void DrawCombo(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S)
+	{
+		const EHudGroup G = EHudGroup::Combo;
+		const float Punch = ComboPunch(S.SinceCombo), Stroke = P.Px(TextStroke);
+		const int Count = S.Combo < 999 ? S.Combo : 999;
+		const float H = P.Px(ComboText) * ComboRest * Punch * (Count > 99 ? ComboThree : 1.f);
+		Window(Out, P, L.Combo, Colour::System, 0.8f + 0.2f * Punch, G);
+		Out.Text(EHudText::Title, static_cast<int>(ETitle::Combo), L.ComboTitle, P.Px(TitleText), Colour::System, Stroke, true, G);
+		Out.Text(EHudText::Count, Count, {L.Count.X, L.Count.Y - 0.5f * H}, H, Colour::Ice, Stroke, true, G);
+	}
+
+	/** A boss's WARNING: his heading's tab, his name, his health, on one line. */
+	inline void DrawWarning(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S, float Key)
+	{
+		const EHudGroup G = EHudGroup::Boss;
+		// the window wipes open (ease-out cubic) when he is first seen
+		const float T = FMath::Clamp(S.BossSince / BannerRevealSeconds, 0.f, 1.f);
+		const float Shown = L.Boss.W * (1.f - (1.f - T) * (1.f - T) * (1.f - T));
+		const float Glow = S.bBossEnraged ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f, Stroke = P.Px(TextStroke);
+		Window(Out, P, {L.Boss.X, L.Boss.Y, Shown, L.Boss.H}, Colour::Danger, Glow, G, BossTabW);
+		if (S.BossSince >= BannerCutInSeconds)
+		{
+			Out.Text(EHudText::Title, static_cast<int>(ETitle::Warning), L.BossTitle, P.Px(TitleText), Colour::Danger, Stroke, false, G);
+			Out.Text(EHudText::BossName, 0, L.BossName, P.Px(BossNameText), Colour::Ice, Stroke, false, G);
+		}
+		SysBar(Out, L.BossBar, S.BossHealth, S.BossGhost, Colour::Health, WithAlpha(Colour::Ice, 0.9f), Key,
+		       Shown - (L.BossBar.X - L.Boss.X) - P.Px(PadPx), G);
+	}
+
 	/** The whole HUD for one frame: street bars under everything, then
 	    Saud's STATUS window, the COMBO window, a boss's WARNING. Pure: the
 	    same state and page give the same list. */
@@ -1518,8 +1729,7 @@ namespace SaudHud
 	{
 		Out.Reset();
 		const FLayout L = Lay(P);
-		const float Key = FMath::Max(1.f, P.Px(EdgePx) * 0.75f);
-		const float Stroke = P.Px(TextStroke);
+		const float Key = FMath::Max(1.f, P.Px(EdgePx));   // whole pixels at 1080, so a frame is as thick on its right as on its left
 
 		// Over a street man's head, for a while after he is hit.
 		const int NumStreet = S.NumStreet < MaxStreetBars ? S.NumStreet : MaxStreetBars;
@@ -1530,73 +1740,17 @@ namespace SaudHud
 			SysBar(Out, R, B.Fill, B.Ghost, Colour::Health, WithAlpha(Colour::System, 0.9f),
 			       FMath::Max(1.f, P.Px(EnemyInk)), R.W, EHudGroup::Street);
 		}
-
 		if (S.bPlayer)
 		{
-			const EHudGroup G = EHudGroup::Player;
-			// at DangerBelow or under, the window is edged in danger and pulses
-			const bool bDanger = S.Health <= DangerBelow;
-			const float Glow = bDanger ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f;
-			const FRgba Edge = bDanger ? Colour::Danger : Colour::System;
-			Window(Out, P, L.Player, Edge, Glow, G);
-			Out.Text(EHudText::Title, static_cast<int>(ETitle::Status), L.PlayerTitle, P.Px(TitleText), Edge, Stroke, false, G);
-			Out.Text(EHudText::Name, 0, L.Name, P.Px(NameText), Colour::Ice, Stroke, false, G);
-			// the repair kits he carries: a cream cross and their count
-			if (S.Kits > 0)
-			{
-				const float H = 0.5f * P.Px(KitCross), B = 0.5f * P.Px(KitBar);
-				const FPoint K = L.Kits;
-				const FPoint Tall[4] = {{K.X - B, K.Y - H}, {K.X + B, K.Y - H}, {K.X + B, K.Y + H}, {K.X - B, K.Y + H}};
-				const FPoint West[4] = {{K.X - H, K.Y - B}, {K.X - B, K.Y - B}, {K.X - B, K.Y + B}, {K.X - H, K.Y + B}};
-				const FPoint East[4] = {{K.X + B, K.Y - B}, {K.X + H, K.Y - B}, {K.X + H, K.Y + B}, {K.X + B, K.Y + B}};
-				Out.Quad(Tall, Colour::Ice, G, EHudPart::Kit);
-				Out.Quad(West, Colour::Ice, G, EHudPart::Kit);
-				Out.Quad(East, Colour::Ice, G, EHudPart::Kit);
-				Out.Text(EHudText::Kits, S.Kits, {K.X + H + P.Px(KitTextGap) - B, K.Y - 0.5f * P.Px(TitleText)}, P.Px(TitleText),
-				         Colour::Ice, Stroke, false, G);
-			}
-			// rage: five cells in the rage's own colour (Gold, amber); full, they pulse toward cream
-			const float RP = S.bRageReady ? Pulse(S.Clock, RagePulseHz) : 0.f;
-			const FRgba RageC = S.bRageReady ? LerpColour(Colour::Gold, Colour::Ice, 0.35f * RP) : Colour::Gold;
-			for (int i = 0; i < RageBlocks; ++i)
-			{
-				SysBar(Out, L.Rage[i], RageBlock(S.Rage, i), 0.f, RageC, WithAlpha(Colour::Gold, 0.9f), Key, L.Rage[i].W, G);
-			}
-			SysBar(Out, L.Stamina, S.Stamina, 0.f, Colour::Ash, WithAlpha(Colour::Ash, 0.6f), Key, L.Stamina.W, G);
-			SysBar(Out, L.Health, S.Health, S.Ghost, Colour::Health, WithAlpha(Edge, 0.9f), Key, L.Health.W, G);
+			DrawStatus(Out, P, L, S, Key);
 		}
-
 		if (S.Combo >= 2)
 		{
-			const EHudGroup G = EHudGroup::Combo;
-			const float Punch = ComboPunch(S.SinceCombo);
-			Window(Out, P, L.Combo, Colour::System, 0.8f + 0.2f * Punch, G);
-			Out.Text(EHudText::Title, static_cast<int>(ETitle::Combo), L.ComboTitle, P.Px(TitleText), Colour::System, Stroke, true, G);
-			// the count centred between the heading and HITS, growing about
-			// its middle as it punches
-			const float H = P.Px(ComboText) * ComboRest * Punch;
-			const float HitsY = L.Combo.Y + L.Combo.H - P.Px(HitsText) - P.Px(12.f);
-			const float Mid = 0.5f * (L.Combo.Y + P.Px(HeadH) + HitsY);
-			Out.Text(EHudText::Count, S.Combo, {L.Count.X, Mid - 0.5f * H}, H, Colour::Ice, Stroke, true, G);
-			Out.Text(EHudText::Hits, 0, {L.Count.X, HitsY}, P.Px(HitsText), LineColour(), Stroke, true, G);
+			DrawCombo(Out, P, L, S);
 		}
-
 		if (S.bBoss)
 		{
-			const EHudGroup G = EHudGroup::Boss;
-			// the window wipes open (ease-out cubic) when he is first seen
-			const float T = FMath::Clamp(S.BossSince / BannerRevealSeconds, 0.f, 1.f);
-			const float Open = 1.f - (1.f - T) * (1.f - T) * (1.f - T);
-			const float Shown = L.Boss.W * Open;
-			const float Glow = S.bBossEnraged ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f;
-			Window(Out, P, {L.Boss.X, L.Boss.Y, Shown, L.Boss.H}, Colour::Danger, Glow, G);
-			if (S.BossSince >= BannerCutInSeconds)
-			{
-				Out.Text(EHudText::Title, static_cast<int>(ETitle::Warning), L.BossTitle, P.Px(TitleText), Colour::Danger, Stroke, false, G);
-				Out.Text(EHudText::BossName, 0, L.BossName, P.Px(BossNameText), Colour::Ice, Stroke, false, G);
-			}
-			SysBar(Out, L.BossBar, S.BossHealth, S.BossGhost, Colour::Health, WithAlpha(Colour::Danger, 0.9f), Key,
-			       Shown - (L.BossBar.X - L.Boss.X) - P.Px(PadPx), G);
+			DrawWarning(Out, P, L, S, Key);
 		}
 	}
 

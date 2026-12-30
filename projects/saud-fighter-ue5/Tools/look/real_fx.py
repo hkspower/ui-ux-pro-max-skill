@@ -129,8 +129,11 @@ FX = {
     "AURA_REACH": 1.92, "AURA_CELL": 9.0, "AURA_COVER": 0.74, "AURA_LIGHT": 0.30,
     # his outline is read this often round a pixel, on a spiral (from, to: shares of the reach), the far reads counting
     # this much less than the near (2026-12-23, "improve border render": on three rings each ring drew his outline again)
-    "AURA_TAPS": 48, "AURA_SPAN": (0.17, 1.16), "AURA_FAR": 0.7,
-    "AURA_RIM": 0.42, "AURA_RIM_PX": 4.0, "AURA_SOFT_CM": 14.0,
+    "AURA_TAPS": 48, "AURA_SPAN": (0.17, 1.16), "AURA_FAR": 0.4,
+    "AURA_RIM": 0.35, "AURA_RIM_PX": 4.0, "AURA_SOFT_CM": 14.0,
+    # it is only worked out in a box round his middle (AURA_BOX and this much more, figure px), and dies away over the
+    # box's last AURA_FADE: a kicking leg reaches past it, and there the light stopped on a straight line
+    "AURA_PAD": (45.0, 20.0), "AURA_FADE": 20.0,
     # the light on his own edge (the rage's, a skill's): this many reads spread evenly over a disc, and how fast it falls inward
     "EDGE_TAPS": 24, "EDGE_FALL": 1.4,
     "EYE_SOFT_CM": 2.0, "EYE_STREAK": (0.42, 0.26),        # the flare across them: how strong, how far (times EYE_FLARE)
@@ -194,7 +197,7 @@ def _dict():
     d["AIR_R0"], d["AIR_R1"] = two(FX["AIR_R"][0][0], FX["AIR_R"][1][0]), two(FX["AIR_R"][0][1], FX["AIR_R"][1][1])
     for k in ("SPARK_LIFE", "FAN_SIDE", "PARRY_R", "DUST_R", "GROUND_R", "GROUND_DEEP", "GROUND_HIGH", "BURN_AHEAD", "BURN_SIDE", "BURN_BACK",
               "BURN_RISE", "BURN_WARP", "BURN_ON_MAN", "BURN_MAN_CM", "BURN_HEAT", "LIT", "WAVE_R", "W_VARY", "GRIT_OUT", "GRIT_UP", "GRIT_R",
-              "TRAIL_FINE", "TRAIL_FIRE_CLEAR", "EYE_STREAK", "AURA_SPAN", "GROUND_BILLOW", "GROUND_EARTH", "GROUND_TEAR", "GROUND_TOP"):
+              "TRAIL_FINE", "TRAIL_FIRE_CLEAR", "EYE_STREAK", "AURA_SPAN", "AURA_PAD", "GROUND_BILLOW", "GROUND_EARTH", "GROUND_TEAR", "GROUND_TOP"):
         for i, v in enumerate(FX[k]):
             d[k + str(i)] = _f(v)
     d["MAXN"], d["MAXD"], d["GN"], d["GRIT_I"] = str(max(FX["N"])), str(max(FX["DUST_N"])), str(FX["GROUND_N"]), str(FX["GRIT_N"])
@@ -610,10 +613,13 @@ if (Aura > 0.0 || SysPillarAge >= 0.0 || SysBurstAge >= 0.0 || SysRankAge >= 0.0
 if (Aura > 0.0 && AuraScale > 0.0)
 {
     float2 Av = (VUV - float2(AuraX, AuraY)) * float2(Aspect, 1.0) / AuraScale;
-    if (abs(Av.x) < %(L_AURA_BOX0)s + 20.0 && abs(Av.y) < %(L_AURA_BOX1)s + 20.0)
+    float2 Box = float2(%(L_AURA_BOX0)s + %(AURA_PAD0)s, %(L_AURA_BOX1)s + %(AURA_PAD1)s);
+    if (abs(Av.x) < Box.x && abs(Av.y) < Box.y)
     {
         // (the stencil is his outline through any man in front of him too, so his own edge is masked as the wisps are)
         %(MASK)s
+        // (and the light dies away before the box's sides, so a long reach is never cut on a straight line)
+        Ab *= (1.0 - smoothstep(Box.x - %(AURA_FADE)s, Box.x, abs(Av.x))) * (1.0 - smoothstep(Box.y - %(AURA_FADE)s, Box.y, abs(Av.y)));
         if (SelfC < 0.999)
         {
             %(NOISE_A)s
@@ -900,6 +906,8 @@ def _nz(x, y, seed, turned=False):
     out = 0.0
     for o, (f, w) in enumerate(((1.0, 0.5), (2.03, 0.3), (4.01, 0.2))):
         c, s = (math.cos(0.6 + 1.1 * o), math.sin(0.6 + 1.1 * o)) if turned and "square_noise" not in _FLAGS else (1.0, 0.0)
+        if turned and "tilted_noise" in _FLAGS:        # every layer turned alike: squares again, on their corners
+            c, s = math.cos(0.25 * math.pi), math.sin(0.25 * math.pi)
         px, py = (x * c - y * s) * f + 17.0 * o, (x * s + y * c) * f + 17.0 * o
         x0, y0 = np.floor(px), np.floor(py)
         fx, fy = px - x0, py - y0
@@ -1286,8 +1294,18 @@ def _round(saud, wd, lift):
         a, r, w = TURN * k, r0 + (r1 - r0) * u, 1.0 - far * u
         if "ringed_rage" in _FLAGS:              # three rings of sixteen, as until 2026-12-23
             a, r, w = 2.0 * math.pi * (k % 16 + 0.5 * (k // 16)) / 16.0, (0.34, 0.68, 1.0)[k // 16], 1.0 - 0.5 * far
+        if "spoked_rage" in _FLAGS:              # the reads on four spokes only
+            a = 0.5 * math.pi * k
         near += w * _taps(saud, math.cos(a) * r * wd, (math.sin(a) + lift) * r * wd)
     return np.clip(2.0 * near / (n * (1.0 - 0.5 * far)), 0.0, 1.0)
+
+
+def _flames(ax, ay, t):
+    """The two noises the wisps are made of, at these figure px from him."""
+    L = _look()
+    na = _nz(ax / FX["AURA_CELL"], (ay + t * L["AURA_RISE"] * 1.6) / FX["AURA_CELL"], 9.0, True)
+    nb = _nz(ax / (0.45 * FX["AURA_CELL"]), (ay + t * L["AURA_RISE"] * 2.6) / (0.62 * FX["AURA_CELL"]), 12.0, True)
+    return na, nb
 
 
 def power(out, D, saud, aura):
@@ -1303,11 +1321,14 @@ def power(out, D, saud, aura):
     if aura["scale"] > 0.0:
         s = aura["scale"]
         ax, ay = _grid(D.shape, aura["x"], aura["y"], s)
-        box = (np.abs(ax) < L["AURA_BOX"][0] + 20.0) & (np.abs(ay) < L["AURA_BOX"][1] + 20.0)
+        pad = (20.0, 20.0) if "tight_box" in _FLAGS else FX["AURA_PAD"]
+        bx, by = L["AURA_BOX"][0] + pad[0], L["AURA_BOX"][1] + pad[1]
+        box = (np.abs(ax) < bx) & (np.abs(ay) < by)
         ab = np.ones((H, W)) if "aura_through_men" in _FLAGS else _mask_of(D, aura["depth"] - FX["BEHIND_CM"], FX["AURA_SOFT_CM"])
+        if "cut_box" not in _FLAGS:
+            ab = ab * (1.0 - _smooth(bx - FX["AURA_FADE"], bx, np.abs(ax))) * (1.0 - _smooth(by - FX["AURA_FADE"], by, np.abs(ay)))
         t = aura.get("time", 0.0)
-        na = _nz(ax / FX["AURA_CELL"], (ay + t * L["AURA_RISE"] * 1.6) / FX["AURA_CELL"], 9.0, True)
-        nb = _nz(ax / (0.45 * FX["AURA_CELL"]), (ay + t * L["AURA_RISE"] * 2.6) / (0.62 * FX["AURA_CELL"]), 12.0, True)
+        na, nb = _flames(ax, ay, t)
         wd = L["AURA_PX"] * FX["AURA_REACH"] * level * (0.30 + 2.0 * na * na)
         near = _round(saud, wd * s * H, L["AURA_LIFT"])
         if "flat_aura" in _FLAGS:
@@ -1550,7 +1571,7 @@ BITES = ("no_air", "no_flash", "no_dust", "no_ground", "all_round", "still_spark
          "fiery_blast", "stair_flame", "cold_hand", "neon_trail", "blunt_trail", "tight_trail_box",
          "dust_over_legs", "dust_behind_men",
          # ... "improve game border render"
-         "ringed_rage", "ringed_edge", "square_noise")
+         "ringed_rage", "ringed_edge", "square_noise", "tilted_noise", "spoked_rage", "cut_box", "tight_box")
 
 
 def _alone(pic, D, sh, S=None, rage=0.0, on=(), fighter=None):
@@ -1836,11 +1857,35 @@ def check_soft(grey, far, near, diff):
         e = _edge(him, 40.0, 1.0 / 200.0, 200, 200)[(d < 0.0) & (d > -48.0)]
         shades = len(np.unique(np.round(e, 4)))
         assert shades >= 10, "the light on his own edge comes in bands (%d shades)" % shades
-    yn, xn = np.mgrid[0:600, 0:600] / 40.0
-    gy, gx = np.gradient(_nz(xn, yn, 9.0, True))
-    way = np.degrees(np.arctan2(gy, gx)) % 90.0
-    square = ((gx * gx + gy * gy) * ((way < 15.0) | (way > 75.0))).sum() / (gx * gx + gy * gy).sum()
-    assert square < 0.37, "the flames are made of squares (%.2f of their slopes run up or across)" % square
+    # (and round something small it is as strong every way, not in spokes)
+    round_ = np.hypot(xh, yh)
+    near_ = _round(round_ < 10.0, 40.0, 0.0)
+    way = np.degrees(np.arctan2(yh, xh))
+    by = np.array([near_[(round_ > 14.0) & (round_ < 24.0) & (way >= a) & (way < a + 15.0)].mean() for a in range(-180, 180, 15)])
+    assert by.min() > 0.6 * by.max(), "his glow comes off him in spokes (%.2f of its strongest way in its weakest)" % (by.min() / by.max())
+    # (the flames' noise, as power() draws it: no four ways its slopes like best, up and across or on the corners)
+    yn, xn = np.mgrid[0:600, 0:600] * (FX["AURA_CELL"] / 40.0)
+    for i, n in enumerate(_flames(xn, yn, 0.4)):
+        gy, gx = np.gradient(n)
+        gx, gy = (gx, gy) if i == 0 else (gx * 0.45, gy * 0.62)          # (in the noise's own cells)
+        g2, way = gx * gx + gy * gy, np.arctan2(gy, gx)
+        square = abs((g2 * np.exp(4j * way)).sum()) / g2.sum()
+        assert square < 0.09, "the flames are made of squares (their slopes like four ways: %.3f)" % square
+    # (a limb stretched past where the box used to end keeps its light, and the light never stops on a straight line)
+    vl, _ = _grid((200, 420), 0.5, 0.5, 0.0070)
+    _, hl = _grid((200, 420), 0.5, 0.5, 0.0070)
+    reach = ((np.abs(vl) < 13.0) & (np.abs(hl) < 38.0)) | ((vl > 0.0) & (vl < 108.0) & (np.abs(hl) < 6.0))
+    flat = np.full((200, 420, 3), 0.25)
+    deep = np.where(reach, 600.0, 1400.0)
+    inside = np.abs(vl) < _look()["AURA_BOX"][0] + FX["AURA_PAD"][0]
+    side = inside[:, 1:] != inside[:, :-1]                                     # (the two columns either side of the box's edge)
+    worst = 0.0
+    for when in (0.4, 1.1, 1.9, 2.6, 3.3, 4.2):
+        d = diff(power(flat, deep, reach, dict(level=1.0, x=0.5, y=0.5, depth=600.0, scale=0.0070, time=when)), flat)
+        tip = d[(vl > 90.0) & (vl < 106.0) & (np.abs(hl) > 6.0) & (np.abs(hl) < 20.0)]
+        assert (tip > 0.05).mean() > 0.3, "a stretched limb loses its light (%.2f of the air beside its end is lit)" % (tip > 0.05).mean()
+        worst = max(worst, np.abs(np.diff(d, axis=1))[side].max())
+    assert worst < 0.05, "the box cuts his glow off on a straight line (%.2f in one pixel)" % worst
     # the System's events: soft, off him, off a man beside him, behind a man in front
     at = dict(x=0.5, y=0.52, foot_x=0.5, foot_y=0.78, depth=600.0, scale=s)
     nobody = np.zeros((H, W), bool)
@@ -2104,6 +2149,7 @@ def check_hlsl():
         case(burn=dict(age=age, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=way), sh=dict(hit, tier=3, age=age, dir=(1.0, 0.0), ember=1.0))
     rage = dict(level=1.0, x=0.42, y=0.52, depth=600.0, scale=s, time=0.7, eyes=((0.41, 0.33), (0.43, 0.33)), eye_depth=602.0, eye_scale=s)
     case(aura=rage)
+    case(aura=dict(rage, x=-0.08))                  # (him near the box's side: its soft edge)
     case(aura=rage, burn=dict(age=0.09, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=(0.5, -0.6), rage=1.0), sh=dict(hit, tier=3, age=0.17, dir=(0.5, -0.6)))
     at = dict(x=0.42, y=0.52, foot_x=0.42, foot_y=0.79, depth=600.0, scale=s)
     case(sysfx=dict(at, pillar=0.55))

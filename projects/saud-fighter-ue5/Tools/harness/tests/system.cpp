@@ -13,6 +13,7 @@
  */
 #include "../HarnessTypes.h"
 #include "../../../Source/SaudFighter/Combat/SaudSystem.h"
+#include "../behind.h"
 
 #include <algorithm>
 #include <cctype>
@@ -751,6 +752,7 @@ static SaudHud::FHudState HudWorst()
 {
     SaudHud::FHudState S;
     S.Health = 0.25f; S.Ghost = 0.5f; S.Stamina = 0.6f; S.Rage = 1.f; S.bRageReady = true;
+    S.Kits = 3; S.bHawk = true; S.Mana = 0.5f; S.ManaPunch = 14.f / 116.f;
     S.Combo = 99; S.SinceCombo = 0.f;
     S.bBoss = true; S.BossHealth = 0.5f; S.BossGhost = 0.7f; S.bBossEnraged = true; S.BossSince = 1.f;
     return S;
@@ -787,6 +789,7 @@ static void Page()
     }
     bool AllIn = true, Clear = true, OffHud = true, Apart = true, TextIn = true, Legible = true, Stroked = true;
     bool Edged = true, Wound = true, NoNaN = true, Fits = true, NoRun = true, Drawn = true;
+    float Least = 1e9f;
     for (const auto& Sh : Shapes)
     {
         const FPage P = FPage::For(Sh[0], Sh[1]);
@@ -838,6 +841,8 @@ static void Page()
                     Legible = Legible && X.Height >= P.ScreenH / 36.f - 0.01f;
                     Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
                            && Contrast(X.Colour, SaudHud::Colour::Panel) >= (X.Slot == ESlot::Title ? 4.5f : 7.f);
+                    // at rest (it fades in and out with its window), over white and over black, mixed both ways
+                    if (Age == 1.5f) Least = std::fmin(Least, Behind::Least(List.Shapes, X.Colour, {X0, X.At.Y, W, X.Height}, std::fmax(1.f, P.Px(1.f))));
                     if (X.Piece == EPiece::Window && X.Slot == ESlot::Head) HeadEnd = X0 + W;
                     if (X.Piece == EPiece::Window && X.Slot == ESlot::Reward) RewardStart = X0;
                 }
@@ -874,6 +879,8 @@ static void Page()
     Check(NoRun, "the first line and its reward never run into each other");
     Check(Legible, "no word the System shows is under 1/36 of the screen");
     Check(Stroked, "every word edged in plum, 2 px at 720 lines; headings 4.5:1 against it, the rest 7:1");
+    std::printf("  every word against what is really behind it, over white and over black: %.2f:1 at the least\n", Least);
+    Check(Least >= 4.5f, "every word of the System is 4.5:1 against what is really behind it, over white and over black");
     Check(Edged, "every System window has a solid edge and a glow fading out from it to nothing");
     Check(Wound, "no triangle is inverted or degenerate");
 

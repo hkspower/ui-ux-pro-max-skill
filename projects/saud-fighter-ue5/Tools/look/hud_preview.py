@@ -39,7 +39,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-SLOTS = {0: "name", 1: "count", 2: "hits", 3: "boss", 4: "title", 5: "kits"}
+SLOTS = {0: "name", 1: "count", 2: "boss", 3: "title", 4: "kits", 5: "ready", 6: "mp"}
 # a window's heading by its value (SaudHud::ETitle), as SaudHUD.cpp words it
 TITLES = {0: "STATUS", 1: "COMBO", 2: "WARNING"}
 
@@ -131,8 +131,9 @@ class Raster:
         st = item["stroke"] * ss
         mask = Image.new("L", (self.lin.shape[1], self.lin.shape[0]), 0)
         d = ImageDraw.Draw(mask)
+        # (no edge under a word with no stroke: a dark word on its own block)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7071, .7071), (-.7071, .7071), (.7071, -.7071),
-                       (-.7071, -.7071)):
+                       (-.7071, -.7071)) if st > 0 else ():
             d.text((x + dx * st, y + dy * st), s, font=font, fill=255)
         # the edge is full under a text at half its opacity or more, and fades
         # with a text fading in below that (SaudHUD.cpp's DrawText)
@@ -153,7 +154,7 @@ def draw(exe, bg, w, h, state, out):
     d = dump(exe, w, h, state)
     assert not d["overflow"], "the draw list overflowed"
     r = Raster(background(bg, w, h), 3 if w <= 2560 else 2)
-    names = {"name": "HASAN", "hits": "HITS", "boss": state.get("boss_name", "AL-WAHSH")}
+    names = {"name": "HASAN", "ready": "READY", "mp": "MP", "boss": state.get("boss_name", "AL-WAHSH")}
     done = 0
     for item in d["texts"]:
         for t in d["tris"][done:item["after"]]:
@@ -167,13 +168,14 @@ def draw(exe, bg, w, h, state, out):
     return len(d["tris"])
 
 
-# The four the docs show: a fight in progress at 1080p, the same page on an
-# ultrawide and on 4:3, and low health (the drips) with a boss being met
-# (the banner half open).
+# The four the docs show: a fight in progress at 1080p (HAWK FIST carried, one
+# burning punch left and the next filling), the same page on an ultrawide and,
+# the finisher READY, on 4:3, and low health with a boss being met (his window
+# half open).
 SHOTS = (
     ("hud-1080.png", 1920, 1080,
-     dict(health=0.62, ghost=0.80, stamina=0.70, rage=0.80, combo=7, since=0.5, boss=1, boss_health=0.55,
-          boss_ghost=0.70, boss_since=2.0, clock=0.62, street=[(660, 280, 0.45, 0.70)], boss_name="AL-WAHSH")),
+     dict(health=0.62, ghost=0.80, stamina=0.70, rage=0.80, kits=2, hawk=1, mana=0.62, combo=7, since=0.5, boss=1,
+          boss_health=0.55, boss_ghost=0.70, boss_since=2.0, clock=0.62, street=[(660, 280, 0.45, 0.70)], boss_name="AL-WAHSH")),
     ("hud-21x9.png", 3440, 1440,
      dict(health=0.90, ghost=0.90, stamina=1.0, rage=0.30, combo=2, since=0.02, boss=1, boss_health=0.80,
           boss_ghost=0.95, boss_since=2.0, boss_name="AL-SAQR")),

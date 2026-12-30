@@ -2,6 +2,8 @@
 #include "Combat/EnemyFighter.h"
 #include "Combat/SaudCharacter.h"
 #include "Combat/SaudControls.h"
+#include "Combat/SaudFire.h"
+#include "Game/SaudGameInstance.h"
 #include "Game/SaudMenuSubsystem.h"
 #include "Game/SaudSystemSubsystem.h"
 
@@ -97,6 +99,10 @@ void ASaudHUD::GatherPlayer(FHudState& State, float Dt)
 	State.Rage = Saud->GetRageFraction();
 	State.bRageReady = Saud->IsRageReady();
 	State.Kits = Saud->RepairKits;
+	const USaudGameInstance* GI = GetGameInstance<USaudGameInstance>();
+	State.bHawk = GI && GI->HasAbility(EAbility::HawkFist);
+	State.Mana = Saud->GetManaFraction();
+	State.ManaPunch = Saud->GetMaxMana() > 0.f ? SaudFire::ManaCost / Saud->GetMaxMana() : 0.f;
 }
 
 void ASaudHUD::GatherBoss(FHudState& State, float Dt)
@@ -202,17 +208,20 @@ void ASaudHUD::Emit()
 			// the player is HASAN in this build since 2026-12-17 (the browser keeps SAUD)
 			Text(T, TEXT("HASAN"));
 			break;
+		case EHudText::Ready:
+			Text(T, TEXT("READY"));
+			break;
+		case EHudText::Mana:
+			Text(T, TEXT("MP"));
+			break;
 		case EHudText::Count:
 			// rastered at its rest size; only the punch scales it, or every
 			// frame of the punch would be a new size in the font's cache
 			DrawText(T.At, T.Height, T.Colour, T.Stroke, T.bCentre, FString::FromInt(T.Value),
-			         FPage::For(Canvas->ClipX, Canvas->ClipY).Px(ComboText) * ComboRest);
+			         FPage::For(Canvas->ClipX, Canvas->ClipY).Px(ComboText) * ComboRest * (T.Value > 99 ? ComboThree : 1.f));
 			break;
 		case EHudText::Kits:
 			Text(T, FString::FromInt(T.Value));
-			break;
-		case EHudText::Hits:
-			Text(T, TEXT("HITS"));
 			break;
 		case EHudText::BossName:
 			if (const AEnemyFighter* B = Boss.Get())
@@ -334,8 +343,10 @@ void ASaudHUD::DrawTextAligned(const FPoint& At, float Height, const FRgba& Text
 	const FText Line = FText::FromString(S);
 	// On whole pixels: a letter drawn 1:1 half a pixel off is blurred again.
 	const FVector2D Pos(FMath::RoundToFloat(X), FMath::RoundToFloat(At.Y));
-	for (const FVector2D& D : Round)
+	// (none under a word with no stroke: a dark word on its own solid block)
+	for (int32 i = 0; Stroke > 0.f && i < 8; ++i)
 	{
+		const FVector2D& D = Round[i];
 		const FVector2D Off(FMath::RoundToFloat(static_cast<float>(D.X) * Stroke),
 		                    FMath::RoundToFloat(static_cast<float>(D.Y) * Stroke));
 		FCanvasTextItem StrokeItem(Pos + Off, Line, Info, EdgeC);

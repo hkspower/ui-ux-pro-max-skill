@@ -15,6 +15,11 @@
 #include "../HarnessTypes.h"
 #include "../../../Source/SaudFighter/Combat/SaudFeel.h"
 #include "../../../Source/SaudFighter/Combat/SaudAnime.h"
+#include "../../../Source/SaudFighter/Combat/SaudCamera.h"
+#include "../../../Source/SaudFighter/Combat/SaudFire.h"
+#include "../../../Source/SaudFighter/Combat/SaudMenu.h"
+#include "../../../Source/SaudFighter/Combat/SaudSystem.h"
+#include "../behind.h"
 
 #include <cstdio>
 #include <cmath>
@@ -512,16 +517,97 @@ static const FHudText* FindText(EHudText Slot, EHudGroup G = EHudGroup::Street, 
         if (List.Texts[t].Slot == Slot && (AnyGroup || List.Texts[t].Group == G)) return &List.Texts[t];
     return nullptr;
 }
+/** The colour of the trough in a bar's box. */
+static FRgba TroughOf(const FRect& Bar)
+{
+    for (int t = 0; t < List.NumTris; ++t)
+    {
+        const FHudTri& T = List.Tris[t];
+        const float CX = (T.V[0].P.X + T.V[1].P.X + T.V[2].P.X) / 3.f, CY = (T.V[0].P.Y + T.V[1].P.Y + T.V[2].P.Y) / 3.f;
+        if (T.Part == EHudPart::Trough && CX > Bar.X && CX < Bar.X + Bar.W && CY > Bar.Y && CY < Bar.Y + Bar.H) return T.V[0].C;
+    }
+    return Colour::Health;   // none drawn: nothing for the bar to stand out from
+}
 /** The worst case the HUD can be in: everything up, low health (danger),
-    full rage pulsing, a long count at its punch, an enraged boss. */
+    full rage pulsing, HAWK FIST carried at the top level's MP, a long count
+    at its punch, an enraged boss. */
 static FHudState Worst(int Combo = 99, float Clock = 0.f)
 {
     FHudState S;
     S.Health = 0.25f; S.Ghost = 0.5f; S.Stamina = 0.6f; S.Rage = 1.f; S.bRageReady = true;
+    S.Kits = 3; S.bHawk = true; S.Mana = 0.5f; S.ManaPunch = 14.f / 116.f;
     S.Combo = Combo; S.SinceCombo = 0.f;
     S.bBoss = true; S.BossHealth = 0.5f; S.BossGhost = 0.7f; S.bBossEnraged = true; S.BossSince = 1.f;
     S.Clock = Clock;
     return S;
+}
+/** The words SaudHUD.cpp gives a text, the longest where they vary. */
+static const char* WordOf(const FHudText& X)
+{
+    switch (X.Slot)
+    {
+    case EHudText::Name: return "HASAN";
+    case EHudText::Ready: return "READY";
+    case EHudText::Mana: return "MP";
+    case EHudText::BossName: return "SILVERBACK";
+    case EHudText::Title:
+        return X.Value == static_cast<int>(ETitle::Status) ? "STATUS" : X.Value == static_cast<int>(ETitle::Combo) ? "COMBO" : "WARNING";
+    default: return X.Value > 99 ? "999" : X.Value > 9 ? "99" : "9";   // a count
+    }
+}
+/** The box a text's line fills, as wide as its letters' advances. */
+static FRect WordBox(const FHudText& X)
+{
+    const float W = SaudSystem::TextWidth(WordOf(X), X.Height);
+    return {X.bCentre ? X.At.X - 0.5f * W : X.At.X, X.At.Y, W, X.Height};
+}
+static FBox BoxOf(const FRect& R)
+{
+    FBox B;
+    Add(B, {R.X, R.Y}); Add(B, {R.X + R.W, R.Y + R.H});
+    return B;
+}
+/** Every bar drawn, framed: one box a frame. */
+static int BarBoxes(FBox* Out, int Room, EHudGroup G)
+{
+    int N = 0;
+    for (int t = 0; t + 1 < List.NumTris && N < Room; ++t)
+        if (List.Tris[t].Group == G && List.Tris[t].Part == EHudPart::Keyline)
+        {
+            Out[N] = FBox();
+            for (int k : {t, t + 1}) for (const FHudVert& V : List.Tris[k].V) Add(Out[N], V.P);
+            ++N; ++t;   // a frame is a quad, two triangles
+        }
+    return N;
+}
+/** A man's box on the screen in the game's own camera (SaudCamera.h): the
+    top of his head to his shoes, as wide as a guard with the feet apart
+    (0.48 of his height). Root is his actor's, the middle of his capsule, 88
+    cm over the ground. Past 16:9 the view opens sideways and keeps its
+    height (SaudFeel::WideFov). */
+static FBox ManBox(const FPage& P, const SaudCamera::FView& V, const FVector& Root, double Tall)
+{
+    const double Rad = 3.14159265358979 / 180.0;
+    const double Cy = std::cos(V.Yaw * Rad), Sy = std::sin(V.Yaw * Rad), Cp = std::cos(V.Pitch * Rad), Sp = std::sin(V.Pitch * Rad);
+    const FVector Fwd(Cp * Cy, Cp * Sy, Sp), Right(-Sy, Cy, 0.0), Up(-Sp * Cy, -Sp * Sy, Cp);
+    const double Focal = 0.5 * std::fmin(P.ScreenW, P.ScreenH * 16.0 / 9.0) / std::tan(0.5 * SaudCamera::HFovDeg * Rad);
+    FBox B;
+    for (double Z : {Tall - 88.0, -88.0})
+    {
+        const FVector D = Root + FVector(0.0, 0.0, Z) - SaudCamera::EyeOf(V.Focus, V.Yaw, V.Pitch, V.Arm);
+        const double K = Focal / FVector::DotProduct(D, Fwd);                         // screen px a cm, as far off as he is
+        const double X = 0.5 * P.ScreenW + K * FVector::DotProduct(D, Right);
+        const double Y = 0.5 * P.ScreenH - K * FVector::DotProduct(D, Up) + (Z < 0.0 ? K * 12.0 : 0.0);   // the toes, nearer than the ankle
+        Add(B, {static_cast<float>(X - K * 0.24 * Tall), static_cast<float>(Y)});
+        Add(B, {static_cast<float>(X + K * 0.24 * Tall), static_cast<float>(Y)});
+    }
+    return B;
+}
+/** The share of a man a window is over. */
+static float ShareOver(const FBox& Man, const FBox& Win)
+{
+    const float W = std::fmin(Man.X1, Win.X1) - std::fmax(Man.X0, Win.X0), H = std::fmin(Man.Y1, Win.Y1) - std::fmax(Man.Y0, Win.Y0);
+    return W > 0.f && H > 0.f ? W * H / ((Man.X1 - Man.X0) * (Man.Y1 - Man.Y0)) : 0.f;
 }
 /** Composited alpha, sampled every Step screen px: what share of the
     screen the HUD darkens, alpha-weighted (1 - the product of (1 - alpha)
@@ -575,12 +661,14 @@ static void Hud()
     for (const auto& Sh : Shapes)
     {
         const FPage P = FPage::For(Sh[0], Sh[1]);
-        // every count the splat can carry, at its punch, with the drips at
+        // every count the window can carry, at its punch, with the pulses at
         // every point of their cycle: nothing any of them draws leaves
         // title-safe (the street bars follow the men, as before)
         for (int Combo = 2; Combo <= 99; ++Combo)
         {
-            Build(P, Worst(Combo, 0.05f * static_cast<float>(Combo % 28)), List);
+            FHudState S = Worst(Combo, 0.05f * static_cast<float>(Combo % 28));
+            S.bRageReady = Combo % 2 == 1;   // the full rage's bar, and the five cells
+            Build(P, S, List);
             for (int t = 0; t < List.NumTris; ++t)
             {
                 const FHudTri& T = List.Tris[t];
@@ -602,9 +690,14 @@ static void Hud()
                 TextIn = TextIn && X.At.X >= B.X0 && X.At.X <= B.X1 && X.At.Y >= B.Y0 && X.At.Y + X.Height <= B.Y1 + 0.5f;
                 Legible = Legible && X.Height >= MinTextShare * P.ScreenH - 0.01f;
                 // every letter edged in the HUD's plum; a heading (cerise, or danger's
-                // vermilion) at least 4.5:1 against it, the rest 7:1
-                Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
-                                  && Contrast(X.Colour, Colour::Panel) >= (X.Slot == EHudText::Title ? 4.5f : 7.f);
+                // vermilion) at least 4.5:1 against it, the rest 7:1. Two words stand
+                // dark on solid blocks of their own, with no edge: READY, and STATUS
+                // in danger ("behind", below, holds them to what is really under them)
+                const bool bMayBeDark = X.Slot == EHudText::Ready || (X.Slot == EHudText::Title && X.Value == static_cast<int>(ETitle::Status));
+                Stroked = Stroked && (X.Stroke == 0.f
+                                          ? bMayBeDark && Contrast(X.Colour, Colour::Panel) < 1.5f
+                                          : X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
+                                                && Contrast(X.Colour, Colour::Panel) >= (X.Slot == EHudText::Title ? 4.5f : 7.f));
             }
             // the three groups apart, and nothing in the fight (the middle
             // 40 % across, 60 % down)
@@ -666,7 +759,8 @@ static void Hud()
     Check(Edged, "every window has a solid edge and a glow fading out from it to nothing");
 
     // the cream corner marks: two at each window's uncut corners, standing
-    // outside its panel
+    // outside its panel; and its heading, however small the window: without
+    // it and its line a window is only a bar
     {
         const FPage P = FPage::For(1920, 1080);
         Build(P, Worst(99, 0.5f), List);
@@ -674,11 +768,14 @@ static void Hud()
         Check(CountPart(EHudPart::Bracket) == 3 * 8 && Br.Any && Pn.Any
               && Br.X0 < Pn.X0 && Br.X1 > Pn.X1 && Br.Y0 < Pn.Y0 && Br.Y1 > Pn.Y1,
               "every window carries its corner marks, outside its panel");
+        bool Headed = CountPart(EHudPart::Head) == 3 * 2;
+        for (EHudGroup G : {EHudGroup::Player, EHudGroup::Combo, EHudGroup::Boss}) Headed = Headed && FindText(EHudText::Title, G, false);
+        Check(Headed, "every window has its heading, parted by a line from the rest of it");
     }
 
-    // how much of the screen it takes: the washes, the band and the splat,
-    // alpha-weighted, at most 10.5 % of a 1080p screen (the dark fantasy's
-    // plates and seal were 8.8 %)
+    // how much of the screen it takes: the panels and their glow,
+    // alpha-weighted, at most 8 % of a 1080p screen (10.5 % until 2026-12-23,
+    // of panels a fifth see-through and near twice as big)
     {
         const FPage P = FPage::For(1920, 1080);
         Build(P, Worst(99, 0.5f), List);
@@ -686,7 +783,126 @@ static void Hud()
         Coverage(P, 3, Back, All);
         std::printf("  coverage at 1080p, alpha-weighted: %.1f %% the backing, %.1f %% everything\n",
                     100.f * Back, 100.f * All);
-        Check(Back <= 0.105f, "the HUD's backing takes at most 10.5 % of the screen");
+        Check(Back <= 0.08f, "the HUD's backing takes at most 8 % of the screen");
+    }
+
+    // every word against what is really behind it, over white and over black,
+    // mixed both ways (behind.h): in both states of the rage, and with his
+    // window edged in danger and not. And no two words in one place.
+    {
+        float Least = 1e9f;
+        bool Room = true;
+        for (const auto& Sh : Shapes)
+            for (int k = 0; k < 4; ++k)
+            {
+                const FPage P = FPage::For(Sh[0], Sh[1]);
+                FHudState S = Worst(99, 0.5f);
+                S.bRageReady = k % 2 == 1;
+                S.Health = k >= 2 ? 0.25f : 0.9f;
+                Build(P, S, List);
+                for (int t = 0; t < List.NumTexts; ++t)
+                {
+                    const FRect B = WordBox(List.Texts[t]);
+                    // a word with no edge is capitals on a block shorter than its line:
+                    // what is behind it is what is behind the capitals
+                    FRect Caps = B;
+                    if (List.Texts[t].Stroke == 0.f) { Caps.Y += 0.15f * B.H; Caps.H = 0.70f * B.H; }
+                    Least = std::fmin(Least, Behind::Least(List, List.Texts[t].Colour, Caps, std::fmax(1.f, P.Px(1.f))));
+                    for (int u = 0; u < t; ++u) Room = Room && !Overlap(BoxOf(B), BoxOf(WordBox(List.Texts[u])));
+                }
+            }
+        std::printf("  every word against what is really behind it, over white and over black: %.2f:1 at the least\n", Least);
+        Check(Least >= 4.5f, "every word is 4.5:1 against what is really behind it, over white and over black");
+        Check(Room, "no two words of the HUD share a place");
+    }
+
+    // the boss's window stands on nobody: one on one, at any distance and
+    // from any side, no part of it, its glow included, reaches either man in
+    // the game's own camera; and all through the finisher's close swing it is
+    // over a tenth of him at most
+    {
+        bool Off = true;
+        float Finisher = 0.f, Lowest = 0.f;
+        for (const auto& Sh : {Shapes[0], Shapes[4], Shapes[5]})
+        {
+            const FPage P = FPage::For(Sh[0], Sh[1]);
+            Build(P, Worst(0), List);
+            const FBox Win = GroupBox(EHudGroup::Boss);
+            for (int Gap = 90; Gap <= 260; Gap += 10)
+                for (int From = 0; From < 360; From += 30)
+                {
+                    const FVector Saud, Boss(Gap, 0.0, 0.0);
+                    SaudCamera::FState Cam;
+                    Cam.View.Yaw = static_cast<float>(From);
+                    SaudCamera::FInputs In;
+                    In.Dt = 1.f / 60.f; In.Opponents = &Boss; In.NumOpponents = 1;
+                    SaudCamera::FView V;
+                    for (int k = 0; k < 240; ++k) V = Cam.Tick(In);
+                    const FBox Me = ManBox(P, V, Saud, 180.0), Him = ManBox(P, V, Boss, 195.0);
+                    Off = Off && Win.Any && ShareOver(Me, Win) == 0.f && ShareOver(Him, Win) == 0.f;
+                    Lowest = std::fmax(Lowest, Me.Y1 / P.ScreenH * PageH);
+                    if (Gap > 211) continue;   // past the finisher's reach (DT_Attacks.csv, Special)
+                    Cam.StartOrbit(SaudCamera::EOrbit::Finisher);
+                    for (float T = 0.f; T < SaudCamera::FinisherOrbit.Seconds; T += In.Dt)
+                        Finisher = std::fmax(Finisher, ShareOver(ManBox(P, Cam.Tick(In), Saud, 180.0), Win));
+                }
+        }
+        std::printf("  the boss's window: one on one his shoes come down to %.0f of the 1080 lines; in the finisher it is over %.1f %% of him at the most\n",
+                    Lowest, 100.f * Finisher);
+        Check(Off, "one on one, the boss's window is over neither man, at 16:9, 21:9 and 4:3");
+        Check(Finisher <= 0.10f, "in the finisher the boss's window is over a tenth of him at most");
+    }
+
+    // what the eye finds first: full, his health is three times any other
+    // bar of STATUS; full or with a sliver left, it stands out from the plum
+    // the most, its frame and what is gone of it counted, while everything
+    // else is full; a boss's is over half as wide as his window; and between
+    // any two bars there is bare plum
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = Lay(P);
+        bool First = true, Parted = true;
+        for (int k = 0; k < 4; ++k)
+        {
+            const bool bReady = k % 2 == 1, bSliver = k >= 2;
+            FHudState S = Worst(0, 0.75f / RagePulseHz);   // the full rage's block at its brightest
+            S.Health = S.Ghost = bSliver ? 0.02f : 1.f;
+            S.Stamina = S.Rage = S.Mana = S.BossHealth = 1.f;
+            S.bRageReady = bReady;
+            Build(P, S, List);
+            const FRect Pip0 = PipRect(P, L, 8, 0), Pip7 = PipRect(P, L, 8, 7);
+            const FRect Bars[4] = {L.Health, L.Stamina,
+                                   {L.Rage[0].X, L.Rage[0].Y, L.Rage[RageBlocks - 1].X + L.Rage[RageBlocks - 1].W - L.Rage[0].X, L.Rage[0].H},
+                                   {Pip0.X, Pip0.Y, Pip7.X + Pip7.W - Pip0.X, Pip0.H}};
+            float Size[4] = {}, Pull[4] = {}, BossWide = 0.f;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const FHudTri& T = List.Tris[t];
+                if (T.Part != EHudPart::Fill) continue;
+                const float CX = (T.V[0].P.X + T.V[1].P.X + T.V[2].P.X) / 3.f, CY = (T.V[0].P.Y + T.V[1].P.Y + T.V[2].P.Y) / 3.f;
+                for (int b = 0; b < 4; ++b)
+                    if (CX > Bars[b].X && CX < Bars[b].X + Bars[b].W && CY > Bars[b].Y && CY < Bars[b].Y + Bars[b].H)
+                        Size[b] += 0.5f * Cross(T.V[0].P, T.V[1].P, T.V[2].P);
+                if (T.Group == EHudGroup::Boss) BossWide = std::fmax(BossWide, T.V[2].P.X - T.V[0].P.X);
+            }
+            for (int b = 0; b < 4; ++b) Pull[b] = 0.001f * Behind::Pull(List, Grow(Bars[b], 3.f));
+            for (int b = 1; b < 4; ++b) First = First && Size[b] > 0.f && (bSliver || Size[0] >= 3.f * Size[b]) && Pull[0] >= 1.15f * Pull[b];
+            First = First && BossWide > 0.5f * L.Boss.W;
+            std::printf("  what pulls the eye, his health %s%s: health %.0f, stamina %.0f, rage %.0f, MP %.0f\n", bSliver ? "a sliver" : "full",
+                        bReady ? ", the finisher ready" : "", Pull[0], Pull[1], Pull[2], Pull[3]);
+            FBox Frames[24];
+            const int N = BarBoxes(Frames, 24, EHudGroup::Player);
+            for (int a = 0; a < N; ++a)
+                for (int b = 0; b < a; ++b)
+                {
+                    const float Across = std::fmax(Frames[a].X0 - Frames[b].X1, Frames[b].X0 - Frames[a].X1);
+                    const float Down = std::fmax(Frames[a].Y0 - Frames[b].Y1, Frames[b].Y0 - Frames[a].Y1);
+                    Parted = Parted && std::fmax(Across, Down) >= P.Px(4.f) - 0.01f;
+                }
+            Parted = Parted && N == (bReady ? 2 : 2 + RageBlocks) + 8;   // the full rage's block has no frame
+        }
+        Check(First, "his health is three times any other bar of STATUS, and pulls the eye the most, full or a sliver; a boss's is over half his window");
+        Check(Parted, "there is bare plum between any two bars of STATUS, 4 page px or more");
     }
 
     // every bar reads against its trough (WCAG 2.1 1.4.11, 3:1), each in its
@@ -695,15 +911,18 @@ static void Hud()
     // were Danger, System and Shadow, and Colour::Ash and Gold drew nothing.)
     const float CHealth = Contrast(Colour::Health, Colour::Trough), CStam = Contrast(Colour::Ash, Colour::Trough);
     const float CRage = Contrast(Colour::Gold, Colour::Trough), CTrail = Contrast(Colour::Ice, Colour::Health);
-    std::printf("  contrast: health %.2f, stamina %.2f, rage %.2f against the trough; the trail %.2f against the health\n",
-                CHealth, CStam, CRage, CTrail);
-    Check(CHealth >= 3.f && CStam >= 3.f && CRage >= 3.f && CTrail >= 3.f,
+    Build(FPage::For(1920, 1080), Worst(), List);   // in danger, where his health's trough reddens
+    const float CLow = Contrast(Colour::Health, TroughOf(Lay(FPage::For(1920, 1080)).Health));
+    std::printf("  contrast: health %.2f (%.2f in danger), stamina %.2f, rage %.2f against the trough; the trail %.2f against the health\n",
+                CHealth, CLow, CStam, CRage, CTrail);
+    Check(CHealth >= 3.f && CLow >= 3.f && CStam >= 3.f && CRage >= 3.f && CTrail >= 3.f,
           "every bar is 3:1 against its trough, and the trail against the health");
 
     // capacity: the worst case, twelve street bars on top, fits with room
     {
         const FPage P = FPage::For(3840, 2160);
         FHudState S = Worst(99, 0.5f);
+        S.bRageReady = false;   // five cells are more shapes than the one bar they close into
         S.NumStreet = MaxStreetBars;
         for (int i = 0; i < MaxStreetBars; ++i) S.Street[i] = {400.f + 250.f * static_cast<float>(i), 900.f, 0.4f, 0.8f};
         Build(P, S, List);
@@ -754,8 +973,116 @@ static void Hud()
         Check(Drawn && Inside && Read, "carried kits show a cross and their count inside STATUS's heading, legible");
     }
 
+    // his MP: nothing until he carries HAWK FIST; then, at every level's most
+    // and every MP he can have, one whole bright pip for each punch he can
+    // still burn (SaudFire::Lit's own cost), a place for each he can hold,
+    // all of it inside STATUS and clear of his rage
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = Lay(P);
+        bool None = true, Counted = true, Inside = true;
+        int Top = 0;
+        for (int Level = 1; Level <= SaudMenu::Ladder::MaxLevel; ++Level)
+        {
+            const float Max = SaudFire::MaxMana + static_cast<float>(SaudMenu::Stats::LevelMana(Level));
+            for (float Mp = 0.f; Mp <= Max; Mp += 1.f)
+                for (bool bHawk : {false, true})
+                {
+                    FHudState S;
+                    S.bHawk = bHawk; S.Mana = Mp / Max; S.ManaPunch = SaudFire::ManaCost / Max;
+                    Build(P, S, List);
+                    int Whole = 0, Places = 0;
+                    for (int t = 0; t < List.NumTris; ++t)
+                    {
+                        const FHudTri& T = List.Tris[t];
+                        if (!SameRgbLoose(T.V[0].C, Colour::Shadow)) continue;   // nothing else of the HUD is in his power's pink
+                        Whole += T.Part == EHudPart::Fill && T.V[0].C.A >= 0.999f;
+                        Places += T.Part == EHudPart::Keyline;
+                        for (const FHudVert& V : T.V)
+                            Inside = Inside && V.P.X > L.Rage[RageBlocks - 1].X + L.Rage[RageBlocks - 1].W + P.Px(12.f) && V.P.X < L.Player.X + L.Player.W
+                                     && V.P.Y > L.Player.Y + P.Px(HeadH) && V.P.Y < L.Player.Y + L.Player.H;
+                    }
+                    const FHudText* Word = FindText(EHudText::Mana);
+                    if (!bHawk) { None = None && Whole == 0 && Places == 0 && !Word; continue; }
+                    int Can = 0;
+                    while (SaudFire::Lit(true, Mp - static_cast<float>(Can) * SaudFire::ManaCost)) ++Can;
+                    Counted = Counted && Word && Whole == 2 * Can && Places == 2 * static_cast<int>(Max / SaudFire::ManaCost);
+                    Inside = Inside && Word && Word->At.X > L.Rage[RageBlocks - 1].X + L.Rage[RageBlocks - 1].W + P.Px(12.f);
+                    Top = Places / 2;
+                }
+        }
+        std::printf("  his MP: a pip a burning punch, 2 of them at level 1 and %d at the top\n", Top);
+        {
+            // two punches and a half: the third pip is filled half across, dim
+            const float Max = SaudFire::MaxMana + static_cast<float>(SaudMenu::Stats::LevelMana(SaudMenu::Ladder::MaxLevel));
+            FHudState S;
+            S.bHawk = true; S.ManaPunch = SaudFire::ManaCost / Max; S.Mana = 2.5f * S.ManaPunch;
+            Build(P, S, List);
+            float X0 = 1e9f, X1 = -1e9f;
+            for (int t = 0; t < List.NumTris; ++t)
+                if (List.Tris[t].Part == EHudPart::Fill && SameRgbLoose(List.Tris[t].V[0].C, Colour::Shadow) && List.Tris[t].V[0].C.A < 0.9f)
+                    for (const FHudVert& V : List.Tris[t].V) { X0 = std::fmin(X0, V.P.X); X1 = std::fmax(X1, V.P.X); }
+            const FRect R = PipRect(P, L, Punches(1.f, S.ManaPunch), 2);
+            Check(Near(X0, R.X, 0.5f) && Near(X1 - X0, 0.5f * R.W, 0.5f), "the pip still charging is dim, and filled only as far as its punch is");
+        }
+        Check(None, "without HAWK FIST no MP is drawn");
+        Check(Counted, "with it, a bright pip for every punch he can still burn, and a place for every one he can hold");
+        Check(Inside, "...inside STATUS, clear of his rage");
+    }
+
+    // the finisher ready is told from nearly ready in one still picture, at
+    // any point of its beat: where the five cells were, one solid block in the
+    // rage's own colour, saying READY in dark letters. His name stays. While
+    // health is in danger the block is dimmed.
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = Lay(P);
+        const FRect& Last = L.Rage[RageBlocks - 1];
+        const FRect Row = {L.Rage[0].X, Last.Y, Last.X + Last.W - L.Rage[0].X, Last.H};
+        bool Nearly = true, Full = true, Dimmed = true;
+        for (int k = 0; k < 40; ++k)
+            for (bool bLow : {false, true})
+                for (bool bReady : {false, true})
+                {
+                    FHudState S = Worst(0, 0.05f * static_cast<float>(k));
+                    S.Health = bLow ? 0.25f : 0.9f;
+                    S.bRageReady = bReady;
+                    S.Rage = bReady ? 1.f : 0.999f;
+                    Build(P, S, List);
+                    int Shapes = 0;
+                    float X0 = 1e9f, X1 = -1e9f, Widest = 0.f;
+                    bool Amber = true;
+                    float Weight = -1.f;
+                    for (int t = 0; t < List.NumTris; ++t)
+                    {
+                        const FHudTri& T = List.Tris[t];
+                        const float CY = (T.V[0].P.Y + T.V[1].P.Y + T.V[2].P.Y) / 3.f, CX = (T.V[0].P.X + T.V[1].P.X + T.V[2].P.X) / 3.f;
+                        if (T.Group != EHudGroup::Player || T.Part != EHudPart::Fill || CY < Row.Y || CY > Row.Y + Row.H || CX > Row.X + Row.W) continue;
+                        ++Shapes;
+                        float A = 1e9f, B = -1e9f;
+                        for (const FHudVert& V : T.V) { A = std::fmin(A, V.P.X); B = std::fmax(B, V.P.X); }
+                        X0 = std::fmin(X0, A); X1 = std::fmax(X1, B); Widest = std::fmax(Widest, B - A);
+                        Amber = Amber && T.V[0].C.R > 2.f * T.V[0].C.G && T.V[0].C.G > T.V[0].C.B && T.V[0].C.R > 0.5f;
+                        Weight = T.V[0].C.A;
+                    }
+                    const FHudText* Ready = FindText(EHudText::Ready);
+                    if (!bReady)
+                        Nearly = Nearly && !Ready && FindText(EHudText::Name) && Shapes == 2 * RageBlocks && Amber && Widest <= L.Rage[0].W + 0.5f;
+                    else
+                    {
+                        Full = Full && Ready && Ready->Stroke == 0.f && SameRgbLoose(Ready->Colour, Colour::Ink) && FindText(EHudText::Name)
+                               && Shapes == 6 && Amber && Near(X0, Row.X, 0.5f) && Near(X1, Row.X + Row.W, 0.5f)
+                               && Ready->At.X > X0 && Ready->At.X < X1;
+                        Dimmed = Dimmed && Near(Weight, bLow ? ReadyDim : 1.f, 1e-5f);
+                    }
+                }
+        Check(Nearly && Full, "the finisher ready is told from nearly ready in a still picture: one solid amber block saying READY where five cells were, his name kept");
+        Check(Dimmed, "the block is dimmed while his health is in danger, and only then");
+    }
+
     // danger: at 30 % health or under the player's window is edged in
-    // danger's vermilion, and pulses; above, in the System's cerise
+    // danger's vermilion, and pulses, and what is gone of his health turns a
+    // dark red; above, the System's cerise and the trough's own plum
     {
         const FPage P = FPage::For(1920, 1080);
         auto EdgeOf = [](EHudGroup G, FRgba& Out) {
@@ -779,15 +1106,40 @@ static void Hud()
             FRgba E;
             S.Health = 0.31f;
             Build(P, S, List);
-            Calm = Calm && EdgeOf(EHudGroup::Player, E) && SameRgbLoose(E, Colour::System);
+            Calm = Calm && EdgeOf(EHudGroup::Player, E) && SameRgbLoose(E, Colour::System)
+                        && SameRgbLoose(TroughOf(Lay(P).Health), Colour::Trough);
             S.Health = 0.30f;
             Build(P, S, List);
-            Warns = Warns && EdgeOf(EHudGroup::Player, E) && SameRgbLoose(E, Colour::Danger);
+            Warns = Warns && EdgeOf(EHudGroup::Player, E) && SameRgbLoose(E, Colour::Danger)
+                          && TroughOf(Lay(P).Health).R > 2.f * Colour::Trough.R;
             const float G = GlowOf(EHudGroup::Player);
             Lo = std::fmin(Lo, G); Hi = std::fmax(Hi, G);
         }
         Pulses = Hi - Lo > 0.1f;
-        Check(Calm && Warns, "at 30 % health or under the player's window is edged in danger; above, in the System's cerise");
+        {
+            // the sign that is not missed: STATUS's own cell solid danger, the
+            // word dark on it; calm, no cell, and the word lettered in the edge
+            bool Cell = true;
+            for (bool bLow : {false, true})
+            {
+                FHudState S = Worst(0, 0.f);
+                S.bBoss = false;
+                S.Health = bLow ? 0.25f : 0.9f;
+                Build(P, S, List);
+                const FLayout L = Lay(P);
+                float Right = -1.f;
+                for (int t = 0; t < List.NumTris; ++t)
+                    if (List.Tris[t].Part == EHudPart::Cell && SameRgbLoose(List.Tris[t].V[0].C, Colour::Danger) && List.Tris[t].V[0].C.A >= 0.999f)
+                        for (const FHudVert& V : List.Tris[t].V) Right = std::fmax(Right, V.P.X);
+                const FHudText* Word = nullptr;
+                for (int t = 0; t < List.NumTexts; ++t)
+                    if (List.Texts[t].Slot == EHudText::Title && List.Texts[t].Value == static_cast<int>(ETitle::Status)) Word = &List.Texts[t];
+                Cell = Cell && Word && (bLow ? Near(Right, L.Player.X + P.Px(DividerAt), 0.5f) && Word->Stroke == 0.f && SameRgbLoose(Word->Colour, Colour::Ink)
+                                             : Right < 0.f && Word->Stroke > 0.f && SameRgbLoose(Word->Colour, Colour::System));
+            }
+            Check(Cell, "in danger STATUS stands dark on a solid cell of its own, not the whole width; calm, there is none");
+        }
+        Check(Calm && Warns, "at 30 % health or under the player's window is edged in danger and his health's trough is red; above, they are the System's cerise and plain plum");
         Check(Pulses, "...and its glow pulses");
     }
 
@@ -878,25 +1230,31 @@ static void Hud()
     }
     Check(Sums && InOrder, "the rage blocks are the rage, filled left to right");
 
-    // The COMBO window: only from two hits, and the count between its
-    // heading and HITS, at its punch too
+    // The COMBO window: only from two hits, and the count inside it, under
+    // its heading, 16 page px clear of each side: two digits and three, at
+    // their punch too, and never more than 999
     {
         const FPage P = FPage::For(1920, 1080);
         const FLayout L = Lay(P);
         FHudState S = Worst(1, 0.f);
         Build(P, S, List);
         bool Only = GroupBox(EHudGroup::Combo).Any == false;
-        bool Between = true;
-        for (float Since : {0.f, 0.05f, 1.f})
+        bool Inside = true;
+        const struct { int Count; float Since; } Cases[] = {{99, 0.f}, {99, 0.05f}, {99, 1.f}, {100, 0.f}, {100, 1.f}, {999, 0.f}};
+        for (const auto& C : Cases)
         {
-            S = Worst(99, 0.f);
-            S.SinceCombo = Since;
+            S = Worst(C.Count, 0.f);
+            S.SinceCombo = C.Since;
             Build(P, S, List);
             const FHudText* N = FindText(EHudText::Count);
-            const FHudText* H = FindText(EHudText::Hits);
-            Between = Between && N && H && N->At.Y >= L.Combo.Y + P.Px(HeadH) - 0.5f && N->At.Y + N->Height <= H->At.Y + 0.5f;
+            const FRect B = N ? WordBox(*N) : FRect();
+            Inside = Inside && N && B.X >= L.Combo.X + P.Px(16.f) && B.X + B.W <= L.Combo.X + L.Combo.W - P.Px(16.f)
+                     && B.Y >= L.Combo.Y + P.Px(HeadH) && B.Y + B.H <= L.Combo.Y + L.Combo.H;
         }
-        Check(Only && Between, "the COMBO window shows from two hits, its count between its heading and HITS");
+        Check(Only && Inside, "the COMBO window shows from two hits, its count inside it under its heading, at its punch too");
+        Build(P, Worst(5000, 0.f), List);
+        const FHudText* Most = FindText(EHudText::Count);
+        Check(Most && Most->Value == 999, "past 999 the count shown stays 999");
     }
     // text is rastered at the size it is drawn: the line within half an em
     // pixel of the height asked, the em a whole number of pixels
@@ -925,7 +1283,8 @@ static bool SameRgb(const FRgba& A, const FRgba& B)
 // DT_LookColors.csv (2026-10-03): a colour set through PaletteSlot is the
 // colour drawn, every one of the thirteen has a slot, and the defaults are
 // what the palette starts as. (Since 2026-11-19 each bar has its own slot:
-// health, stamina and rage are drawn in Health, Ash and Gold.)
+// health, stamina and rage are drawn in Health, Ash and Gold; MP, since
+// 2026-12-23, in Shadow, HAWK FIST's own pink.)
 static void Palette()
 {
     static FDrawList L;
@@ -954,34 +1313,40 @@ static void Palette()
     Check(bGreen && !bOld, "a danger set in the live palette is the danger the HUD draws");
     Check(SameRgb(Colour::Danger, Defaults::Danger), "and the palette put back is the default again");
     // each bar is drawn in its own slot, and nothing else is a bar: set Health,
-    // Ash and Gold to three colours of their own and every fill of the HUD is
-    // the one of the bar it is -- the player's health, his stamina, each rage
-    // cell, the boss's bar and a street man's; and, with the System and Danger
-    // set to two of their own, so is every frame and edge: the stamina's in Ash,
-    // each rage cell's in Gold, a street man's bar's in the System, the boss's
-    // window in Danger and his WARNING heading in Danger
+    // Ash, Gold and Shadow to four colours of their own and every fill of the
+    // HUD is the one of the bar it is -- the player's health, his stamina, each
+    // rage cell, each pip of his MP, the boss's bar and a street man's; and,
+    // with the System, Danger and Ice set to three of their own, so is every
+    // frame and edge: the two men's health in Ice, the stamina's in Ash, each
+    // rage cell's in Gold, each pip's in Shadow, a street man's bar's in the
+    // System, the boss's window in Danger and his WARNING heading in Danger
     {
         const FRgba Gr{0.0f, 0.4f, 0.1f, 1.f}, Bl{0.1f, 0.1f, 0.9f, 1.f}, Or{0.9f, 0.5f, 0.0f, 1.f};
-        const FRgba Sy{0.8f, 0.0f, 0.8f, 1.f}, Dg{0.9f, 0.9f, 0.0f, 1.f};
+        const FRgba Sy{0.8f, 0.0f, 0.8f, 1.f}, Dg{0.9f, 0.9f, 0.0f, 1.f}, Pk{0.2f, 0.7f, 0.9f, 1.f}, Cr{0.6f, 0.7f, 0.5f, 1.f};
         FHudState Mix = Worst(99, 0.5f);
-        Mix.bRageReady = false;   // a full rage pulses toward cream: its cells are not the slot's own colour then
+        Mix.bRageReady = false;   // a full rage is one bar framed in Ice: Hud() has its own check for it
         Mix.NumStreet = 1;
         Mix.Street[0] = {400.f, 900.f, 0.4f, 0.8f};
         FRgba* const SH = PaletteSlot("Health"); FRgba* const SA = PaletteSlot("Ash"); FRgba* const SG = PaletteSlot("Gold");
         FRgba* const SS = PaletteSlot("System"); FRgba* const SD = PaletteSlot("Danger");
-        if (!SH || !SA || !SG || !SS || !SD)
+        FRgba* const SP = PaletteSlot("Shadow"); FRgba* const SI = PaletteSlot("Ice");
+        const char* const BarsSay = "health, stamina, rage and MP are each drawn in their own slot: Health, Ash, Gold and Shadow; the boss's bar and a street man's in Health";
+        const char* const FramesSay = "every frame and edge is drawn in its own slot: a man's health Ice, the stamina's Ash, a rage cell's Gold, a pip's Shadow, a street man's bar's the System, the boss's window and WARNING Danger";
+        if (!SH || !SA || !SG || !SS || !SD || !SP || !SI)
         {
-            Check(false, "health, stamina and rage are each drawn in their own slot: Health, Ash and Gold; the boss's bar and a street man's in Health");
-            Check(false, "every frame and edge is drawn in its own slot: the stamina's Ash, a rage cell's Gold, a street man's bar's the System, the boss's window and WARNING Danger");
+            Check(false, BarsSay);
+            Check(false, FramesSay);
             return;
         }
-        const FRgba WasH = *SH, WasA = *SA, WasG = *SG, WasS = *SS, WasD = *SD;
-        *SH = Gr; *SA = Bl; *SG = Or; *SS = Sy; *SD = Dg;
+        const FRgba WasH = *SH, WasA = *SA, WasG = *SG, WasS = *SS, WasD = *SD, WasP = *SP, WasI = *SI;
+        *SH = Gr; *SA = Bl; *SG = Or; *SS = Sy; *SD = Dg; *SP = Pk; *SI = Cr;
         Build(P, Mix, L);
         const FLayout Ly = Lay(P);
         auto In = [](const FRect& R, float X, float Y) { return X >= R.X - 0.5f && X <= R.X + R.W + 0.5f && Y >= R.Y - 0.5f && Y <= R.Y + R.H + 0.5f; };
-        int NHealth = 0, NStamina = 0, NRage = 0, NBoss = 0, NStreet = 0;
-        int NStaminaFrame = 0, NRageFrame = 0, NStreetFrame = 0, NBossEdge = 0, NWarning = 0;
+        const FRect Pip0 = PipRect(P, Ly, 8, 0), Pip7 = PipRect(P, Ly, 8, 7);
+        const FRect Pips = {Pip0.X, Pip0.Y, Pip7.X + Pip7.W - Pip0.X, Pip0.H};
+        int NHealth = 0, NStamina = 0, NRage = 0, NMana = 0, NBoss = 0, NStreet = 0;
+        int NHealthFrames = 0, NStaminaFrame = 0, NRageFrame = 0, NManaFrame = 0, NStreetFrame = 0, NBossEdge = 0, NWarning = 0;
         bool bBars = true, bFrames = true;
         for (int t = 0; t < L.NumTris; ++t)
         {
@@ -994,18 +1359,20 @@ static void Palette()
                 else if (T.Group == EHudGroup::Boss) { Want = &Gr; ++NBoss; }
                 else if (In(Ly.Health, CX, CY)) { Want = &Gr; ++NHealth; }
                 else if (In(Ly.Stamina, CX, CY)) { Want = &Bl; ++NStamina; }
+                else if (In(Pips, CX, CY)) { Want = &Pk; ++NMana; }
                 else for (int i = 0; i < RageBlocks; ++i) if (In(Ly.Rage[i], CX, CY)) { Want = &Or; ++NRage; }
                 for (const FHudVert& V : T.V) bBars = bBars && Want && SameRgb(V.C, *Want);
                 continue;
             }
-            // the frames and edges: RGB only (a frame carries alpha 0.6 or 0.9, a window's glow fades to 0).
-            // The player's health frame (the window's edge colour) and the boss's bar frame are not examined.
+            // the frames and edges: RGB only (a frame carries an alpha of its own, a window's glow fades to 0)
             if (T.Part == EHudPart::Keyline)
             {
                 if (T.Group == EHudGroup::Street) { Want = &Sy; ++NStreetFrame; }
-                else if (T.Group == EHudGroup::Player && In(Ly.Stamina, CX, CY)) { Want = &Bl; ++NStaminaFrame; }
-                else if (T.Group == EHudGroup::Player)
-                    for (int i = 0; i < RageBlocks; ++i) if (In(Ly.Rage[i], CX, CY)) { Want = &Or; ++NRageFrame; }
+                else if (T.Group == EHudGroup::Boss || In(Ly.Health, CX, CY)) { Want = &Cr; ++NHealthFrames; }
+                else if (In(Ly.Stamina, CX, CY)) { Want = &Bl; ++NStaminaFrame; }
+                else if (In(Pips, CX, CY)) { Want = &Pk; ++NManaFrame; }
+                else for (int i = 0; i < RageBlocks; ++i) if (In(Ly.Rage[i], CX, CY)) { Want = &Or; ++NRageFrame; }
+                bFrames = bFrames && Want;
             }
             else if (T.Part == EHudPart::Edge && T.Group == EHudGroup::Boss) { Want = &Dg; ++NBossEdge; }
             if (Want) for (const FHudVert& V : T.V) bFrames = bFrames && SameRgb(V.C, *Want);
@@ -1017,14 +1384,13 @@ static void Palette()
             ++NWarning;
             bFrames = bFrames && X.Group == EHudGroup::Boss && SameRgb(X.Colour, Dg);
         }
-        *SH = WasH; *SA = WasA; *SG = WasG; *SS = WasS; *SD = WasD;
-        std::printf("  fills by bar: health %d, stamina %d, rage %d, boss %d, street %d triangles\n", NHealth, NStamina, NRage, NBoss, NStreet);
-        std::printf("  frames and edges: stamina %d, rage %d, street %d, boss window %d triangles, %d WARNING heading\n",
-                    NStaminaFrame, NRageFrame, NStreetFrame, NBossEdge, NWarning);
-        Check(bBars && NHealth > 0 && NStamina > 0 && NRage >= 2 * RageBlocks && NBoss > 0 && NStreet > 0,
-              "health, stamina and rage are each drawn in their own slot: Health, Ash and Gold; the boss's bar and a street man's in Health");
-        Check(bFrames && NStaminaFrame > 0 && NRageFrame >= 2 * RageBlocks && NStreetFrame > 0 && NBossEdge > 0 && NWarning == 1,
-              "every frame and edge is drawn in its own slot: the stamina's Ash, a rage cell's Gold, a street man's bar's the System, the boss's window and WARNING Danger");
+        *SH = WasH; *SA = WasA; *SG = WasG; *SS = WasS; *SD = WasD; *SP = WasP; *SI = WasI;
+        std::printf("  fills by bar: health %d, stamina %d, rage %d, MP %d, boss %d, street %d triangles\n", NHealth, NStamina, NRage, NMana, NBoss, NStreet);
+        std::printf("  frames and edges: health %d, stamina %d, rage %d, MP %d, street %d, boss window %d triangles, %d WARNING heading\n",
+                    NHealthFrames, NStaminaFrame, NRageFrame, NManaFrame, NStreetFrame, NBossEdge, NWarning);
+        Check(bBars && NHealth > 0 && NStamina > 0 && NRage >= 2 * RageBlocks && NMana > 0 && NBoss > 0 && NStreet > 0, BarsSay);
+        Check(bFrames && NHealthFrames == 4 && NStaminaFrame > 0 && NRageFrame >= 2 * RageBlocks && NManaFrame > 0 && NStreetFrame > 0
+              && NBossEdge > 0 && NWarning == 1, FramesSay);
     }
     std::printf("  the live palette: %d slots; a danger set through it drawn, and each bar in its own\n", PaletteSlotCount);
 }

@@ -18,14 +18,18 @@ class AEnemyFighter;
  * since then as a dark seinen's ("make all game like dark anime adult
  * style").
  *
- * Top left, Saud's corner on a torn ink-wash sweep: his name, his rage as
- * five leaning cuts, his stamina in ash, his health a leaning blood slash
- * with a bone trail that holds for a beat and then drains, and blood
- * dripping under it at low health. Right, the combo count on an ink-rimmed
- * blood splat once it reaches two, punching as it goes up. Bottom, a
- * boss's name on a manga title panel that wipes open when he is first
- * seen, over a blood slash (ember when he is enraged) and his bar. Over a
- * street man's head, a short leaning bar for a while after he is hit.
+ * Every part is a window of the System since 2026-10-03, and since
+ * 2026-12-23 they are a frame round the fight. Top left, STATUS: its own
+ * cell, his name and the repair kits he carries; his health with a cream
+ * trail that holds for a beat and then drains; his stamina a thin line; his
+ * rage as five cells, which a full rage turns into one solid block saying
+ * READY in dark letters; and, once he carries HAWK FIST, "MP" and one pip a
+ * burning punch. At low health its edge pulses in danger's colour, the
+ * STATUS cell turns solid danger and what is gone of the bar a dark red.
+ * Right, COMBO: the count alone, from two, punching as it goes up, never
+ * over 999. Along the bottom, under the men's feet, a boss's WARNING: his
+ * name and his health on one line, wiping open when he is first seen. Over
+ * a street man's head, a short bar for a while after he is hit.
  *
  * Every shape, colour and number is SaudHud::Build's (Combat/SaudAnime.h),
  * a pure function the harness checks -- title-safe, apart, out of the
@@ -33,8 +37,9 @@ class AEnemyFighter;
  * hud_preview.py draws without an engine. This gathers the game's state
  * into an FHudState and rasterises Build's list: its triangles batched
  * into one Canvas triangle item between texts, so the order is kept, and
- * each text stroked in ink. Canvas, not UMG: it needs no asset, so it works
- * the first time the project opens.
+ * each text stroked in ink (a dark word on its own solid block has none).
+ * Canvas, not UMG: it needs no asset, so it works the first time the project
+ * opens.
  *
  * Since 2026-09-30 the menus too: while USaudMenuSubsystem has one open,
  * SaudMenu::Build's list (Combat/SaudMenu.h) is drawn the same way, over
