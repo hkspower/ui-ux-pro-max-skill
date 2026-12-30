@@ -7371,3 +7371,33 @@ shows all of him in his face cell; the saved sheet took `Cam.004` by a scratch
 run. **Not verified:** Blender previews; no engine has drawn any of it. In
 particular the map views draw no height fog, so the empty space round the
 districts comes out black.
+
+## The main menu without pink -- 2026-12-30
+
+Asked as "yes" to "change the game's own main menu to match those two
+pictures, with no pink and a mint FIGHT button" (the two pictures were edits of
+the saved 3D title, not of the game). **The Title screen only**, in
+`Combat/SaudMenu.h`:
+
+- The panel's plum and the System's cerise are drawn as their own grey
+  (`Grey()`: same luminance, no hue): the wash and its top line, the bar under
+  SAUD, the plates and their keylines, the A / B rims (`FMenuSink`, told the
+  screen). A PlayStation pad's circle keeps its red rim.
+- The focused plate -- FIGHT, or CONTINUE with a save -- is solid mint
+  (`Look_Ash`), breathing 85-100 % of the way up from the grey
+  (`TitleFocusFill`), its label ink with no edge.
+- The cream lettering and keyline are as they were, and so is every other
+  screen: Settings, Controls, the quit / new-game question, the pause, status,
+  training and the fight HUD still wear the System's cerise.
+
+**Tests** (`Tools/harness/tests/menu.cpp`): the Title may draw no cerise, plum
+or pink, glyphs and text included; its mint is 13 : 1 on the grey panel and its
+ink label 14 : 1 on the mint. Two rules are the Title's own, because a dark word
+on a light block wants no edge and a solid block no line round it: its focused
+label has no stroke and is held 7 : 1 against the plate under it (not the
+panel), and its keyline is held 3 : 1 against the panel (not 1.8 : 1 against the
+fill). Five sabotages, each caught. The harness passes.
+
+`menu_preview.py`'s stand-in backdrop is grey under the Title.
+`Docs/renders/menu-title*.png` are re-rendered. **Not verified:** nothing is
+compiled or run in Unreal.

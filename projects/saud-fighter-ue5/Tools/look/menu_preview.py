@@ -16,7 +16,8 @@ holds no copy of them.
 
 STAND-INS, not the engine's:
   - the Title, the Settings and the Controls screen are drawn over a plain
-    plate of the palette's Trough, a deep plum. In the game the Title stands over
+    plate of the palette's Trough, a deep plum (its grey under the Title,
+    which wears no pink since 2026-12-30). In the game the Title stands over
     the level itself -- since 2026-10-01 Saud live in his guard, framed by
     ASaudTitleCamera, drawn over the souq by Tools/blender/title_preview.py
     (menu-title-3d*.png) -- and a page opened from the Title stands over
@@ -85,7 +86,10 @@ def draw(exe, bg, w, h, state, out):
     over_fight = state["screen"] in ("pause", "status", "training") or state.get("ask") == "train"
     r = hud_preview.Raster(hud_preview.background(bg, w, h) if over_fight else plate(w, h), 3 if w <= 2560 else 2)
     if not over_fight:
-        r.lin[:] = np.array(TROUGH, np.float32)   # exact linear Trough, not a rounded sRGB byte
+        under = TROUGH                             # exact linear Trough, not a rounded sRGB byte
+        if state["screen"] == "title":
+            under = (0.2126 * TROUGH[0] + 0.7152 * TROUGH[1] + 0.0722 * TROUGH[2],) * 3
+        r.lin[:] = np.array(under, np.float32)
     done = 0
     for item in d["texts"]:
         for t in d["tris"][done:item["after"]]:
