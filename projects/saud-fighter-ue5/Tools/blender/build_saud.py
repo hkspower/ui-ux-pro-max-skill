@@ -1301,9 +1301,22 @@ for _g in (KICKBOXER_GUARD, PEEKABOO_GUARD, HEAVY_GUARD):
 # knees went straight ahead: its rear foot turns out 35 degrees, and its knee
 # stood 38 inside the toes in the Guard, 40 in the Block, 37 to 50 in a step.
 GUARD["knee_pole"] = "track"
-GUARDS = {"boxer": GUARD, "mma": MMA_GUARD, "kickboxer": KICKBOXER_GUARD,
+# AL-SAQR's glove body (asked 2026-12-22): no arms to hold up, so the guard is
+# its legs and the glove on them -- the left leg leading, the weight back on
+# the rear, the glove's chin tucked. Solved on his own joints
+# (build_saqr.set_joints) for the kickboxer's feet, with the hips bladed less
+# so the face stays on the man; the arms stay the kickboxer's (they carry no
+# mesh). The kickboxer's stays for the chin Saud's punches are struck at.
+GLOVE_GUARD = dict(KICKBOXER_GUARD, **{
+    "spine_01": (0.0, -0.045, 1.0), "spine_02": (0.0, -0.090, 1.0), "spine_03": (0.0, -0.130, 1.0),
+    "neck_01": (0.0, -0.235, 1.0), "head": (0.0, -0.080, 1.0),
+    "thigh_l": (0.0288, -0.4419, -0.8966), "calf_l": (0.056, -0.0232, -0.9981),
+    "thigh_r": (-0.271, -0.1885, -0.9415), "calf_r": (0.1401, 0.3766, -0.915),
+    "twist:pelvis": -0.210, "twist:spine_01": 0.070, "twist:spine_02": 0.070, "twist:spine_03": 0.070})
+
+GUARDS = {"boxer": GUARD, "mma": MMA_GUARD, "kickboxer": KICKBOXER_GUARD, "glove": GLOVE_GUARD,
           "peekaboo": PEEKABOO_GUARD, "heavy": HEAVY_GUARD}
-STANCE_OF = {"saud": "mma", "saqr": "kickboxer", "boss": "peekaboo", "zayos": "heavy"}
+STANCE_OF = {"saud": "mma", "saqr": "glove", "boss": "peekaboo", "zayos": "heavy"}
 
 
 def guard_for(name):

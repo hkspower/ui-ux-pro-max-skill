@@ -55,7 +55,7 @@ CLIPS_OUT = os.path.join(ROOT, "Tools", "harness", "stance_clips.h")
 
 # the men's sets, each on his own guard (build_motion.GUARD_OF; Street the boxer's)
 SETS = (("Saud", "Saud", "mma"), ("Street", "Street", "boxer"), ("Boss", "Bosses", "peekaboo"),
-        ("Saqr", "Bosses", "kickboxer"), ("Zayos", "Bosses", "heavy"))
+        ("Saqr", "Bosses", "glove"), ("Zayos", "Bosses", "heavy"))
 GAITS = ("A_Saud_Mocap_Walk_Slow", "A_Saud_Mocap_Walk", "A_Saud_Mocap_Walk_Brisk",
          "A_Saud_Mocap_Jog", "A_Saud_Mocap_Run")
 

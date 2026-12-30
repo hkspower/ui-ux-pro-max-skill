@@ -9,6 +9,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "World/WaveDirector.h"
+#include "Components/CapsuleComponent.h"
 
 AEnemyFighter::AEnemyFighter()
 {
@@ -51,6 +52,16 @@ void AEnemyFighter::ConfigureFromDefinition(const FFighterDef& Def, int32 Tier,
 	if (FightStyle && !Def.FightStyle.IsNull())
 	{
 		FightStyle->Style = Def.FightStyle.LoadSynchronous();
+	}
+
+	// A body wider than a man's (AL-SAQR's glove) gets a capsule as wide.
+	const float Radius = SaudArena::BodyRadius(TCHAR_TO_ANSI(*MotionSet.ToString()));
+	if (Radius > 0.f)
+	{
+		if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+		{
+			Capsule->SetCapsuleRadius(Radius);
+		}
 	}
 
 	// Enemies are not stamina limited — that budget is the player's problem.

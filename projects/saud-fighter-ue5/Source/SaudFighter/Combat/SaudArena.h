@@ -77,6 +77,14 @@ namespace SaudArena
 		OutAcross = Delta.X * -Facing.Y + Delta.Y * Facing.X;
 	}
 
+	/** A man's own capsule radius, cm, where the engine's 34 is too thin for
+	    his body; 0 keeps it. AL-SAQR's glove is over a metre wide
+	    (2026-12-30): at 34 Saud walked into it. */
+	inline float BodyRadius(const char* Set)
+	{
+		return Set && Set[0] == 'S' && Set[1] == 'a' && Set[2] == 'q' && Set[3] == 'r' && Set[4] == 0 ? 46.f : 0.f;
+	}
+
 	inline bool InHitbox(const FVector& Origin, const FVector& Facing, const FVector& Target,
 	                     float Reach, float Lateral, float Behind = HitboxBehind, float Over = HitboxOver)
 	{

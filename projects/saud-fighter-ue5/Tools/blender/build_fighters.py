@@ -1630,6 +1630,14 @@ def stand_check():
     return bad
 
 
+def glove(out):
+    """AL-SAQR is a glove on two legs (2026-12-30): his body, maps and rig file
+    are build_saqr.py's. Building him here would put the old man back."""
+    print("\n== saqr: build_saqr.py"); sys.stdout.flush()
+    cmd = [sys.executable, os.path.join(HERE, "build_saqr.py"), "--build"] + (["--out", out] if out else [])
+    return subprocess.call(cmd, cwd=HERE)
+
+
 def main():
     argv = sys.argv[1:]
     if "--stand-check" in argv:
@@ -1682,6 +1690,8 @@ def main():
     kinds = kinds or list(ROSTER)
     if "--one" in flags:
         i = flags.index("--one"); kind = flags[i + 1]
+        if kind == "saqr":
+            sys.exit(glove(None))
         one(kind, [f for j, f in enumerate(flags) if j not in (i, i + 1)])
         return
     check(kinds)
@@ -1693,6 +1703,10 @@ def main():
         out = os.path.abspath(flags[flags.index("--out") + 1])
     os.makedirs(out, exist_ok=True)
     results = {}
+    glove_failed = False
+    if "saqr" in kinds:
+        kinds = [k for k in kinds if k != "saqr"]
+        glove_failed = glove(os.path.join(out, "saqr") if "--out" in flags else None) != 0
     for kind in kinds:
         t = time.time()
         log = os.path.join(out, "%s.log" % kind)
@@ -1716,7 +1730,7 @@ def main():
         f = r["factors"]
         print("%-8s %6d %6d %5d %6.3f %7.3f %7.3f %7.3f" % (
             r["name"], r["tris"], r["verts"], r["bones"], r["roundtrip_gltf"]["height"], f["h"], f["l"], f["t"]))
-    if any(r is None for r in results.values()):
+    if glove_failed or any(r is None for r in results.values()):
         sys.exit(1)
 
 

@@ -7193,3 +7193,36 @@ name a check by an old message). `hud_preview.py`, `system_preview.py`.
 **Not verified:** nothing compiled or run in Unreal, and the engine draws its
 own Roboto where the previews draw DejaVu. **Seen, not changed:** a pop-up
 can still lie over heads in a close camera, as before.
+
+## AL-SAQR is a glove on two legs -- 2026-12-30
+
+Asked as "give AL-SAQR a new body, a giant red kickboxing glove with a face
+and two legs, in place of the human one". Original design, no logos. His
+name, health, stage, kicks and in-and-out style are unchanged. **Everything
+above about his body as a man** (the crest, the kickboxer's guard, his arms,
+his hair and clothes) describes the man he replaced.
+
+- **Body** (`Tools/blender/build_saqr.py`, `glove_sculpt.py`): 2.6 m, no
+  arms, on the shared 62 bones (the arm bones carry no mesh), 80,790
+  triangles. `build_fighters.py saqr` hands him to `build_saqr.py`.
+- **Moves** (`motion_glove.py`): jab, cross and knee are one slam of the
+  whole glove, each with the replaced strike's timing and damage. The guard is
+  left leg forward, weight back, chin in. Kick and spinning kick stay, set
+  lower for his longer legs. The victory is two hops.
+- **Going down:** the glove is weighted to the head, so a falling man's
+  chin-up head turn stood it upright over his knees. Only `GLOVE_LOOK` (0.12)
+  of that turn is kept, and `down_check` fails a glove less than 55 degrees
+  back (65 at death); the `sat_up` sabotage bites.
+- **In game:** the slams are `ELimb::Body` in `SaudIK` (no limb of his is
+  drawn to the man; the guard and sparks meet the glove). Blows on him land at
+  `motion_glove.ON_GLOVE`'s marks (`SaudIK::OnVictim`). His neck and head
+  take a fifth of a look (`HeadGive`); more wrings the glove. Capsule radius
+  46 (`SaudArena::BodyRadius`). Reach is unchanged: the glove's front lands
+  1.43 m ahead, which meets a man about 1.75 m off.
+- **Still to do in the editor** (nothing here has been built in Unreal):
+  `DT_Fighters.csv` names no mesh or class for him, so his pawn class or
+  Blueprint must be given the mesh from `Content/Models/Saqr.fbx`; per-bone Translation Retargeting as for
+  every man; a physics asset for the glove before any ragdoll. No ragdoll
+  code exists. His HP bar is the boss bar at the top of the screen, unchanged.
+- **Unused now:** `Content/Textures/Saqr/T_Saqr_{Hair,Shoe,Tee}_*` (9 maps).
+  Left on disk.

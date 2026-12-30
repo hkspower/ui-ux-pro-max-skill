@@ -1231,9 +1231,9 @@ namespace SaudIK
 	/** Which limb throws a strike, which point of it lands, and where on the
 	    man: motion_hits.py's TIP and TARGET, the table the Blender pairs were
 	    placed by. Anything else strikes with nothing and is left to its clip. */
-	enum class ELimb : unsigned char { None, Arm, Leg };
+	enum class ELimb : unsigned char { None, Arm, Leg, Body };     // Body: the whole man lands it (AL-SAQR's glove)
 	enum class ETip : unsigned char { None, Knuckles, Ball, Knee };
-	enum class EMarkBone : unsigned char { Head, Spine02, Spine03 };
+	enum class EMarkBone : unsigned char { Head, Spine02, Spine03, Neck01 };
 
 	/** How far under its own skin each striking point's joint sits:
 	    hand_end is the knuckle joint, ball_ the joint under the ball of the
@@ -1319,6 +1319,33 @@ namespace SaudIK
 			if (Is(Row, "Hook")) Arm('l');
 			else if (Is(Row, "Special")) Arm('r');
 		}
+		else if (Is(Set, "Saqr") && (Is(Row, "Jab") || Is(Row, "Cross") || Is(Row, "Knee")))
+		{
+			// AL-SAQR is a glove on two legs (2026-12-30): no arms, so his jab,
+			// cross and knee are one slam of the whole glove, which his clip
+			// throws. No limb of his is drawn to the man; the guard and the
+			// sparks meet it as a straight punch at the chin.
+			const char Side = K.Side;
+			K = StrikeOf("Jab");
+			K.Limb = ELimb::Body; K.Side = Side; K.Tip = ETip::None; K.Skin = 0.f;
+		}
+		return K;
+	}
+
+	/** The marks are a man's. A blow on AL-SAQR's glove lands on its surface --
+	    Tools/blender/motion_glove.py's ON_GLOVE, the table his pairs are
+	    placed by, over his BodyScale of 1.131, which MarkPoint multiplies
+	    back. On anyone else, K as it is. */
+	inline FStrike OnVictim(FStrike K, const char* Row, const char* Set)
+	{
+		if (!Row || !Set || K.Limb == ELimb::None) return K;
+		auto Is = [](const char* A, const char* B) { while (*A && *B && *A == *B) { ++A; ++B; } return *A == 0 && *B == 0; };
+		if (!Is(Set, "Saqr")) return K;
+		if (Is(Row, "Jab") || Is(Row, "Cross")) { K.Bone = EMarkBone::Neck01;  K.Mark = FVector(33.6f, -1.8f, 3.5f); }
+		else if (Is(Row, "Hook"))               { K.Bone = EMarkBone::Neck01;  K.Mark = FVector(32.7f, -8.8f, 3.5f); }
+		else if (Is(Row, "Kick"))               { K.Bone = EMarkBone::Spine02; K.Mark = FVector(1.8f, -30.1f, -2.7f); }
+		else if (Is(Row, "Knee"))               { K.Bone = EMarkBone::Spine02; K.Mark = FVector(30.1f, 0.f, 1.8f); }
+		else if (Is(Row, "Special"))            { K.Bone = EMarkBone::Spine02; K.Mark = FVector(30.1f, 0.f, 7.1f); }
 		return K;
 	}
 
@@ -1427,6 +1454,12 @@ namespace SaudIK
 	    front of his waist off the pelvis (Saud's waist is 0.78 m round, 12 cm
 	    from its middle to its front). */
 	constexpr float BeltForward = 12.f;
+
+	/** ... and a set's own: AL-SAQR's glove is that much rounder at the waist. */
+	inline float BeltOf(const char* Set)
+	{
+		return Set && Set[0] == 'S' && Set[1] == 'a' && Set[2] == 'q' && Set[3] == 'r' && Set[4] == 0 ? 27.f : BeltForward;
+	}
 
 	/** Where a blow lands when its mark is out of reach: as high on him as the
 	    limb reaches, on the line down his front from the mark to his belt --
@@ -1937,6 +1970,15 @@ namespace SaudIK
 	/** The neck takes this share of the neck-and-head turn, the head the rest. */
 	constexpr float NeckShare = 0.35f;
 
+	/** How much of the neck's and head's turn a set takes, yaw and pitch.
+	    AL-SAQR's face is the front of his glove and his neck carries none of
+	    it: turned as a man's head it wrings across the middle, so his look is
+	    mostly his body's. */
+	inline float HeadGive(const char* Set)
+	{
+		return Set && Set[0] == 'S' && Set[1] == 'a' && Set[2] == 'q' && Set[3] == 'r' && Set[4] == 0 ? 0.2f : 1.f;
+	}
+
 	/** Each of the five's share of the look's pitch, root first: the face
 	    does most of a nod, the chest a little, the lumbar none. */
 	inline constexpr float PitchShare[ChainBones] = {0.f, 0.05f, 0.10f, 0.35f, 0.50f};
@@ -2169,7 +2211,7 @@ namespace SaudIK
 		float Pitch[ChainBones] = {0.f, 0.f, 0.f, 0.f, 0.f};
 	};
 
-	inline FChainTurn ShareTurn(const FTurn& S)
+	inline FChainTurn ShareTurn(const FTurn& S, float Give = 1.f)
 	{
 		FChainTurn T;
 		T.Hips = S.Hips;
@@ -2177,9 +2219,9 @@ namespace SaudIK
 		const float Trunk = FMath::Clamp(S.Chest, -SpineYawLimit, SpineYawLimit);
 		const float Neck = FMath::Clamp(S.Head - Trunk, -NeckYawLimit, NeckYawLimit);
 		for (int I = 0; I < 3; ++I) T.Yaw[I] = W * SpineShare[I] * Trunk;
-		T.Yaw[3] = W * NeckShare * Neck;
-		T.Yaw[4] = W * (1.f - NeckShare) * Neck;
-		for (int I = 0; I < ChainBones; ++I) T.Pitch[I] = W * PitchShare[I] * S.Pitch;
+		T.Yaw[3] = W * NeckShare * Neck * Give;
+		T.Yaw[4] = W * (1.f - NeckShare) * Neck * Give;
+		for (int I = 0; I < ChainBones; ++I) T.Pitch[I] = W * PitchShare[I] * S.Pitch * (I >= 3 ? Give : 1.f);
 		return T;
 	}
 

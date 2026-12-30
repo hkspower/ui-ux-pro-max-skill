@@ -1215,3 +1215,10 @@ feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.BlockGive = Fighter-
 feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.bBlockGiveHeavy = Fighter->bBlockGiveHeavy;##|the motion component hands the give
 feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.Parry = Fighter->ParryShowRemaining;##|the motion component hands the give
 feel|Source/SaudFighter/Combat/SaudMotionComponent.cpp|s#In.bParried = Fighter->bParriedReel;##|the motion component hands the give
+
+# ---- 2026-12-30, AL-SAQR's glove body
+ik|Source/SaudFighter/Combat/SaudIK.h|s#K.Limb = ELimb::Body; K.Side = Side;#K.Side = Side;#|AL-SAQR's jab, cross and knee are one slam
+ik|Source/SaudFighter/Combat/SaudIK.h|s#K.Mark = FVector(32.7f, -8.8f, 3.5f);#K.Mark = FVector(24.8f, -24.8f, 0.f);#|a blow on AL-SAQR lands on his glove
+ik|Source/SaudFighter/Combat/SaudIK.h|s#? 0.2f : 1.f;#? 1.f : 1.f;#|AL-SAQR's glove takes a fifth
+ik|Source/SaudFighter/Combat/SaudIK.h|s#? 27.f : BeltForward;#? BeltForward : BeltForward;#|a knee at AL-SAQR meets the front of his glove
+arena|Source/SaudFighter/Combat/SaudArena.h|s#? 46.f : 0.f;#? 0.f : 0.f;#|AL-SAQR's glove has a capsule

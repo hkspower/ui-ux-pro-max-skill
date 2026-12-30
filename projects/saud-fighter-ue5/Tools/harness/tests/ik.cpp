@@ -853,7 +853,8 @@ static void Hands()
                 const bool Ok = ((W == "lead_arm" || W == "hand_l") && L == ELimb::Arm && Side == 'l')
                              || ((W == "rear_arm" || W == "hand_r") && L == ELimb::Arm && Side == 'r')
                              || ((W == "rear_leg" || W == "foot_r") && L == ELimb::Leg && Side == 'r')
-                             || (W == "foot_l" && L == ELimb::Leg && Side == 'l');
+                             || (W == "foot_l" && L == ELimb::Leg && Side == 'l')
+                             || (W == "body" && L == ELimb::Body);              // AL-SAQR's slam
                 if (!Ok) { ++Wrong; std::printf("  %s's %s: the manifest says %s\n", R.at("Fighter").c_str(), R.at("Attack").c_str(), W.c_str()); }
             }
         std::printf("  %d attack clips in every set's manifest\n", Rows);
@@ -1008,6 +1009,42 @@ static void Contact()
               "no set named, or any set but Saud's: the men's rows");
         const FVector GS = StrikeWay("Special", "Gorilla");
         Check(GS.Z < -0.8 && GS.Y == 0.0 && StrikeWay("Nothing", "Saud").X == 1.0, "the Gorilla's Special is his fist brought down; a row with no limb goes straight in");
+    }
+    {   // AL-SAQR, a glove on two legs (2026-12-30): no arms, so one slam of the whole glove for jab, cross and knee
+        const FStrike J = StrikeOf("Jab", "Saqr"), Cr = StrikeOf("Cross", "Saqr"), Kn = StrikeOf("Knee", "Saqr");
+        Check(J.Limb == ELimb::Body && Cr.Limb == ELimb::Body && Kn.Limb == ELimb::Body && J.Tip == ETip::None && Cr.Side == 'r'
+              && J.Bone == EMarkBone::Head && FVector::Dist(Kn.Mark, StrikeOf("Jab").Mark) < 0.01f
+              && StrikeOf("Kick", "Saqr").Limb == ELimb::Leg && StrikeOf("Special", "Saqr").Limb == ELimb::Leg
+              && StrikeOf("Jab", "Saud").Limb == ELimb::Arm,
+              "AL-SAQR's jab, cross and knee are one slam of his whole body at the chin; his kicks stay kicks");
+        // the marks on his glove against motion_glove.py's ON_GLOVE, read from the file
+        const std::string Body = DictBody(Slurp("Tools/blender/motion_glove.py"), "ON_GLOVE = {");
+        const float His = BodyScale(189.1f);          // his head joint over Saud's (build_saqr's LEG, 1.131)
+        int Read = 0, Off = 0;
+        for (size_t I = 0; (I = Body.find('"', I)) != std::string::npos;)    // "Name": ("bone", (x, y, z), size)
+        {
+            const size_t A = Body.find('"', I + 1), B = Body.find("(\"", A), C = Body.find('"', B + 2), D = Body.find('(', C);
+            if (A == std::string::npos || B == std::string::npos || C == std::string::npos || D == std::string::npos) break;
+            const std::string Row = Body.substr(I + 1, A - I - 1), Bone = Body.substr(B + 2, C - B - 2);
+            float X = 0.f, Y = 0.f, Z = 0.f;
+            if (std::sscanf(Body.c_str() + D + 1, "%f , %f , %f", &X, &Y, &Z) != 3) break;
+            I = Body.find(')', Body.find(')', D) + 1) + 1;
+            ++Read;
+            const FStrike K = OnVictim(StrikeOf(Row.c_str()), Row.c_str(), "Saqr");
+            const bool BoneOk = (Bone == "neck_01" && K.Bone == EMarkBone::Neck01) || (Bone == "spine_02" && K.Bone == EMarkBone::Spine02);
+            if (!BoneOk || FVector::Dist(K.Mark * His, FVector(-Y * 100.f, -X * 100.f, Z * 100.f)) > 0.5f) { ++Off; std::printf("  %s: not on his glove where ON_GLOVE puts it\n", Row.c_str()); }
+        }
+        const FStrike Man = OnVictim(StrikeOf("Jab"), "Jab", "Saud"), None = OnVictim(StrikeOf("Guard"), "Guard", "Saqr");
+        Check(Read == 6 && Off == 0 && Man.Bone == EMarkBone::Head && FVector::Dist(Man.Mark, StrikeOf("Jab").Mark) < 0.01f && None.Limb == ELimb::None,
+              "a blow on AL-SAQR lands on his glove, at motion_glove.py's marks; on a man it lands where it did");
+        FTurn S; S.Chest = 30.f; S.Head = 70.f; S.Pitch = 20.f; S.Weight.Lin = 1.f;
+        const FChainTurn Full = ShareTurn(S), His2 = ShareTurn(S, HeadGive("Saqr"));
+        Check(Near(His2.Yaw[3], 0.2f * Full.Yaw[3], 1e-4f) && Near(His2.Yaw[4], 0.2f * Full.Yaw[4], 1e-4f) && Near(His2.Yaw[2], Full.Yaw[2])
+              && Near(His2.Pitch[4], 0.2f * Full.Pitch[4], 1e-4f) && Near(His2.Pitch[2], Full.Pitch[2]) && Full.Yaw[4] > 10.f
+              && Near(HeadGive("Saud"), 1.f) && Near(HeadGive("Boss"), 1.f),
+              "AL-SAQR's glove takes a fifth of the neck's and head's turn, his spine as a man's; every other man all of it");
+        Check(Near(BeltOf("Saqr"), 27.f) && Near(BeltOf("Saud"), BeltForward) && Near(BeltOf("Street"), BeltForward),
+              "a knee at AL-SAQR meets the front of his glove, further out than a man's belt");
     }
     Check(Near(StrikeOf("Jab").Skin, 2.f) && Near(StrikeOf("Hook").Skin, 2.f) && Near(StrikeOf("Kick").Skin, 2.5f)
           && Near(StrikeOf("Special").Skin, 2.5f) && Near(StrikeOf("Knee").Skin, 5.f),
@@ -2338,7 +2375,8 @@ static void Plants()
         // name: the Gorilla's Special is a slam of his right fist (2026-10-04)
         const std::string& Limb = R.count("Limb") ? R.at("Limb") : std::string();
         const bool bLeg = Limb.find("leg") != std::string::npos || Limb.find("foot") != std::string::npos;
-        const bool bArm = Limb.find("arm") != std::string::npos || Limb.find("hand") != std::string::npos;
+        const bool bArm = Limb.find("arm") != std::string::npos || Limb.find("hand") != std::string::npos
+                          || Limb == "body";             // the glove's slam: thrown off both feet, as a punch is
         const int LegSide = Limb == "foot_l" ? 0 : 1;                     // rear_leg and foot_r: the right
         const int Contact = std::atoi(R.at("ContactFrame").c_str());
         if (bLeg && Contact >= 0 && Contact < N)

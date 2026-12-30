@@ -390,8 +390,17 @@ static void Sites()
     Check(NotIn == 0, "...and faces the middle");
 }
 
+static void Bodies()
+{
+    std::printf("BODIES  (a capsule wider than a man's)\n");
+    Check(SaudArena::BodyRadius("Saqr") > 40.f && SaudArena::BodyRadius("Saqr") < 60.f && SaudArena::BodyRadius("Saud") == 0.f
+          && SaudArena::BodyRadius("Saq") == 0.f && SaudArena::BodyRadius("Saqrx") == 0.f,
+          "AL-SAQR's glove has a capsule as wide as it; every other man keeps the engine's");
+}
+
 int main()
 {
+    Bodies();
     Hitbox();
     Guard();
     Camera();

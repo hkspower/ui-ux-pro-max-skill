@@ -496,6 +496,8 @@ def author_death(au, c, S):
     aims, g = _guard(au, c, S)
     # --bite "no_relax": the ramp held at 0, the hunch kept to the floor
     keys = death_keys(g, relax=c["guard"] in B.RELEASE and "no_relax" not in B.SABOTAGE)
+    if B.GL.is_glove(c):
+        keys = B.GL.floor_keys(keys)
     N = c["frames"]
     frames, plant = [], {s: {} for s in B.SIDES}
     for f in range(N):
@@ -699,6 +701,8 @@ def author_react(au, c, S):
 def author_fall(au, c, S):
     aims, g = _guard(au, c, S)
     keys = FALL_KEYS[c["blow"]](g)
+    if B.GL.is_glove(c):
+        keys = B.GL.floor_keys(keys)
     N = c["frames"]
     frames, plant = [], {s: {} for s in B.SIDES}
     for f in range(N):
@@ -721,6 +725,8 @@ def author_pair(au, c, S):
     blows = [(f, BLOW[mv]) for f, mv in c["blows"] if not (knock and f == knock[0])]
     fall_n = int(round(eng["down"] * FPS()))
     keys = FALL_KEYS[knock[1]](g) if knock else None
+    if keys and B.GL.is_glove(c):
+        keys = B.GL.floor_keys(keys)
     frames, plant = [], {s: {} for s in B.SIDES}
     for f in range(c["frames"]):
         P = weights(blows, f / float(FPS()), eng, give(c["boss"]))
@@ -755,6 +761,9 @@ def author_combo(au, c, S):
     amp = c["amp"] * (0.5 if "combo_short" in B.SABOTAGE else 1.0)
     shapes = []
     for m in seq:
+        if B.GL.is_glove(c) and m["move"] in B.GL.SLAMS:
+            shapes.append(B.GL.combo_shape(G, m["move"]))
+            continue
         strike, twist = S[m["move"]]
         rounds = bool(strike.get("via"))        # Saud's round kick (build_motion.ROUND_KICK): its own path, tilt and turn
         if rounds:
@@ -822,12 +831,17 @@ def author_combo(au, c, S):
             if sh["rounds"] and (cv["hips"] or cv["chest"]):
                 B.tip_over(au, sh["delta"], cv, aims)       # a round kick's body over its standing leg
                 over = 1.0
+        # AL-SAQR's slam: the hips tip and go forward with it
+        slam_k = max([0.0] + [cv["chest"] for sh, cv in zip(shapes, cvs) if sh.get("slam")])
+        slam_h = max([0.0] + [cv["hips"] for sh, cv in zip(shapes, cvs) if sh.get("slam")])
+        if slam_k > 0.0:
+            au.tilt_hips(-B.GL.tilt_of(slam_k), "X")
         fk = au.read()
         # grounded on both feet, and on the support foot alone as the kick
         # takes the other -- blended, so the body does not hop when it does
         zb = min(fk["ball_l"].z, fk["ball_r"].z)
         dz = g["ground"] - (zb + (fk["ball_l"].z - zb) * w)
-        au.move_hips((0.0, back, dz - sink))
+        au.move_hips((0.0, back + B.GL.HIPS[0] * slam_h, dz - sink + B.GL.HIPS[1] * slam_h))
         fk = au.read()
         if w > 0.0:
             move = g["ball_l"] - fk["ball_l"]
@@ -842,6 +856,11 @@ def author_combo(au, c, S):
                 track = min(1.0, abs(yaw) / math.radians(25.0))
                 pole = pole.lerp(B.planted_pole(s, fk, g, track=track), track)
             floor_m = au.planted(s, yaw, g)
+            if s == "l" and step:
+                from mathutils import Matrix
+                out, lift = B.GL.envelope(t, *step)
+                floor_m = Matrix.Translation((0.0, -B.GL.STEP * B.GL.COMBO_STEP * out,
+                                              B.GL.STEP_UP * B.GL.COMBO_STEP * lift)) @ floor_m
             if s == "r" and w > 0.0:
                 free_pole = M.pole_from(fk["hip_r"], fk["kn_r"], fk["an_r"], Vector((0.0, -1.0, 0.0)))
                 l0, q0, _s0 = floor_m.decompose()
@@ -864,10 +883,27 @@ def author_combo(au, c, S):
         loc, world = au.record()
         return loc, world, rolls, drop, fk, k
 
+    # AL-SAQR's lead foot: out with the first slam, held through the last,
+    # home before a kick takes the rear foot off the floor
+    step = None
+    slams = [i for i, sh in enumerate(shapes) if sh.get("slam")]
+    if slams:
+        a, z = slams[0], slams[-1]
+        hold = seq[z]["start"] + max(tcs[z], seq[z]["su"] + seq[z]["ac"])
+        home = hold + 0.85 * seq[z]["rc"]
+        for j in range(int((home - hold) * 600.0) + 1):
+            t = hold + j / 600.0
+            if kick_w(t, ks(t)) > 0.02:
+                home = t
+                break
+        step = (seq[a]["start"], seq[a]["start"] + tcs[a], hold, max(home, hold + 0.03))
+
     # a straight punch's line: from where its fist is when it leaves to
     # where it is at the full of its own strike, over the combo so far
     lines, bends = {}, {}
     for i, (m, sh) in enumerate(zip(seq, shapes)):
+        if sh.get("slam"):
+            continue
         if m["move"] in B.LINE:
             s = {"lead_arm": "l", "rear_arm": "r"}[sh["limb"]]
             a = frame(m["start"])[4]["hand_" + s].translation.copy()
@@ -904,7 +940,13 @@ def author_combo(au, c, S):
         drops.append(drop)
         for s in B.SIDES:
             if rolls[s] is not None:
-                plant[s][f] = (g["ball_" + s].copy(), rolls[s])
+                at = g["ball_" + s].copy()
+                if s == "l" and step:
+                    out, _lift = B.GL.envelope(f / float(FPS()), *step)
+                    if 0.0 < out < 1.0:
+                        continue                    # the foot is in the air
+                    at.y -= B.GL.STEP * B.GL.COMBO_STEP * out
+                plant[s][f] = (at, rolls[s])
     c["plant"] = plant
     c["drop_cm"] = max(drops) * 100.0
     return frames
@@ -1019,7 +1061,7 @@ def verify(rig, made, fails):
                 if gap > 0.01:
                     fails.append("%s: does not end where Down ends: %.1f cm apart, so GetUp cannot follow it" % (
                         c["name"], gap * 100))
-        elif c["kind"] == "death":
+        elif c["kind"] == "death" and not B.GL.is_glove(c):      # his is on his own body (motion_glove)
             for f in range(1, N + 1):
                 pp = pose(act, f, ("spine_01", "spine_02", "spine_03", "neck_01", "head", "pelvis"))
                 low = min(pp[n].z for n in ("spine_01", "spine_02", "spine_03", "neck_01", "head"))
@@ -1048,8 +1090,11 @@ def verify(rig, made, fails):
             p1 = pose(act, 1)
             reach = []
             for m, f in zip(c["seq"], c["contacts"]):
-                tip = B.TIP[B.MOVES[m["move"]][4]]
-                got = (p1[tip].y - pose(act, f + 1, (tip,))[tip].y) * 100
+                if B.GL.is_glove(c) and m["move"] in B.GL.SLAMS:
+                    got = (B.GL.front(rig, _frames[0][0]).y - B.GL.front(rig, _frames[f][0]).y) * 100
+                else:
+                    tip = B.TIP[B.MOVES[m["move"]][4]]
+                    got = (p1[tip].y - pose(act, f + 1, (tip,))[tip].y) * 100
                 alone = by.get((c["boss"], m["move"]))
                 want = alone[0].get("reach_cm") if alone else None
                 reach.append(got)
@@ -1069,6 +1114,7 @@ def verify(rig, made, fails):
                 B.round_check(rig, c, c["contacts"][-1], fails)
         elif c["kind"] == "pair":
             pairs.append((c, act))
+    framesof = {(c["boss"], c["move"]): fr for c, _a, fr in made}
     for c, act in pairs:
         ac = by.get((c["attacker"], c["attack"]))
         if not ac:
@@ -1076,11 +1122,23 @@ def verify(rig, made, fails):
         att, att_act = ac
         rows = []
         for f, mv in c["blows"]:
-            tip = pose(att_act, f + 1, (TIP[mv],))[TIP[mv]]
-            bone, off, _size = TARGET[mv]
-            vp = pose(act, f + 1)
+            if c["attacker"] == "Saqr":             # his body, not the shared one
+                loc = framesof[(c["attacker"], c["attack"])][f][0]
+                if mv in B.GL.SLAMS:
+                    tip = B.GL.front(rig, loc)
+                else:
+                    tip = B.GL.points(rig, loc, (TIP[mv],))[TIP[mv]]
+                ap = B.GL.points(rig, loc, ("spine_03",))["spine_03"]
+            else:
+                tip = pose(att_act, f + 1, (TIP[mv],))[TIP[mv]]
+                ap = pose(att_act, f + 1, ("spine_03",))["spine_03"]
+            bone, off, size = B.GL.target(TARGET, c["attacker"], c["boss"], mv)
+            if c["boss"] == "Saqr":
+                vp = B.GL.points(rig, framesof[(c["boss"], c["move"])][f][0], (bone, "spine_03"))
+            else:
+                vp = pose(act, f + 1)
             v = vp[bone] + Vector(off)
-            rows.append((f, mv, tip, v, vp))
+            rows.append((f, mv, tip, v, vp, size, ap))
         # Where he stands and which way he faces, in the attacker's frame:
         # facing the attacker, and placed so the blows land on their marks
         # (least squares across the floor; the height is each clip's own).
@@ -1092,8 +1150,8 @@ def verify(rig, made, fails):
             c_, s_ = math.cos(psi), math.sin(psi)
             return Vector((v.x * c_ - v.y * s_, v.x * s_ + v.y * c_, v.z))
         for _ in range(12):
-            px = sum(t.x - turn(v, psi).x for _f, _m, t, v, _vp in rows) / len(rows)
-            py = sum(t.y - turn(v, psi).y for _f, _m, t, v, _vp in rows) / len(rows)
+            px = sum(t.x - turn(v, psi).x for _f, _m, t, v, _vp, _s, _a in rows) / len(rows)
+            py = sum(t.y - turn(v, psi).y for _f, _m, t, v, _vp, _s, _a in rows) / len(rows)
             psi = math.atan2(-px, py)          # his -Y onto the line to the attacker
         if "pair_far" in B.SABOTAGE:
             px, py, psi = 0.0, -1.20, math.pi
@@ -1105,16 +1163,14 @@ def verify(rig, made, fails):
         def world(v):
             return Vector((px, py, 0.0)) + turn(v, psi)
         miss = []
-        for i, (f, mv, t, v, vp) in enumerate(rows):
+        for i, (f, mv, t, v, vp, size, ap) in enumerate(rows):
             d = (world(v) - t).length
             dz = abs(v.z - t.z)
-            size = TARGET[mv][2]
             miss.append(d * 100)
             if i == 0 and dz > size:
                 fails.append("%s: the %s lands %.0f cm %s its mark" % (c["name"], mv, dz * 100, "above" if t.z > v.z else "below"))
             if d > size + (MISS_MORE if i else 0.0):
                 fails.append("%s: the %s misses its mark by %.0f cm" % (c["name"], mv, d * 100))
-            ap = pose(att_act, f + 1, ("spine_03",))["spine_03"]
             vc = world(vp["spine_03"])
             gap = math.hypot(ap.x - vc.x, ap.y - vc.y)
             if gap < CHESTS:
@@ -1226,7 +1282,8 @@ def hits_cell(c):
     if c["kind"] in ("react", "fall"):
         return c["blow"]
     if c["kind"] == "victory":
-        return "raises " + " ".join(c.get("raised", VICTORY_ARMS.get(c["boss"], ())))
+        up = c.get("raised", VICTORY_ARMS.get(c["boss"], ()))
+        return "raises " + " ".join(up) if up else "hops"         # the glove has no arm to raise
     return ""
 
 

@@ -30,9 +30,9 @@ A_Boss_Block,Boss,,A_Boss_Block.fbx,2.618,79,-1,,true,false,Block,,
 A_Boss_Hit_Light,Boss,,A_Boss_Hit_Light.fbx,0.220,7,-1,,false,false,Hit,,
 A_Boss_Hit_Heavy,Boss,,A_Boss_Hit_Heavy.fbx,0.340,10,-1,,false,false,Hit,,
 A_Saqr_Kick,Saqr,Kick,A_Saqr_Kick.fbx,0.530,16,5,rear_leg,false,false,Attack,,
-A_Saqr_Jab,Saqr,Jab,A_Saqr_Jab.fbx,0.260,8,2,lead_arm,false,false,Attack,,
-A_Saqr_Cross,Saqr,Cross,A_Saqr_Cross.fbx,0.360,11,3,rear_arm,false,false,Attack,,
-A_Saqr_Knee,Saqr,Knee,A_Saqr_Knee.fbx,0.470,14,4,rear_leg,false,false,Attack,,
+A_Saqr_Jab,Saqr,Jab,A_Saqr_Jab.fbx,0.260,8,2,body,false,false,Attack,,
+A_Saqr_Cross,Saqr,Cross,A_Saqr_Cross.fbx,0.360,11,3,body,false,false,Attack,,
+A_Saqr_Knee,Saqr,Knee,A_Saqr_Knee.fbx,0.470,14,4,body,false,false,Attack,,
 A_Saqr_Special,Saqr,Special,A_Saqr_Special.fbx,0.780,23,5,rear_leg,false,true,Attack,,
 A_Saqr_Guard,Saqr,,A_Saqr_Guard.fbx,2.618,79,-1,,true,false,Idle,,
 A_Saqr_Walk_Fwd,Saqr,,A_Saqr_Walk_Fwd.fbx,0.400,12,-1,,true,false,Walk,Fwd,
@@ -108,7 +108,7 @@ A_Saqr_GetUp,Saqr,,A_Saqr_GetUp.fbx,0.600,18,-1,,false,false,Idle,,
 A_Saqr_Down_Side,Saqr,,A_Saqr_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
 A_Saqr_Down_Fold,Saqr,,A_Saqr_Down_Fold.fbx,0.850,26,-1,,false,false,Down,,Down_Fold
 A_Saqr_Death,Saqr,,A_Saqr_Death.fbx,1.050,32,-1,,false,false,Dead,,
-A_Saqr_Victory,Saqr,,A_Saqr_Victory.fbx,2.000,60,-1,,false,false,Idle,,raises l
+A_Saqr_Victory,Saqr,,A_Saqr_Victory.fbx,2.000,60,-1,,false,false,Idle,,hops
 A_Saqr_Combo_Jab_Kick,Saqr,,A_Saqr_Combo_Jab_Kick.fbx,0.706,21,2,,false,false,Attack,,2:Jab 10:Kick
 A_Saqr_Combo_Jab_Cross_Kick,Saqr,,A_Saqr_Combo_Jab_Cross_Kick.fbx,0.942,28,2,,false,false,Attack,,2:Jab 8:Cross 17:Kick
 A_Zayos_Hit_Head_Straight_Light,Zayos,,A_Zayos_Hit_Head_Straight_Light.fbx,0.220,7,-1,,false,false,Hit,,Head_Straight_Light

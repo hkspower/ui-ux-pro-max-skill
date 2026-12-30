@@ -80,6 +80,8 @@ import motion_hits as H          # the hits; it reads this module back as H.B
 H.B = sys.modules[__name__]
 import motion_guard as G         # the defence (2026-12-23): a guard that gives, the parry, the man parried
 G.B, G.H = sys.modules[__name__], H
+import motion_glove as GL        # AL-SAQR's glove body (asked 2026-12-22): the slam, the floor, the win without arms
+GL.B, GL.H = sys.modules[__name__], H
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -185,7 +187,7 @@ STEPS_SETS = {"mma"}
 # The stances whose stepping knees go over to knee_track_pole and whose
 # planted knees are held over their toes (knee_toe_check): Saud's, the three
 # bosses' (2026-10-03) and the street men's (2026-12-23) -- every man's now.
-KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "peekaboo", "heavy", "boxer"}
+KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "glove", "peekaboo", "heavy", "boxer"}
 
 
 # Each boss's own strike (2026-10-03, "improve all bosses' fight style"):
@@ -194,7 +196,7 @@ KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "peekaboo", "heavy", "boxer"}
 # path, its timing and where it lands are the move's as before.
 #   AL-WAHSH (peekaboo), the hook: rolled under from the crouch, the chest
 #     down and round further.
-#   AL-SAQR (kickboxer), the round kick: the hip turned right over.
+#   AL-SAQR (the glove), the round kick: the hip turned right over.
 #   ZAYOS (heavy), the cross: the whole shoulder driven through it.
 # stance -> (move, torso aims, twist, (what, at least)); signature_check
 # holds the turn at contact against the guard, degrees: the chest's (the
@@ -204,13 +206,16 @@ KNEE_TRACK_SETS = STEPS_SETS | {"kickboxer", "peekaboo", "heavy", "boxer"}
 SIGNATURE = {
     "peekaboo":  ("Hook", dict(spine_02=(0.08, -0.28, 0.96), spine_03=(0.16, -0.32, 0.93)),
                   {"pelvis": 0.38, "spine_01": 0.34, "spine_02": 0.40, "spine_03": 0.46}, ("chest", 90.0)),
-    "kickboxer": ("Kick", {}, {"pelvis": 0.48, "spine_01": 0.34, "spine_02": 0.26}, ("hips", 23.0)),
+    "glove":     ("Kick", {}, {"pelvis": 0.48, "spine_01": 0.34, "spine_02": 0.26}, ("hips", 23.0)),
     "heavy":     ("Cross", dict(spine_03=(0.0, -0.30, 0.95)),
                   {"pelvis": 0.32, "spine_01": 0.26, "spine_02": 0.32, "spine_03": 0.36}, ("chest", 73.0)),
 }
 
 
-KICK_LOWER = {"peekaboo": 0.24, "kickboxer": 0.17}
+KICK_LOWER = {"peekaboo": 0.24, "glove": 0.33}
+# ... and the glove's spinning kick, which lands at the chest: on his longer
+# legs it came in 27 cm over its mark on Saud (2026-12-30).
+SPECIAL_LOWER = {"glove": 0.21}
 
 
 # ---- Saud's round kick and his finisher (2026-12-23, "fix wronge kick pose")
@@ -376,6 +381,10 @@ def _strikes(base=None, stance=None):
     for k in ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "palm_l", "palm_r"):
         if k in G:
             kick[k] = G[k]
+    # the glove's own blade: the shared kick's -0.44 (the boxer's) ate half the
+    # turn of his signature kick on his squarer stance (15 degrees of 23)
+    if stance == "glove":
+        kick["twist:pelvis"] = G["twist:pelvis"]
     # 2026-12-22 (the kick, "lead glove at the chin, kicking-side arm down"): the
     # rear arm swings DOWN and back for balance through the kick, not up with
     # the guard -- measured on the clip, its hand rose 1.45 -> 1.61 m at contact
@@ -386,6 +395,8 @@ def _strikes(base=None, stance=None):
     # 2026-12-22 (the pairs): AL-WAHSH's and AL-SAQR's round kick at Saud's
     # ribs, where its mark is; at the shared height it came in 20 and 14 cm
     # over them, at his shoulder. The leg only: same frames, same support foot.
+    # AL-SAQR's glove body stands higher on longer legs, so his is lower again
+    # (0.17 as a man, then 15 cm over the ribs).
     if stance in KICK_LOWER and "high_kick" not in SABOTAGE:
         for b in ("thigh_r", "calf_r", "foot_r"):
             x, y, z = kick[b]; kick[b] = (x, y, z - KICK_LOWER[stance])
@@ -421,6 +432,10 @@ def _strikes(base=None, stance=None):
         lowerarm_r=(-0.24, -0.40, 0.88),
         spine_02=(0.16, -0.16, 0.97), spine_03=(0.10, -0.10, 0.99),
     ), {"pelvis": 0.20})
+
+    if stance in SPECIAL_LOWER and "high_kick" not in SABOTAGE:
+        for b in ("thigh_r", "calf_r", "foot_r"):
+            x, y, z = S["Special"][0][b]; S["Special"][0][b] = (x, y, z - SPECIAL_LOWER[stance])
 
     # ---- each boss's signature (SIGNATURE): his own strike, with more body
     if stance in SIGNATURE and "no_signature" not in SABOTAGE:
@@ -708,7 +723,7 @@ STREET = dict(key="Street", canon=(
     "The street men, and anyone else with no clip of his own: Saud's clips "
     "on the boxer's guard, since Saud alone stands as a mixed martial artist."))
 # which guard each set is struck from (build_saud.GUARDS / STANCE_OF)
-GUARD_OF = {"Saud": "mma", "Saqr": "kickboxer", "Boss": "peekaboo", "Zayos": "heavy"}
+GUARD_OF = {"Saud": "mma", "Saqr": "glove", "Boss": "peekaboo", "Zayos": "heavy"}
 
 
 def _strike_clips(key, row, who, moves, attacks, phase_two_ok, folder):
@@ -1398,7 +1413,10 @@ def capture_chins(au, S):
     and the chin each set's punches land on."""
     VICTIM_CHIN.clear(); CHIN_OF.clear(); CHIN_ON_BALL.clear()
     for key in MOTION_SETS:
-        guard, _ = S[GUARD_OF.get(key, "boxer")]["Guard"]
+        # the glove has no chin: Saud's punches are still struck at the chin
+        # AL-SAQR had standing as a man (the in-game marks put them on the leather)
+        stance = GUARD_OF.get(key, "boxer")
+        guard, _ = S["kickboxer" if stance == "glove" else stance]["Guard"]
         g = au.capture_guard(aims_at(guard, guard, 0.0, set_stance(key)))
         CHIN_OF[key] = g["head"].z + g["dz"] - CHIN_UNDER_HEAD
         if g.get("soles") == "level":
@@ -1704,7 +1722,7 @@ GUARD_LIFE = {
                       want=dict(pitch=1.0, drop=3.5, fist=14.0, block=7.0, head=(0.50, 0.60))),
     "boxer":     dict(pitch=1.7, drop=0.006, nod=0.9, steady=0.30, lag=0.08, lead=(0.010, 0.006), rear=(0.005, 0.003), busy=2,
                       want=dict(pitch=1.0, drop=3.5, fist=12.0, block=6.0, head=(0.66, 0.75))),
-    "kickboxer": dict(pitch=1.1, drop=0.004, nod=0.5, steady=0.35, lag=0.04, lead=(0.020, 0.008), rear=(0.004, 0.003), busy=2,
+    "glove":     dict(pitch=1.1, drop=0.004, nod=0.5, steady=0.35, lag=0.04, lead=(0.020, 0.008), rear=(0.004, 0.003), busy=2,
                       want=dict(pitch=0.65, drop=2.4, fist=24.0, block=12.0, head=(0.60, 0.70))),
     "peekaboo":  dict(pitch=1.8, drop=0.007, nod=1.0, steady=-0.35, lag=0.06, lead=(0.004, 0.003), rear=(0.004, 0.003), busy=1,
                       want=dict(pitch=1.1, drop=4.2, fist=9.0, block=2.4, head=(1.25, 1.45))),
@@ -1737,7 +1755,7 @@ def stance_life(au, c, kind, ph, clav):
         return None
     from mathutils import Vector, Matrix
     if "life_same" in SABOTAGE:
-        row = GUARD_LIFE["kickboxer"]
+        row = GUARD_LIFE["glove"]
     k = 6.0 if "jelly" in SABOTAGE else 1.0
     if "life_late" in SABOTAGE:
         ph = ph + 0.9
@@ -2473,7 +2491,7 @@ def walk_plan(au, c, S):
 # (mma) and the street men's (boxer) are not in it and were struck as before
 # (the street men's own steps are MEN_STEPS', 2026-12-23).
 #   AL-WAHSH (peekaboo): short steps close to the floor, down in the crouch.
-#   AL-SAQR (kickboxer): light -- the feet up quick, the body riding up and
+#   AL-SAQR (the glove): light -- the feet up quick, the body riding up and
 #     down on them.
 #   ZAYOS (heavy): planted -- the feet wide and longer on the floor, barely
 #     lifted, the body level.
@@ -2483,7 +2501,7 @@ def walk_plan(au, c, S):
 # feet stand. Run tier (its cycle is the browser's): `low` and `run_clear`.
 BOSS_GAIT = {
     "peekaboo":  dict(stride=0.60, duty=0.55, clear=0.060, bob=0.006, low=0.035, wide=0.00, run_clear=0.08),
-    "kickboxer": dict(stride=0.80, duty=0.56, clear=0.130, bob=0.024, low=0.000, wide=0.00, run_clear=0.13),
+    "glove":     dict(stride=0.80, duty=0.56, clear=0.130, bob=0.024, low=0.000, wide=0.00, run_clear=0.13),
     "heavy":     dict(stride=0.80, duty=0.68, clear=0.055, bob=0.006, low=0.015, wide=0.06, run_clear=0.08),
 }
 
@@ -2537,7 +2555,7 @@ MEN_STEPS = {
     "peekaboo":  dict(rise=0.020, want=((5.0, None), (6.0, None), (2.0, 5.0)),
                       run=dict(sway=0.040, hips=0.040, chest=0.080, arm=0.014, drop=0.006),
                       walk=dict(sway=0.034, hips=0.035, chest=0.072, arm=0.012, drop=0.005)),
-    "kickboxer": dict(rise=0.0, want=((2.8, 5.0), (3.0, None), (4.0, None)),
+    "glove":     dict(rise=0.0, want=((2.8, 5.0), (3.0, None), (4.0, None)),
                       run=dict(sway=0.024, hips=0.055, chest=0.045, arm=0.034, drop=0.014),
                       walk=dict(sway=0.019, hips=0.048, chest=0.036, arm=0.028, drop=0.012)),
     "heavy":     dict(rise=0.015, want=((8.5, None), (4.0, None), (2.5, None)),
@@ -2558,7 +2576,7 @@ def man_steps(c):
         return None
     row = MEN_STEPS.get(c.get("guard"))
     if row and "men_same" in SABOTAGE:
-        row = dict(row, run=MEN_STEPS["kickboxer"]["run"], walk=MEN_STEPS["kickboxer"]["walk"])
+        row = dict(row, run=MEN_STEPS["glove"]["run"], walk=MEN_STEPS["glove"]["walk"])
     return row
 
 
@@ -2996,6 +3014,8 @@ def block_parts(au, c, S):
     tuck = dict(aims, neck_01=(0.0, -0.16, 0.99), head=(0.0, -0.22, 0.975),
                 hand_l=(-0.07, 0.22, 0.97), hand_r=(0.07, 0.22, 0.97),
                 palm_l=(-0.30, 0.95, 0.0), palm_r=(0.30, 0.95, 0.0))
+    if GL.is_glove(c):                  # no fists to put up: the glove tips forward over his face
+        tuck = GL.block_aims(tuck)
     side = {"l": 1.0, "r": -1.0}
 
     def fist(s, d=None, yaw=0.0):
@@ -3113,6 +3133,8 @@ def author_floor(au, c, S, keys_of):
     aims = aims_at(guard, guard, 0.0, c["stance"])
     g = au.capture_guard(aims)
     keys = keys_of(g)
+    if GL.is_glove(c):
+        keys = GL.floor_keys(keys)
     N = c["frames"]
     frames, plant = [], {s: {} for s in SIDES}
     for f in range(N):
@@ -3255,7 +3277,12 @@ def author_all(clips):
           ", ".join("%s's at %.3f" % (k, VICTIM_CHIN[k]) for k in MOTION_SETS)))
     authored = []
     for c in clips:
-        authored.append((c, AUTHOR[c["kind"]](au, c, S[c["guard"]])))
+        frames = GL.author(au, c, S[c["guard"]]) if GL.is_glove(c) else None
+        if frames is None:
+            frames = AUTHOR[c["kind"]](au, c, S[c["guard"]])
+        if GL.is_glove(c):              # a body that big: nothing of it under the floor
+            frames = GL.prop(rig, c, frames)
+        authored.append((c, frames))
     print("%6.1fs  authored %d clips through the IK rig" % (time.time() - t0, len(authored)))
     made = M.to_actions(rig, authored)
     err, where = M.bake_error(rig, made)
@@ -3311,7 +3338,7 @@ def build(clips, out_root, sheet=False):
             for c, _a, _f in items:
                 w.writerow([c["name"], c["boss"], c["move"] if c["kind"] == "strike" else "",
                             c["name"] + ".fbx", "%.3f" % c["seconds"], c["frames"],
-                            c["contact"], c["limb"] or "", str(c.get("loop", False)).lower(),
+                            c["contact"], "body" if GL.is_slam(c) else c["limb"] or "", str(c.get("loop", False)).lower(),
                             str(c["phase_two"]).lower(), c["state"], direction_cell(c), H.hits_cell(c)])
         print("%6.1fs  %s: exported %d fbx + %s" % (time.time() - t0, folder, len(items), os.path.basename(manifest)))
         if sheet:
@@ -3429,7 +3456,9 @@ def hands_check(c, rig, fails):
         # (COVER): held to the world, a cross left it 2 cm in front of the
         # face and a hook 1 cm behind it, 19-23 cm low
         lo_fwd, hi_across, lo_dz = (0.08, 0.13, -0.20) if strict else (0.05, 0.16, -0.25)
-        if fwd < lo_fwd * k or across > hi_across * k or not (lo_dz * k <= dz <= 0.05 * k):
+        # the glove's arm bones carry no mesh: where his fists are means nothing
+        arms = not GL.is_glove(c)
+        if arms and (fwd < lo_fwd * k or across > hi_across * k or not (lo_dz * k <= dz <= 0.05 * k)):
             return "the %s fist is not up in front of the face (%.0f cm forward, %.0f across, %+.0f up)" % (
                 s, fwd * 100, across * 100, dz * 100)
         if not strict:
@@ -3437,7 +3466,7 @@ def hands_check(c, rig, fails):
             # (author_strike's tuck, 15 cm out). Left at the guard's spot
             # while the shoulder goes back, a boxer's lead hand hangs 36 cm
             # out in front of the face at the end of a stiff arm.
-            if fwd > 0.26 * k:
+            if arms and fwd > 0.26 * k:
                 return "the %s fist hangs out in front of the face (%.0f cm forward) instead of tucking" % (s, fwd * 100)
             return None
         hm = (W @ pb["head"].matrix).inverted()
@@ -4055,6 +4084,9 @@ def legs_apart_check(c, rig, fails):
     frame. --bite "narrow_walk"."""
     import bpy
     import mocap as MC
+    if GL.is_glove(c):
+        GL.legs_apart(c, rig, fails)        # on his own hips and legs
+        return
     pb, W, N = rig.pose.bones, rig.matrix_world, c["frames"]
     worst = (-1.0, 0)
     for f in range(1, N + 1):
@@ -4599,7 +4631,7 @@ def verify(rig, made):
         if c["kind"] == "strike" and c["guard"] in SIGNATURE and SIGNATURE[c["guard"]][0] == c["move"]:
             signature_check(c, rig, fails)
             rig.animation_data.action = act
-        if c["kind"] == "strike":
+        if c["kind"] == "strike" and not GL.is_slam(c):       # the slam has its own (motion_glove)
             tip = TIP[c["limb"]]
             guard = at(1, tip)
             contact = at(c["contact"] + 1, tip)
@@ -4751,7 +4783,7 @@ def verify(rig, made):
                     fails.append("%s: goes through the floor on frame %d (spine %.1f cm, pelvis %.1f cm)" % (
                         c["name"], f, low * 100, pel * 100))
                     break
-            if c["kind"] == "down":
+            if c["kind"] == "down" and not GL.is_glove(c):       # his is on his own body (motion_glove)
                 pel, neck = at(N, "pelvis"), at(N, "neck_01")
                 back = math.degrees((neck - pel).angle(__import__("mathutils").Vector((0, 0, 1))))
                 c["down_deg"] = back
@@ -4773,9 +4805,11 @@ def verify(rig, made):
             if gap > 0.01:
                 fails.append("GetUp does not end in the guard: %.1f cm from it" % (gap * 100))
     rig.animation_data.action = None
+    GL.reaches(rig, made)
     H.verify(rig, made, fails)
     H.give_check(made, fails)
     G.verify(rig, made, fails)
+    GL.verify(rig, made, fails)
     strikes = [c for c, _a, _f in made if c["kind"] == "strike"]
     # the finisher is the biggest move a man has: its tip draws a longer
     # path than any other strike of his
@@ -5181,6 +5215,13 @@ def bite():
         ("pivot turns",    "pivot_still", ["A_Saud_Run_Fwd", "A_Saud_Pivot_180"], "the pivot turns"),
         ("pivot phase",    "pivot_off",   ["A_Street_Run_Fwd", "A_Street_Pivot_180"], "into Run_Fwd's phase"),
         ("pivot no drop",  "pivot_snap",  ["A_Street_Run_Fwd", "A_Street_Pivot_180"], "A_Street_Pivot_180: the pelvis jolts"),
+        # AL-SAQR's glove (motion_glove), on his own body
+        ("glove: off the floor",    "no_prop",    ["A_Saqr_Down"],                        "through the floor"),
+        ("glove: sat up over knees", "sat_up",     ["A_Saqr_Down"],                        "does not lie down"),
+        ("glove: the slam lands",   "short_slam", ["A_Saqr_Jab"],                          "the glove lands"),
+        ("glove: he steps in",      "no_step",    ["A_Saqr_Jab"],                          "does not step in"),
+        ("glove: two hops to win",  "no_hop",     ["A_Saqr_Victory"],                      "he hops"),
+        ("glove: he covers",        "flat_block", ["A_Saqr_Guard", "A_Saqr_Block"],        "does not tip forward"),
         ("pivot knees",    "men_stiff",   ["A_Saqr_Run_Fwd", "A_Saqr_Pivot_180"],     "A_Saqr_Pivot_180: the l knee locks"),
         ("one cycle a tier", "two_cycles", ["A_Saud_Walk_Fwd"],             "cycles"),
     ]
