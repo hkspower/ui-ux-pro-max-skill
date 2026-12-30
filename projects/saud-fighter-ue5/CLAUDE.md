@@ -7359,9 +7359,15 @@ re-run that way.
   set for the night's exposure and it exposes by day at bias 0 (0.78 of a
   designed 1.2); at 1.2 one gate measured 13 % and 6.5 %.
 
-**Seen, not changed:** the saved pictures in `Docs/renders` are still the anime
-drawing, `anime-bosses.png` (2026-12-30) among them. `--men` takes Saud's face
-from `Cam.003`, which in his rig file is a second full-length camera (`Cam.004`
-is the face), so his face cell shows all of him. **Not verified:** Blender
-previews; no engine has drawn any of it. In particular the map views draw no
-height fog, so the empty space round the districts comes out black.
+**The saved pictures** in `Docs/renders` were drawn again with these tools later
+the same day, all but seven that the realistic game draws nothing of, which
+stay the cartoon drawing: `souq-fight-anime-impact`, `-impact-flipped`,
+`-impact-parry`, `-impact-burning`, `-speedlines`, `-mark` and `-trail-impact`.
+The HUD, pause and System previews come from other tools and were not redone.
+
+**Seen, not changed:** `--men` takes Saud's face from `Cam.003`, which in his
+rig file is a second full-length camera (`Cam.004` is the face), so a plain run
+shows all of him in his face cell; the saved sheet took `Cam.004` by a scratch
+run. **Not verified:** Blender previews; no engine has drawn any of it. In
+particular the map views draw no height fog, so the empty space round the
+districts comes out black.
