@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Saud's IK pose sheet: the key poses of his shipped clips, each posed
-THROUGH his control rig, rendered in the game's anime look, with the
-controls drawn over him (Unreal build only; asked 2026-09-28 as "make
-render for Saud IK").
+THROUGH his control rig, drawn as the game draws him, with the controls
+drawn over him (Unreal build only; asked 2026-09-28 as "make render for
+Saud IK").
 
     python3 Tools/blender/ik_sheet.py Saud [--samples 32] [--height 1200] [--out PATH]
                                    Docs/renders/saud-ik-sheet.png: nine
@@ -22,11 +22,15 @@ posed to it through his controls by rig_full_ik.pose_from (the hips and
 root on theirs; the spine, neck, head and collarbones as FK, which is what
 the rig's FK controls are; every limb in FK and then handed to IK, the
 feet keeping their roll; fists by the slider), measured, rendered in
-Cycles and put through anime_look's numpy mirror of the post-process
-(anime_preview.render_scene + look_from), and the controls are drawn over
-the render through its own camera at its own size: the IK chains thin, the
-poles dashed from their joint to CTRL_elbow / CTRL_knee, every control's
-own widget (rig_full_ik.widget_edges), and the FK torso as rings at the
+Cycles (anime_preview.render_scene) and drawn as the header's bAnimeStyle
+says the game draws it. False (realistic 3D, since 2026-12-22): the render
+through the engine's tone curve with no anime passes, under render_fight's
+day with its sun turned to the camera's side. True: anime_look's numpy
+mirror of the post-process (look_from) under the rig file's own lamps. The
+controls are drawn over the render through its own camera at its own size:
+the IK chains thin, the poles dashed from their joint to CTRL_elbow /
+CTRL_knee, every control's own widget (rig_full_ik.widget_edges), and the
+FK torso as rings at the
 evaluated spine, neck and head -- CTRL_chest and CTRL_head are rotation-
 only controls that hang off CTRL_hips and do not follow an FK spine, so
 they are drawn only if turned, and CTRL_look only when `look` is on. The
@@ -58,8 +62,7 @@ WHAT IT CHECKS, each panel (every one proved to fail by --bite):
       second and fails the first ("wrong_joint").
 
 Nothing here writes to the rig file, the clips or the scene on disk. The
-look is the preview's (Cycles through the numpy mirror, its stand-in
-exposure), not an engine's.
+picture is a preview (Cycles, at its own exposure), not an engine's.
 """
 import os
 import sys
@@ -95,6 +98,11 @@ CAM_AT, CAM_AIM, CAM_LENS = Vector((3.4, -3.9, 1.30)), Vector((0.10, -0.10, 1.02
 # lens (the camera stays where it is). The round kick since 2026-12-23: the
 # shin lands 1.5 m in front of him, and its foot control was 153 px outside.
 VIEWS = {"ROUND KICK": (Vector((-0.05, -0.55, 1.05)), 56.0)}
+# the light while the game is drawn realistic: render_fight's day with its sun
+# turned to the camera's side, exposed above the fight frames' 0.55 so that
+# every pose reads
+DAY_SUN_FROM = Vector((0.35, -0.80, 0.48))
+DAY_EXPOSURE = 0.8
 ASPECT = 0.75                   # a panel is 900 x 1200 at --height 1200
 TOL_BONES, TOL_REACH, TOL_DRIVE, TOL_SKIN, TOL_REG = 0.003, 0.0005, 0.9, 0.0005, 0.01
 NUDGE = 0.005
@@ -515,6 +523,14 @@ def open_man(man):
     return rig, mesh, cam
 
 
+def daylight():
+    """render_fight's day in place of the rig file's studio lamps, its sun
+    turned to the camera's side."""
+    import render_fight as RF      # not at the top: render_fight imports this file
+    RF.daylight()
+    bpy.data.objects["Sun"].rotation_euler = DAY_SUN_FROM.to_track_quat("Z", "Y").to_euler()
+
+
 def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
     label, clip, which = spec[0], spec[1].format(m=man), spec[2]
     aim, cam.data.lens = VIEWS.get(label, (CAM_AIM, CAM_LENS))
@@ -529,12 +545,16 @@ def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
     try:
         res = measure(rig, mesh, T)
         got, e = render_scene(camera=cam.name, samples=samples, size=size)
-        pic, m = AP.look_from(got, e)
+        if AL._realistic():
+            pic, fighter = AP.plain_from(got, DAY_EXPOSURE), AP.unpack(got, e)[4]
+        else:
+            pic, m = AP.look_from(got, e)
+            fighter = m["fighter"]
         footer = "%s  f%d/%s  fist %.0f/%.0f  fk %s  roll L %.2f R %.2f  look %.0f" % (
             clip, f + 1, rows[clip]["Frames"], props["fist"][0], props["fist"][1],
             " ".join("%.0f" % v for v in props["fk"]), props["roll_l"], props["roll_r"], props["look"])
         pic, drawn = overlay(pic, rig, cam, size, props, label, footer)
-        res["reg_own"], res["reg_pix"], miss = registration(rig, cam, size, drawn, m["fighter"])
+        res["reg_own"], res["reg_pix"], miss = registration(rig, cam, size, drawn, fighter)
     finally:
         arm.show_viewport = arm.show_render = True
     fails = []
@@ -554,6 +574,8 @@ def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
 
 def run(man, labels, size, samples, anim):
     rig, mesh, cam = open_man(man)
+    if AL._realistic():
+        daylight()
     rows = {r["Name"]: r for r in csv.DictReader(open(os.path.join(anim, "DT_%sMotion.csv" % man), encoding="utf-8"))}
     pics, fails, t0 = [], [], time.time()
     for spec in PANELS:

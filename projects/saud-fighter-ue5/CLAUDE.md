@@ -7313,3 +7313,18 @@ Changed: `T_Saud_{Skin,Hair}_{BaseColor,Normal,Roughness}`,
 maps or the model. **Seen, not changed:** the tip of one front lock still
 shows as a small dark point at the corner of the hairline, and there is a thin
 sliver behind the ear; both were there before.
+
+## The IK sheet in the realistic look -- 2026-12-30
+
+`ik_sheet.py` still drew the anime tones after the switch to realistic 3D:
+`anime_preview.look_from` runs `M_Anime_Post`'s mirror whatever `bAnimeStyle`
+says. While the header says `bAnimeStyle = false` a panel is now the render
+through the engine's tone curve (`plain_from`) under `render_fight.daylight()`,
+its sun turned to the camera's side, at 0.8 exposure (the fight frames use
+0.55) so the poses read. `Docs/renders/saud-ik-sheet.png` is re-struck (its
+9 panels' checks pass, `--bite` 7 of 7).
+
+**Seen, not changed:** the gate, repair-kit, district, map and title previews,
+and `anime_preview`'s fight frames, still go through `look_from`, so they would
+draw the anime tones too. **Not verified:** a Blender preview; no engine has
+drawn it.
