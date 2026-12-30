@@ -48,9 +48,14 @@ nothing stands in a scene that the level does not put there.
                               the island whole, the landing, a clearing, the temple.
 
 Every view is a camera saved in its scene (Cam_<view>), rendered by
-anime_preview.render_scene and drawn through both anime materials by
-anime_preview.look_from: Docs/renders/map-<view>-anime.png, and all of them
-on one sheet, Docs/renders/maps-3d.png.
+anime_preview.render_scene and drawn as the game draws it now:
+Docs/renders/map-<view>-anime.png, and all of them on one sheet,
+Docs/renders/maps-3d.png. While SaudAnime::bAnimeStyle is false (realistic
+3D) that is: the world's views by day from DAY_RIG's sun, no night lights,
+through the engine's film curve (no height fog); the monkey island by its
+own night, keyed on its moon; the first level by its own lamps, at its own
+exposure, through a neutral curve. What is said below of the anime look, its
+ink, its air and the night's light is the drawing with the style on.
 
 FRAMES. The world's scene is in the plan's own centimetres as metres, as
 every Blender scene of it already is (the souq's, the city's): x and y as
@@ -1729,14 +1734,37 @@ class _air:
         AP.GROUND_WITHIN_CM = self.was
 
 
-def render_view(cam, size=SIZE, samples=SAMPLES, groups=True):
-    """One view through the look: (8-bit picture, the look's masks, the
-    passes, the exposure). The masks carry the view's air scale, "air"."""
+def _realistic():
+    """Whether the game is drawn realistic (SaudAnime::bAnimeStyle false)."""
+    import anime_preview as AP
+    return AP.AL._realistic()
+
+
+def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
+    """One view of `scene` as the game draws it: (8-bit picture, the masks,
+    the passes, the exposure). The masks carry the view's air scale, "air".
+    In the anime look: through look_from, with that air. Realistic: the world
+    by day, its night lights out; the island by its own night; the first
+    level by its own lamps -- the recipes of the level pictures approved
+    2026-12-22, the world's sun turned to the game's own (DAY_RIG)."""
     import anime_preview as AP
     k = max(1.0, cam["air_m"] / FIGHT_VIEW_M)
-    with _air(k):
-        got, exposure = AP.render_scene(camera=cam, size=size, samples=samples, groups=groups)
-        pic, m = AP.look_from(got, exposure)
+    if not _realistic():
+        with _air(k):
+            got, exposure = AP.render_scene(camera=cam, size=size, samples=samples, groups=groups)
+            pic, m = AP.look_from(got, exposure)
+    else:
+        from mathutils import Vector
+        if scene == "world":
+            AP.day(sun_from=-Vector(rig_travel(_bw().DAY_RIG)))
+        got, exposure = AP.render_scene(camera=cam, size=size, samples=samples, groups=scene == "island")
+        if scene == "island":                  # a night level in the game: keyed on its moon
+            exposure = exposure / AP.key_of(got, exposure)[0]
+        elif scene == "prologue":              # the level's own manual exposure
+            exposure = 1.0 / prologue_key()
+        pic, m = AP.game_from(got, exposure)
+        if scene == "prologue":
+            pic = AP.neutral_from(got, exposure)
     m["air"] = k
     return pic, m, got, exposure
 
@@ -1796,8 +1824,9 @@ def picture_misses(name, pic, m, got, exposure, lit):
 
 def _lit(scene, cam):
     """Whether a view looks at fire: on the world, at a district whose night
-    has fires; on the island (lit since 2026-10-03), at any of its fires
-    standing in the view's frame."""
+    has fires (never while the game is realistic: its world is in daylight
+    and lights none); on the island (lit since 2026-10-03), at any of its
+    fires standing in the view's frame."""
     import bpy
     if scene == "island":
         from bpy_extras.object_utils import world_to_camera_view
@@ -1805,13 +1834,14 @@ def _lit(scene, cam):
         return any(o.type == "LIGHT" and o.get("night_fire") and
                    (lambda p: 0.0 <= p.x <= 1.0 and 0.0 <= p.y <= 1.0 and p.z > 0.0)(
                        world_to_camera_view(sc, cam, o.matrix_world.translation)) for o in bpy.data.objects)
-    if scene != "world":
+    if scene != "world" or _realistic():
         return False
     v = cam["view"]
     return any(o.type == "LIGHT" and o.get("night_fire") and (v == "World" or o.get("district") == v) for o in bpy.data.objects)
 
 
 def render(scenes=("world", "prologue", "island"), size=SIZE, samples=SAMPLES, only=None):
+    import bpy
     from PIL import Image
     os.makedirs(RENDERS, exist_ok=True)
     miss, made = [], []
@@ -1828,7 +1858,7 @@ def render(scenes=("world", "prologue", "island"), size=SIZE, samples=SAMPLES, o
             grade = (AP._look_over(**AL.ISLAND_GRADE) if s == "island" else _prologue_exposure() if s == "prologue"
                      else contextlib.nullcontext())
             with grade:
-                pic, m, got, exposure = render_view(cam, size, samples, groups=s != "prologue")
+                pic, m, got, exposure = render_view(cam, size, samples, groups=s != "prologue", scene=s)
             out = os.path.join(RENDERS, "map-%s-anime.png" % cam["view"])
             Image.fromarray(pic).save(out, optimize=True)
             made.append(out)
@@ -1979,33 +2009,41 @@ def bite():
     case("an island fire drawn white", "island", white_fire, "not the world's")
     case("an island fire's window wide", "island", window_wide, "engine's end")
     case("an island fire's mesh moved", "island", fire_mesh_moved, "not at its foot")
-    # the rendered view's own rules: no black holes -- the view drawn at
-    # the preview's stand-in key, as every view was until 2026-10-04 --
-    # and a lit district's pools, its fires out
+    # the rendered view's own rules: no black holes -- in the anime look the
+    # view drawn at the preview's stand-in key, as every view was until
+    # 2026-10-04; realistic, the same picture three stops under -- and a lit
+    # district's pools, its fires out (not asked of a world view by day)
     import anime_preview as AP
     cases += 1
     _open("world")
     cam = bpy.data.objects["Cam_SouqAlDawar"]
     pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
     clean = [b for b in picture_misses("SouqAlDawar", pic, m, got, exposure, True) if "black holes" in b]
-    AP.SABOTAGE.add("stand_in_level")
-    with _air(m["air"]):
-        pic2, m2 = AP.look_from(got, exposure)
-    AP.SABOTAGE.discard("stand_in_level")
+    real = _realistic()
+    if real:
+        pic2, m2 = AP.game_from(got, exposure / 8.0)
+        m2["air"] = m["air"]
+    else:
+        AP.SABOTAGE.add("stand_in_level")
+        with _air(m["air"]):
+            pic2, m2 = AP.look_from(got, exposure)
+        AP.SABOTAGE.discard("stand_in_level")
     bad = [b for b in picture_misses("SouqAlDawar", pic2, m2, got, exposure, True) if "black holes" in b]
     ok = bool(bad) and not clean
     caught += ok
-    print("  %-34s %s" % ("a view drawn at the stand-in key", "caught: " + bad[0] if ok else
+    print("  %-34s %s" % ("a view three stops under" if real else "a view drawn at the stand-in key",
+                         "caught: " + bad[0] if ok else
                          "MISSED (unbroken %s; broken %s)" % (clean or "passes", bad or "passes")))
-    cases += 1
-    lights_off_all = [o for o in bpy.data.objects if o.type == "LIGHT" and o.get("night_fire")]
-    for o in lights_off_all:
-        o.data.energy = 0.0
-    pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
-    bad = picture_misses("SouqAlDawar", pic, m, got, exposure, True)
-    ok = any("pool" in b for b in bad)
-    caught += ok
-    print("  %-34s %s" % ("a view's fires dark", "caught" if ok else "MISSED (%s)" % bad))
+    if not real:
+        cases += 1
+        lights_off_all = [o for o in bpy.data.objects if o.type == "LIGHT" and o.get("night_fire")]
+        for o in lights_off_all:
+            o.data.energy = 0.0
+        pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
+        bad = picture_misses("SouqAlDawar", pic, m, got, exposure, True)
+        ok = any("pool" in b for b in bad)
+        caught += ok
+        print("  %-34s %s" % ("a view's fires dark", "caught" if ok else "MISSED (%s)" % bad))
     # the island's views, the same: what turns the pool rule on for them is
     # _lit's island branch (a fire in the view's frame), so the rule is asked
     # through it -- the landing with its fires lit has its pools, and with
@@ -2014,11 +2052,11 @@ def bite():
     cases += 1
     _open("island")
     cam = bpy.data.objects["Cam_MonkeyIsland_Landing"]
-    pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
+    pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4, scene="island")
     clean = [b for b in picture_misses(cam["view"], pic, m, got, exposure, _lit("island", cam)) if "pool" in b]
     for o in [o for o in bpy.data.objects if o.type == "LIGHT" and o.get("night_fire")]:
         o.data.energy = 0.0
-    pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
+    pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4, scene="island")
     bad = [b for b in picture_misses(cam["view"], pic, m, got, exposure, _lit("island", cam)) if "pool" in b]
     ok = bool(bad) and not clean and not island_clean
     caught += ok

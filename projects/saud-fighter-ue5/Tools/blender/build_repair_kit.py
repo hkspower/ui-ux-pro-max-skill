@@ -136,7 +136,8 @@ def export(o):
 
 
 def render(o, samples=48):
-    """The kit on the souq's flagstone under its moon with one fire near, through the look."""
+    """The kit on the souq's flagstone as the game draws it: by day while it is
+    realistic, under the souq's moon with one fire near in the anime look."""
     import bpy
     from mathutils import Vector
     from PIL import Image
@@ -167,8 +168,10 @@ def render(o, samples=48):
     c = bpy.data.cameras.new("Cam"); c.lens = 50.0; cam = bpy.data.objects.new("Cam", c); sc.collection.objects.link(cam); sc.camera = cam
     cam.location = (0.35, -1.75, 1.15); cam.rotation_euler = (Vector((0.0, 0.0, 0.08)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.view_layer.update()
+    if AP.AL._realistic():
+        AP.day()                                    # the game's day in place of the moon and the fire
     got, exposure = AP.render_scene(size=(1280, 800), samples=samples)
-    pic, _m = AP.look_from(got, exposure)
+    pic, _m = AP.game_from(got, exposure)
     Image.fromarray(pic).save(RENDER)
     print("wrote %s" % os.path.relpath(RENDER, ROOT))
 

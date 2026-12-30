@@ -681,7 +681,8 @@ def _flat_material(bpy, name, rgb, rough=0.9):
 
 def _row_scene(kind_name):
     """One row of the sheet: four of this portal in its gate, one a state,
-    on the souq's weathered flagstone under its moon and one pyre in front."""
+    on the souq's weathered flagstone under its moon and one pyre in front --
+    by day while the game is drawn realistic."""
     import bpy
     import numpy as np
     sys.path.insert(0, HERE)
@@ -697,9 +698,14 @@ def _row_scene(kind_name):
     xs = [(i - 1.5) * gap for i in range(len(STATES))]
     # the ground: the souq's flagstone, weathered
     flag = BS.palette("M_Souq_Flagstone")
-    ground_col = tuple((np.array(BS._lin(flag[0])[:3]) + np.array(BS._lin(flag[1])[:3])) * 0.5)
+    real = AP.AL._realistic()
+    # palette() is linear already; the night's stand-in converts it again, which
+    # its tone floors hide and daylight does not
+    lin = (lambda c: c[:3]) if real else (lambda c: BS._lin(c)[:3])
+    ground_col = tuple((np.array(lin(flag[0])) + np.array(lin(flag[1]))) * 0.5)
     bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, 4.0, 0.0))
-    gnd = bpy.context.object; gnd.scale = (60.0, 40.0, 1.0); gnd.data.materials.append(_flat_material(bpy, "Ground", ground_col))
+    gnd = bpy.context.object; gnd.scale = (600.0, 400.0, 1.0) if real else (60.0, 40.0, 1.0)   # by day the sky ends at it
+    gnd.data.materials.append(_flat_material(bpy, "Ground", ground_col))
     # the moon: the souq's, from the camera's left, 24 degrees up; the sky
     light = bpy.data.lights.new("Moon", "SUN"); light.energy = BS.MOON["energy"]; light.color = BS.MOON["colour"]
     light.angle = math.radians(BS.MOON["angle"])
@@ -718,7 +724,14 @@ def _row_scene(kind_name):
         f = bpy.data.objects.new("Fire_%d" % k, L); f.location = (fx, -at * 0.75, BS.NIGHT["pyre"]["h"]); f["night_fire"] = 1
         sc.collection.objects.link(f)
     bpy.context.view_layer.update()                 # the moon's matrix, which moon_open reads
-    key = AP.KEY_OVER_MOON * AP.moon_open()         # the buffer's key: the portal's key units into Blender's
+    if real:
+        import portal as PT
+        AP.day()                                    # the game's day in place of the moon and pyres
+        # the glow is written for the night's exposure and the realistic game
+        # exposes by day (bias 0): what it then shows, in this picture's terms
+        key = PT.glow_units() / 1.2 / sc["day_exposure"]
+    else:
+        key = AP.KEY_OVER_MOON * AP.moon_open()     # the buffer's key: the portal's key units into Blender's
     colour = LOOK["HUD_DANGER" if door else "HUD_SYSTEM"]
     # the gates: the souq's own cracked wall for a Wall, the engine cube the
     # world's other gates are (the default material: ENGINE_GREY)
@@ -753,8 +766,8 @@ def _row_scene(kind_name):
 
 def preview(out=None, samples=24, height=400):
     """Docs/renders/gate-portals.png: every gate kind and the arena's door,
-    each in its four states, through the anime look as the game draws it
-    (anime_preview.render_scene + look_from), each row held to the dark
+    each in its four states, as the game draws it
+    (anime_preview.render_scene + game_from), each row held to the dark
     areas' hole rule on the portals and on the frame."""
     import bpy
     import numpy as np
@@ -767,7 +780,7 @@ def preview(out=None, samples=24, height=400):
     for name in list(mesh_for(k) for k in ("Wall", "Shutter", "Ledge", "Gap", "Stash")) + [DOOR_MESH]:
         G = _row_scene(name)
         got, exposure = AP.render_scene(size=(1280, height), samples=samples)
-        pic, m = AP.look_from(got, exposure)
+        pic, m = AP.game_from(got, exposure)
         holes = BMS.hole_share(pic, m, got)
         portal = (got["DiffuseColor"][..., :3] @ np.array(AP.AL.LUMA) < 1e-4) & (got["Depth"][..., 0] < 1e8)
         d = pic.astype(float) / 255.0

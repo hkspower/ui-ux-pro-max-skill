@@ -874,9 +874,10 @@ class City(BS.Souq):
 
 
 def render(samples=32, height=720):
-    """Each district from the saved scene (scenes/City.blend), through the
-    anime look (anime_preview.render_scene and look_from), and a sheet of
-    all seven: Docs/renders/city-<District>-anime.png, city-districts.png."""
+    """Each district from the saved scene (scenes/City.blend), as the game
+    draws it (anime_preview.render_scene and game_from: by day while it is
+    realistic, the anime night when not), and a sheet of all seven:
+    Docs/renders/city-<District>-anime.png, city-districts.png."""
     import bpy
     import numpy as np
     from PIL import Image
@@ -947,8 +948,19 @@ def render(samples=32, height=720):
         MS._sun("CityMoon", MS.rig_travel(BW.WORLD_RIG), BW.WORLD_RIG["sun"], MS.MOON_ENERGY, BW.WORLD_RIG["angle"])
         MS._sky(BS._lin(BS._hex(BS.MOON["sky"])), BS.MOON["sky_strength"])
         sc.render.resolution_x, sc.render.resolution_y = int(height * 16 / 9), height
+        if AP.AL._realistic():
+            # the game's day, from its own sun (DAY_RIG), in place of the moon,
+            # the sky and the fires -- and ground to the horizon, or the day sky
+            # reads as a sea past the district's disc
+            AP.day(sun_from=-Vector(MS.rig_travel(BW.DAY_RIG)))
+            far = bpy.data.objects.get("CityFar")
+            if far is None:
+                bpy.ops.mesh.primitive_circle_add(vertices=96, radius=3000.0, fill_type="NGON", location=(0.0, 0.0, -0.02))
+                far = bpy.context.object; far.name = "CityFar"
+            far.data.materials.clear(); far.data.materials.append(g.data.materials[0])
+            cam.data.clip_end = 4000.0
         got, exposure = AP.render_scene(camera=cam, height=height, samples=samples)
-        pic, m = AP.look_from(got, exposure)
+        pic, m = AP.game_from(got, exposure)
         out = os.path.join(RENDERS, "city-%s-anime.png" % dname)
         Image.fromarray(pic).save(out)
         print("  %s (%s): %s, key %.3f (%s)" % (dname, d["theme"], out, m["key"], m["key_rule"]))

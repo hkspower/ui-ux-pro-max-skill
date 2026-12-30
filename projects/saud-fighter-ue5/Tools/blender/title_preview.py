@@ -1,6 +1,7 @@
 """
 The live title, before any engine has run it (2026-10-01, Riyadh): the
-souq fight scene rendered from the title's own shot, in the anime look,
+souq fight scene rendered from the title's own shot, as the game draws it
+(by day while SaudAnime::bAnimeStyle is false, the anime night when true),
 with the real Title menu drawn over it.
 
     python3 Tools/blender/title_preview.py [--out DIR] [--samples 48]
@@ -16,7 +17,7 @@ are carried into Blender's (metres, and Y mirrored: the engine's frame is
 left-handed, Blender's right-handed, and the mirror is the one the FBX
 round trip makes, so the picture is the same picture); the eye is pulled
 in to the first wall between it and him, as ASaudTitleCamera's sweep does;
-anime_preview.render_scene + look_from render it and put the look on; and
+anime_preview.render_scene + game_from render it and draw it; and
 menu_preview's dump of the Title is rasterised over it with hud_preview's
 rasteriser, as menu-title.png is.
 
@@ -179,6 +180,8 @@ def main():
     samples = int(arg("--samples", "48"))
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.wm.open_mainfile(filepath=SCENE)
+    if AP.AL._realistic():
+        AP.day()
     saud = saud_alone()
     saud_meshes = {o.name for o in bpy.data.objects
                    if o.type == "MESH" and any(m.type == "ARMATURE" and m.object is saud for m in o.modifiers)}
@@ -197,7 +200,7 @@ def main():
             eye, wall = clear_eye(aim, eye, saud_meshes)
             cam = place_camera(shot, eye)
             got, exposure = AP.render_scene(camera=cam, size=(w, h), samples=samples)
-            disp, m = AP.look_from(got, exposure)
+            disp, m = AP.game_from(got, exposure)
             him = got["ObjectIndex"][..., 0] > 1.5
             xs = np.nonzero(him.any(axis=0))[0]
             ys = np.nonzero(him.any(axis=1))[0]

@@ -7328,3 +7328,40 @@ its sun turned to the camera's side, at 0.8 exposure (the fight frames use
 and `anime_preview`'s fight frames, still go through `look_from`, so they would
 draw the anime tones too. **Not verified:** a Blender preview; no engine has
 drawn it.
+
+## The other picture tools in the realistic look -- 2026-12-30
+
+Asked as "fix the other picture tools too". The fight, title, gate, repair-kit,
+district and map tools drew through `look_from`, the anime mirror, whatever
+`bAnimeStyle` said. They share one path now, in `anime_preview.py`: `game_from`
+picks by the header. Realistic, that is `day()` (`render_fight.daylight()`, the
+scene's lamps out, exposure 0.55) and `realistic_from` (the engine's film curve,
+then `real_fx.py`'s effects; no impact frame, speed lines or hit mark). With the
+style on the drawing is as it was: the map, gate, kit and fight tools were
+re-run that way.
+
+- **Gates:** by day, the portals' glow as the game shows it at the day's
+  exposure. The stand-in ground was converted to linear light twice (fixed for
+  the realistic drawing only).
+- **Districts and maps:** the world by day under `DAY_RIG`'s own sun (the level
+  pictures approved 2026-12-22 used `render_fight`'s), the island by its own
+  night, the first level by its own lamps. The district views get ground to the
+  horizon. `build_map_scenes.render()` never imported `bpy`, so `--render`
+  stopped at the first level.
+- **Fight tool:** `--men` is lit as the IK sheet; `--blow` writes the wound only.
+
+**Fails now, limits not changed:**
+
+- All 15 map views have more than 5 % black holes (10-77 %): district grounds
+  of 0.016-0.03 linear, hard shadows under a low sun, and the island's night.
+  `--bite` is 21 of 22: the souq view is 9.6 % holes before anything is broken.
+- Gates, 12 misses: portals 27-28 % holes and frames 5-10 %. The game's glow is
+  set for the night's exposure and it exposes by day at bias 0 (0.78 of a
+  designed 1.2); at 1.2 one gate measured 13 % and 6.5 %.
+
+**Seen, not changed:** the saved pictures in `Docs/renders` are still the anime
+drawing, `anime-bosses.png` (2026-12-30) among them. `--men` takes Saud's face
+from `Cam.003`, which in his rig file is a second full-length camera (`Cam.004`
+is the face), so his face cell shows all of him. **Not verified:** Blender
+previews; no engine has drawn any of it. In particular the map views draw no
+height fog, so the empty space round the districts comes out black.

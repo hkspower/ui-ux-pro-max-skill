@@ -17,6 +17,14 @@ mirror of M_Anime_Post's and M_Anime_Frame's HLSL, over them.
     python3 Tools/blender/anime_preview.py scenes/SouqAlDawar_fight.blend \
         --graded-check [--bite]       the graded night, men and world together
 
+While SaudAnime::bAnimeStyle is false (the realistic look, 2026-12-22) the
+pictures here are drawn as the game draws them then: the scene by day
+(render_fight's sun and sky, its own lamps out), through the engine's film
+curve, with Tools/look/real_fx.py's effects -- and no impact frame, speed
+lines or hit mark, which that game never sets. What follows about ink,
+tones and the night is the anime look, drawn when the switch is true;
+--night-check and --graded-check always measure it.
+
 --pair writes the plain render beside it, for judging the change; --men
 makes a sheet from the rig files, each man full length over his face;
 --fire (2026-09-26) writes HAWK FIST's fire over the same frame: Saud's
@@ -327,7 +335,7 @@ def render_scene(camera=None, height=1080, samples=48, fit=False, size=None, gro
         # Blender's rows run bottom up; a screen UV's top down.
         got[key] = a.reshape(h, w, 4)[::-1].astype(np.float64)
         bpy.data.images.remove(img)
-    exposure = 2.0 ** sc.view_settings.exposure
+    exposure = sc.get("day_exposure") or 2.0 ** sc.view_settings.exposure      # day(): the realistic game's
     shutil.rmtree(out_dir, ignore_errors=True)
     got["View"] = view_of(got)          # this camera's, while it is the scene's
     if groups:
@@ -354,14 +362,16 @@ def moon_open():
     return e
 
 
-def render_passes(blend, camera=None, height=1080, samples=48, fit=False, groups=None, cache=None):
+def render_passes(blend, camera=None, height=1080, samples=48, fit=False, groups=None, cache=None, light=None):
     """Open the .blend, then render_scene -- or, with `cache` (an .npz path,
     2026-10-07) that exists, take the passes from it instead of rendering:
     the scene is opened and its camera and resolution set as the render had
     them, so everything projected through it (the fist, the aura, the
     System's effects) lands where it did. A cache that does not exist is
-    written after the render."""
+    written after the render. `light` (day) relights the opened scene."""
     bpy.ops.wm.open_mainfile(filepath=blend)
+    if light:
+        light()
     if cache and os.path.exists(cache):
         return load_passes(cache, camera)
     got, exposure = render_scene(camera=camera, height=height, samples=samples, fit=fit, groups=groups)
@@ -779,6 +789,60 @@ def plain_from(got, exposure):
     return AL.to_8bit(AL.to_display(got["Image"][..., :3] * exposure))
 
 
+def day(sun_from=None, exposure=None):
+    """The realistic game's daylight in the open scene: render_fight's (a low
+    warm sun and a physical sky, after build_world.DAY_RIG), as the approved
+    level pictures are lit. The scene's own lamps go out, and render_scene
+    hands back its exposure from here on. `sun_from`: the sun turned to stand
+    that way instead (a Blender direction)."""
+    import render_fight as RF          # not at the top: render_fight imports this file
+    RF.daylight()
+    if sun_from is not None:
+        sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")    # the one daylight() hung
+        sun.rotation_euler = sun_from.to_track_quat("Z", "Y").to_euler()
+    bpy.context.scene["day_exposure"] = exposure or RF.EXPOSURE
+
+
+def realistic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, aura=None, sysfx=None,
+                   wound=0.0, quest=-1.0, **anime_only):
+    """The picture as the game draws it while SaudAnime::bAnimeStyle is false
+    (realistic 3D, 2026-12-22): the lit scene through the engine's film curve,
+    then what the realistic frame material still draws (Tools/look/real_fx.py:
+    the blow's effects, the fire, the rage, the System's events, the two
+    edges). The game sets no impact frame, speed lines or hit mark then, so
+    those keywords (`anime_only`) draw nothing. Returns (8-bit picture, masks)
+    as look_from does; there is no ink, hatching or dot, so those are empty."""
+    unknown = set(anime_only) - {"impact", "invert", "tone", "speed", "centre", "seed", "mark"}
+    assert not unknown, "realistic_from does not know %s" % ", ".join(sorted(unknown))
+    import real_fx as FX
+    _, _, _, D, fighter = unpack(got, exposure)
+    pic = AL.to_display(got["Image"][..., :3] * exposure)
+    pic = FX.effects(pic, D, shock, fist, burn, saud, aura, sysfx, fighter, wound, quest)
+    none = np.zeros(D.shape)
+    return AL.to_8bit(pic), dict(fighter=fighter, ink=none, hatch=none, screentone=none, key=exposure,
+                                 key_rule="the exposure, realistic")
+
+
+def game_from(got, exposure, **kw):
+    """The picture as the game draws it now: realistic_from while
+    SaudAnime::bAnimeStyle is false, look_from (the anime look) when true."""
+    return (realistic_from if AL._realistic() else look_from)(got, exposure, **kw)
+
+
+def neutral_from(got, exposure):
+    """The lit passes through Khronos PBR Neutral (Blender's view of that
+    name), as the first level's pictures were approved (2026-12-22)."""
+    c = np.maximum(got["Image"][..., :3] * exposure, 0.0)
+    low = c.min(-1, keepdims=True)
+    c = c - np.where(low < 0.08, low - 6.25 * low * low, 0.04)
+    peak = c.max(-1, keepdims=True)
+    start = 0.8 - 0.04
+    new = 1.0 - (1.0 - start) ** 2 / (np.maximum(peak, start) + 1.0 - 2.0 * start)
+    g = 1.0 - 1.0 / (0.15 * np.maximum(peak - new, 0.0) + 1.0)
+    out = np.where(peak < start, c, c * (new / np.maximum(peak, 1e-6)) * (1.0 - g) + new * g)
+    return AL.to_8bit(AL.encode(np.clip(out, 0.0, 1.0)))
+
+
 def terminator(m):
     """The lit/shadow terminator's length on the fighters, in pixels: where
     the shadow mask changes between neighbours (across or down), counted
@@ -799,6 +863,10 @@ def fighter_stats(m):
 
 
 def describe(out, m):
+    if "shadow" not in m:                        # realistic: no tones, ink or dots to count
+        print("anime preview: %s  realistic, exposure %.2f  fighters %.1f %% of the frame"
+              % (out, m["key"], 100 * m["fighter"].mean()))
+        return
     st = fighter_stats(m)
     print("anime preview: %s  key %.3f (%s)  fighters %.1f %% of the frame  ink %.1f %%  deep shadow %.1f %%  "
           "| per 1000 fighter px: rim %.1f  screentone %.1f  terminator %.1f"
@@ -820,14 +888,16 @@ def street(out_dir, height, samples):
             print("  --street: no camera %s in the scene (build_souq.py leaves one); skipped" % cam)
             continue
         got, e = render_scene(camera=cam, height=height, samples=samples)
-        pic, m = look_from(got, e)
+        pic, m = game_from(got, e)
         path = os.path.join(out_dir, name + "-anime.png")
         Image.fromarray(pic).save(path)
         g = ground_of(got)
         Y = (pic.astype(float) / 255.0) @ np.array(AL.LUMA)
-        print("  %s: key %.3f (%s), ground %.0f %% of the frame, graded ground p95/p50 %.2f, %.0f %% of it the shadow tone"
+        tone = (", %.0f %% of it the shadow tone" % (100 * ((m["shadow"] > 0.5) & g).sum() / max(1, g.sum()))
+                if "shadow" in m else "")
+        print("  %s: key %.3f (%s), ground %.0f %% of the frame, graded ground p95/p50 %.2f%s"
               % (path, m["key"], m["key_rule"], 100 * g.mean(),
-                 np.percentile(Y[g], 95) / max(np.percentile(Y[g], 50), 1e-6), 100 * ((m["shadow"] > 0.5) & g).sum() / max(1, g.sum())))
+                 np.percentile(Y[g], 95) / max(np.percentile(Y[g], 50), 1e-6), tone))
         done.append(path)
     return done
 
@@ -858,7 +928,7 @@ def sky_preview(out_dir, height, samples):
     from PIL import Image
     cam = sky_camera()
     got, e = render_scene(camera=cam, height=height, samples=samples)
-    pic, m = look_from(got, e)
+    pic, m = game_from(got, e)
     path = os.path.join(out_dir, "souq-sky-anime.png")
     Image.fromarray(pic).save(path)
     D = unpack(got, e)[3]
@@ -1388,6 +1458,8 @@ def main():
     out = os.path.abspath(_arg("--out", "anime_preview.png"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     height, samples = int(_arg("--height", 1080)), int(_arg("--samples", 48))
+    real = AL._realistic()
+    light = day if real else None
 
     if "--men" in sys.argv:
         # A sheet: each man full length (Cam.002) over his face (Cam.003),
@@ -1398,16 +1470,20 @@ def main():
             if a.startswith("--"):
                 break
             men.append(a)
+        if real:
+            import ik_sheet as IK                # the same rig files, lit as its panels are
+            light = lambda: day(IK.DAY_SUN_FROM, IK.DAY_EXPOSURE)
         cols = []
         for man in men:
             blend = os.path.join(HERE, "rigs", man + ".blend")
-            body, e = render_passes(blend, "Cam.002", height, samples, fit=True)
-            b, mb = look_from(body, e)
-            face, e = render_passes(blend, "Cam.003", height // 2, samples)
-            f, mf = look_from(face, e)
-            sb, sf = fighter_stats(mb), fighter_stats(mf)
-            print("  %s: per 1000 fighter px, body rim %.1f screentone %.1f terminator %.1f; face rim %.1f screentone %.1f terminator %.1f"
-                  % (man, sb["rim"], sb["screentone"], sb["terminator"], sf["rim"], sf["screentone"], sf["terminator"]))
+            body, e = render_passes(blend, "Cam.002", height, samples, fit=True, light=light)
+            b, mb = game_from(body, e)
+            face, e = render_passes(blend, "Cam.003", height // 2, samples, light=light)
+            f, mf = game_from(face, e)
+            if not real:
+                sb, sf = fighter_stats(mb), fighter_stats(mf)
+                print("  %s: per 1000 fighter px, body rim %.1f screentone %.1f terminator %.1f; face rim %.1f screentone %.1f terminator %.1f"
+                      % (man, sb["rim"], sb["screentone"], sb["terminator"], sf["rim"], sf["screentone"], sf["terminator"]))
             w = b.shape[1] // 2                  # the middle half of a square frame
             b = b[:, w // 2: w // 2 + w]
             f = np.asarray(Image.fromarray(f).resize((w, w)))
@@ -1426,8 +1502,8 @@ def main():
         sys.exit(0 if ok else 1)
 
     cache = _arg("--passes")
-    got, exposure = render_passes(blend, _arg("--camera"), height, samples, cache=cache)
-    pic, m = look_from(got, exposure)
+    got, exposure = render_passes(blend, _arg("--camera"), height, samples, cache=cache, light=light)
+    pic, m = game_from(got, exposure)
     stem = os.path.splitext(out)[0]
     saud, others = scene_rigs()
 
@@ -1437,8 +1513,8 @@ def main():
         # Combat/SaudFire.h: 0.78 standing, 1.25 through a punch
         standing = fire_of(saud, heat=0.78)
         punching = fire_of(saud, heat=1.25, time=0.42)
-        lit, _ = look_from(got, exposure, fist=standing)
-        hit, _ = look_from(got, exposure, fist=punching, burn=burn_of(nearest, saud))
+        lit, _ = game_from(got, exposure, fist=standing)
+        hit, _ = game_from(got, exposure, fist=punching, burn=burn_of(nearest, saud))
         Image.fromarray(lit).save(stem + "-fire.png")
         Image.fromarray(hit).save(stem + "-fire-hit.png")
         print("  HAWK FIST: %s-fire.png (lit, %s's lead fist at %.2f %.2f, %.0f cm, a figure px %.4f of the height) "
@@ -1460,7 +1536,7 @@ def main():
             extra = dict(mark=mark_of(nearest, age=0.5 / 24.0)) if kw["tier"] >= 2 and kw["age"] < 6.0 / 24.0 else {}
             if name == "burning":
                 extra.update(fist=fire_of(saud, heat=1.25, time=0.42), burn=burn_of(nearest, saud, age=kw["age"]))
-            img, _ = look_from(got, exposure, shock=sh, speed=0.0 if kw["tier"] < 2 else 0.6,
+            img, _ = game_from(got, exposure, shock=sh, speed=0.0 if kw["tier"] < 2 else 0.6,
                                centre=(sh["x"], sh["y"]), seed=3.0, **extra)
             Image.fromarray(img).save("%s-shock-%s.png" % (stem, name))
         print("  the shock: %s-shock-{%s}.png, on %s at %.2f %.2f, a figure px %.4f of the height, the blow %+.2f %+.2f"
@@ -1475,7 +1551,12 @@ def main():
     # frame after with the lines alone; then the HUD's tones, the mark and
     # the wound.
     blow = _arg("--blow", None, 2)
-    if blow:
+    if blow and real:
+        img, _ = game_from(got, exposure, wound=1.0)
+        Image.fromarray(img).save("%s-wound.png" % stem)
+        print("  --blow: the realistic game draws no impact frame, speed lines or mark (--shock is what a blow "
+              "throws); %s-wound.png is Saud's wound at the edges" % stem)
+    elif blow:
         c = tuple(float(v) for v in blow)
         lines = dict(speed=1.0, centre=c, seed=3.0)
         # (a heavy blow's tone is the System's cyan since 2026-10-03: 3)
@@ -1504,7 +1585,7 @@ def main():
         mask = saud_of(got)
         for name, level in (("rage", 0.55), ("finisher", 1.0)):
             a = aura_of(saud, level=level)
-            img, _ = look_from(got, exposure, aura=a, saud=mask)
+            img, _ = game_from(got, exposure, aura=a, saud=mask)
             Image.fromarray(img).save("%s-%s.png" % (stem, name))
         print("  and %s-{rage,finisher}.png: Saud's aura round %d px of him, his eyes at %.3f %.3f and %.3f %.3f"
               % (stem, int(mask.sum()), a["eyes"][0][0], a["eyes"][0][1], a["eyes"][1][0], a["eyes"][1][1]))
@@ -1519,14 +1600,14 @@ def main():
         shots = {"levelup": dict(pillar=0.6), "skill": dict(burst=0.18), "hawk-skill": dict(burst=0.18, hawk=1.0),
                  "rankup": dict(rank=0.45)}
         for name, ages in shots.items():
-            img, _ = look_from(got, exposure, saud=mask, sysfx=system_of(saud, **ages))
+            img, _ = game_from(got, exposure, saud=mask, sysfx=system_of(saud, **ages))
             Image.fromarray(img).save("%s-%s.png" % (stem, name))
-        img, _ = look_from(got, exposure, quest=0.35)
+        img, _ = game_from(got, exposure, quest=0.35)
         Image.fromarray(img).save("%s-quest.png" % stem)
         made = list(shots) + ["quest"]
         gf = gate_flash_of()
         if gf:
-            img, _ = look_from(got, exposure, sysfx=dict(AL.SYS_IDLE, **gf))
+            img, _ = game_from(got, exposure, sysfx=dict(AL.SYS_IDLE, **gf))
             Image.fromarray(img).save("%s-gate.png" % stem)
             made.append("gate")
         nearest = others[0]
@@ -1545,14 +1626,16 @@ def main():
         mx, my, md, ms = project(end)
         mk = dict(mark_of(nearest, age=age), x=mx, y=my, depth=md, scale=ms)
         lines = dict(speed=1.0 - (age / 0.30 - 0.35) / 0.65, centre=(mk["x"], mk["y"]), seed=3.0)
-        img, _ = look_from(got2, e2, saud=saud_of(got2), sysfx=dict(AL.SYS_IDLE, **tr), mark=mk, **lines)
+        img, _ = game_from(got2, e2, saud=saud_of(got2), sysfx=dict(AL.SYS_IDLE, **tr), mark=mk, **lines)
         Image.fromarray(img).save("%s-trail.png" % stem)
-        # ... and the impact frame the blow landed on: the trail (at 0 s) cut
-        # into its two colours with everything else
-        img, _ = look_from(got2, e2, saud=saud_of(got2), sysfx=dict(AL.SYS_IDLE, **dict(tr, trail=0.0)), impact=1.0,
-                           tone=3.0, speed=1.0, centre=lines["centre"], seed=3.0)
-        Image.fromarray(img).save("%s-trail-impact.png" % stem)
-        made += ["trail", "trail-impact"]
+        made.append("trail")
+        if not real:
+            # ... and the impact frame the blow landed on: the trail (at 0 s)
+            # cut into its two colours with everything else
+            img, _ = look_from(got2, e2, saud=saud_of(got2), sysfx=dict(AL.SYS_IDLE, **dict(tr, trail=0.0)), impact=1.0,
+                               tone=3.0, speed=1.0, centre=lines["centre"], seed=3.0)
+            Image.fromarray(img).save("%s-trail-impact.png" % stem)
+            made.append("trail-impact")
         at = system_of(saud)
         print("  and %s-{%s}.png: the System's events about %s (%.3f %.3f, a figure px %.4f), the trail of his cross "
               "on %s, %.0f cm of fist path%s" % (stem, ",".join(made), saud.name, at["x"], at["y"], at["scale"],
