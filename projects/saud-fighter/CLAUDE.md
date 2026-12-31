@@ -35,7 +35,10 @@ his hands and he is building himself back up, one fight at a time.
 
 That is the ending. He arrives wanting the way up and spends the whole game
 looking for it. What he finds instead is that down here, for the first time,
-he is somebody — and the last thing he does is walk into the arena on purpose.
+he is somebody — and he walks into the arena on purpose.
+
+The last thing shown is the souq again (2026-12-31): a new man is asking about
+a hole. Nobody looks up. Saud looks up.
 
 ---
 
@@ -108,6 +111,11 @@ knows his name, and **AL-WAHSH** waiting in the far corner.
 
 He wins. He does not leave.
 
+Back in the souq a new man is asking about a hole. Nobody looks up. Saud looks
+up. رجل يسأل عن حفرة. لا أحد يرفع رأسه. سعود يرفع رأسه. (Added 2026-12-31.
+The browser build shows it as a last screen after the champion's; the Unreal
+build as two of the Halqa's windows when he next walks into the souq.)
+
 ---
 
 ## The people
@@ -115,7 +123,7 @@ He wins. He does not leave.
 | | |
 | --- | --- |
 | **SAUD / سعود** | The one who fell. Eighteen. Spelled *Saud* in the game's text and code. |
-| **ZAYOS / زايوس** | The first title fight, and the only one that is not on the ring: he is *under* it, in the cellar of the striking house. A boxing monster — gloves, a body half again the size of any man in the Halqa, long arms, slow. He only punches. Nobody who went down to him has needed the stairs back up. He is what the house keeps to see whether a stranger is worth the six rounds upstairs. (Unity build only, 2026-09-10; see *Floors* below.) |
+| **ZAYOS / زايوس** | Stands behind the trucks across the dead road, the last fight of that area. A boxing monster — gloves, a body half again the size of any man in the Halqa, long arms, slow. He only punches. Every man on that road was going somewhere once. (In the frozen Unity build only, he is instead in the cellar of the striking house, what the house keeps to see whether a stranger is worth the six rounds upstairs; see *Floors* below.) |
 | **AL-SAQR / الصقر** — the Falcon | All legs, no patience. Runs the neon crescent. He fell too, years back, and gave up asking about it — which is where the impatience comes from. He is what Saud becomes in a year, and he says so, and it does not land. |
 | **AL-WAHSH / الوحش** — the Beast | Champion of the Halqa, and the one who has been down here longest. He is not a monster; he is what staying looks like when you are very good at it. Beating him is not defeating him. It is replacing him. |
 

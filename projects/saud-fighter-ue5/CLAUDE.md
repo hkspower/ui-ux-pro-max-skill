@@ -7716,3 +7716,26 @@ was asked, and chose the Unreal game and all four:
 caught), strict warnings on the three engine-free headers, `export --check`.
 **Not verified:** nothing was compiled or played in Unreal; the engine side
 (HUD, character, wave director, feel and System subsystems) is read-reviewed.
+
+## No pink on any menu -- 2026-12-31
+
+Asked as "Menu colours", one of four things picked after "update outdated".
+Every menu screen now wears the main menu's colours (`Combat/SaudMenu.h`):
+pause, settings, controls (the pad diagram too), the quit / new-game and
+training questions, status and training.
+
+- The System's cerise and the panel's plum are drawn as their greys
+  (`Grey()`), the XP bar's trough too.
+- The focused plate is solid mint with an ink label on every screen
+  (`FocusFill`; the lit-rose fill, `FocusMix` and `FocusPulse` are gone).
+- HAWK FIST's slot in the status window was pink on purpose. It is mint now,
+  so it still stands apart.
+- The fight HUD and the System's pop-up windows are unchanged: still cerise.
+
+**Tests** (`Tools/harness/tests/menu.cpp`): no cerise, plum or pink on any
+screen (it was the Title only), and the focused keyline is the cream. The
+harness passes. Of 103 menu sabotages 102 are caught; the other (the quest's
+status) stopped applying before this change and is left as it was.
+`menu_preview.py`'s stand-in backdrop is grey for every screen not over the
+fight, and the menu pictures in `Docs/renders/` are redrawn. **Not verified:**
+nothing is compiled or run in Unreal.

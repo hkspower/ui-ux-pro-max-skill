@@ -198,38 +198,28 @@ static bool KeylineOf(int Item, FRgba& Out)
 		if (List.Tris[t].Item == Item && List.Tris[t].Part == EMenuPart::Keyline) { Out = List.Tris[t].V[0].C; return true; }
 	return false;
 }
-/** The pinks and plums a menu elsewhere may wear and the Title may not. */
+/** The pinks and plums the HUD wears and no menu may. */
 static bool IsPink(const FRgba& C)
 {
 	using namespace SaudHud::Colour;
-	return SameRgb(C, System) || SameRgb(C, Panel) || SameRgb(C, Shadow) || SameRgb(C, Trough);
+	return SameRgb(C, System) || SameRgb(C, Panel) || SameRgb(C, Shadow) || SameRgb(C, Trough)
+	       || SameRgb(C, SaudHud::LineColour());
 }
-static bool IsPalette(const FRgba& C, bool bTitle = false)
+static bool IsPalette(const FRgba& C)
 {
 	using namespace SaudHud::Colour;
-	if (bTitle)
-	{
-		// the Title: no pink; the cerise and the plum only as their greys, and
-		// the mint focus on its line from the grey panel to the Ash
-		if (IsPink(C)) return false;
-		if (SameRgb(C, Ink) || SameRgb(C, Bone) || SameRgb(C, Blood) || SameRgb(C, Ember) || SameRgb(C, Ash)
-		    || SameRgb(C, Gold) || SameRgb(C, Danger) || SameRgb(C, Ice) || SameRgb(C, Health)
-		    || SameRgb(C, Grey(System)) || SameRgb(C, Grey(Panel))) return true;
-		const FRgba G = Grey(Panel);
-		const float U = (C.G - G.G) / (Ash.G - G.G);
-		return U >= -1e-4f && U <= 1.f + 1e-4f && Near(C.R, G.R + (Ash.R - G.R) * U, 1e-3f)
-		       && Near(C.B, G.B + (Ash.B - G.B) * U, 1e-3f);
-	}
-	if (SameRgb(C, Ink) || SameRgb(C, Bone) || SameRgb(C, Blood) || SameRgb(C, Ember) || SameRgb(C, Trough)
-	    || SameRgb(C, Ash) || SameRgb(C, Gold) || SameRgb(C, System) || SameRgb(C, Panel) || SameRgb(C, Shadow)
-	    || SameRgb(C, Danger) || SameRgb(C, Ice) || SameRgb(C, Health)) return true;
-	// or on the focus's line from the panel to the System's cerise. T is read off the red
-	// channel (the cerise's green is only 0.02 above the panel's, too short a run to
-	// read it from); T itself makes red true by construction, so green and blue are
-	// each checked against the line -- all three channels, none of them a tautology
-	const float T = (C.R - Panel.R) / (System.R - Panel.R);
-	return T >= -1e-4f && T <= 1.f + 1e-4f && Near(C.G, Panel.G + (System.G - Panel.G) * T, 1e-3f)
-	       && Near(C.B, Panel.B + (System.B - Panel.B) * T, 1e-3f);
+	// no pink: the cerise, the plum and the trough only as their greys, and
+	// the mint focus on its line from the grey panel to the Ash
+	if (IsPink(C)) return false;
+	if (SameRgb(C, Ink) || SameRgb(C, Bone) || SameRgb(C, Blood) || SameRgb(C, Ember) || SameRgb(C, Ash)
+	    || SameRgb(C, Gold) || SameRgb(C, Danger) || SameRgb(C, Ice) || SameRgb(C, Health)
+	    || SameRgb(C, Grey(System)) || SameRgb(C, Grey(Panel)) || SameRgb(C, Grey(Trough))) return true;
+	// the green channel has the longest run, so U is read from it and red and
+	// blue are each checked against the line
+	const FRgba G = Grey(Panel);
+	const float U = (C.G - G.G) / (Ash.G - G.G);
+	return U >= -1e-4f && U <= 1.f + 1e-4f && Near(C.R, G.R + (Ash.R - G.R) * U, 1e-3f)
+	       && Near(C.B, G.B + (Ash.B - G.B) * U, 1e-3f);
 }
 static bool Mine(EMenuPart Pt)
 {
@@ -647,7 +637,6 @@ static void PageRules()
 	float GapOf[7] = {-1.f, -1.f, -1.f, -1.f, -1.f, -1.f, -1.f};   // slash bottom to the first plate, page px, per screen
 	bool Hinted = true, Tagged = true, Metered = true, Nudged = true;
 	bool GapsAgree = true;
-	float KeyLowest = 1e9f;   // the focused plate's keyline against its fill, the lowest drawn (0: none was drawn)
 	int Builds = 0, WorstTris = 0, WorstTexts = 0;
 	const char* WorstName = "";
 	for (const auto& Sh : Shapes)
@@ -687,9 +676,9 @@ static void PageRules()
 							{
 								if (!(V.P.X == V.P.X) || !(V.P.Y == V.P.Y)) NoNaN = false;
 								if (T.Part != EMenuPart::Scrim && !InSafe(P, V.P.X, V.P.Y)) AllIn = false;
-								if (Mine(T.Part) && !IsPalette(V.C, C.Screen == EScreen::Title)) Palette = false;
-								// the prompt glyphs too: their rims are cerise everywhere else
-								if (C.Screen == EScreen::Title && IsPink(V.C)) NoPink = false;
+								if (Mine(T.Part) && !IsPalette(V.C)) Palette = false;
+								// the prompt glyphs and the pad's diagram too
+								if (IsPink(V.C)) NoPink = false;
 							}
 							if (Mine(T.Part) && !(Cross(T.V[0].P, T.V[1].P, T.V[2].P) > 1e-3f)) Wound = false;
 						}
@@ -703,9 +692,9 @@ static void PageRules()
 							TextIn = TextIn && InSafe(P, B.X0, B.Y0) && InSafe(P, B.X1, B.Y1);
 							if (X.Slot == EMenuText::ControlsText) continue;
 							Legible = Legible && X.Height >= SaudHud::MinTextShare * P.ScreenH - 0.01f;
-							// (the Title's focused label is ink on solid mint: no edge,
-							// 7:1 against the plate under it instead)
-							if (C.Screen == EScreen::Title && X.Item == Focus)
+							// (the focused plate's words are ink on solid mint: no
+							// edge, 7:1 against the plate under them instead)
+							if (X.Item == Focus)
 							{
 								FRgba Under;
 								Stroked = Stroked && X.Stroke == 0.f && PlateFill(Focus, Under)
@@ -714,9 +703,9 @@ static void PageRules()
 							else
 							{
 								Stroked = Stroked && X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f
-								          && Contrast(X.Colour, SaudHud::Colour::Panel) >= 7.f;
+								          && Contrast(X.Colour, Grey(SaudHud::Colour::Panel)) >= 7.f;
 							}
-							if (C.Screen == EScreen::Title && IsPink(X.Colour)) NoPink = false;
+							if (IsPink(X.Colour)) NoPink = false;
 							Bright = Bright && X.Colour.A >= 0.5f;
 						}
 						// the plates apart, each label on its plate, exactly
@@ -733,25 +722,22 @@ static void PageRules()
 							Labelled = Labelled && TB.X0 >= Pl.X0 && TB.X1 <= Pl.X1 && TB.Y0 >= Pl.Y0 && TB.Y1 <= Pl.Y1 + 0.5f;
 							FRgba Fill;
 							if (!PlateFill(i, Fill)) { OneFocus = false; continue; }
-							const bool bTitle = C.Screen == EScreen::Title;
-							const FRgba RestFill = bTitle ? TitleUnfocusedFill() : UnfocusedFill();
+							const FRgba RestFill = UnfocusedFill();
 							const bool bStands = Contrast(Fill, RestFill) >= 3.f;
 							if (bStands) ++Focused;
 							if (bStands != (i == Focus)) OneFocus = false;
-							if (i == Focus) FocusReads = FocusReads && bStands
-							                             && SameRgb(X->Colour, bTitle ? SaudHud::Colour::Ink : SaudHud::Colour::Ice);
-							else FocusReads = FocusReads && SameRgb(Fill, bTitle ? Grey(SaudHud::Colour::Panel) : SaudHud::Colour::Panel);
-							// and the focused plate's keyline reads against the plate it is round
+							if (i == Focus) FocusReads = FocusReads && bStands && SameRgb(X->Colour, SaudHud::Colour::Ink);
+							else FocusReads = FocusReads && SameRgb(Fill, Grey(SaudHud::Colour::Panel));
+							// solid mint needs no line of its own: it stands 7:1 off the
+							// other plates, and its cream keyline 3:1 off the grey panel
+							// round it
 							if (i == Focus)
 							{
 								FRgba Key;
 								const bool bKey = KeylineOf(i, Key);
-								// the Title's solid mint needs no line of its own: it
-								// stands 7:1 off the other plates, and its cream keyline
-								// 3:1 off the grey panel round it
-								if (bTitle) MintStands = MintStands && Contrast(Fill, RestFill) >= 7.f && bKey
-								                         && Contrast(Key, Grey(SaudHud::Colour::Panel)) >= 3.f;
-								else KeyLowest = std::fmin(KeyLowest, bKey ? Contrast(Key, Fill) : 0.f);
+								MintStands = MintStands && Contrast(Fill, RestFill) >= 7.f && bKey
+								             && SameRgb(Key, SaudHud::Colour::Ice)
+								             && Contrast(Key, Grey(SaudHud::Colour::Panel)) >= 3.f;
 							}
 						}
 						OneFocus = OneFocus && Focused == 1;
@@ -964,9 +950,7 @@ static void PageRules()
 							          && S.Y0 >= H->At.Y + H->Height - 0.5f && S.X0 >= H->At.X - 0.5f;
 							for (int t = 0; t < List.NumTris; ++t)
 								if (List.Tris[t].Part == EMenuPart::Slash)
-									Heading = Heading && SameRgb(List.Tris[t].V[0].C, C.Screen == EScreen::Title
-									                                                   ? Grey(SaudHud::Colour::System)
-									                                                   : SaudHud::Colour::System);
+									Heading = Heading && SameRgb(List.Tris[t].V[0].C, Grey(SaudHud::Colour::System));
 							const FMenuText* Sub = FindText(EMenuText::Subtitle);
 							Heading = Heading && (Sub != nullptr) == (C.Screen == EScreen::Title)
 							          && (!Sub || (Sub->At.Y >= S.Y1 - 0.5f && SameRgb(Sub->Colour, SaudHud::Colour::Ice)));
@@ -1007,18 +991,16 @@ static void PageRules()
 	Check(AllIn, "every vertex the menu draws is inside the title-safe area, at every screen shape (the scrim excepted)");
 	Check(TextIn, "every text is inside title-safe, to its estimated width");
 	Check(Legible, "no text the player reads is under 1/36 of the screen");
-	Check(Stroked, "every text has an plum edge of 2 screen px at 720 lines, 7:1 against its fill");
+	Check(Stroked, "every text has a dark edge of 2 screen px at 720 lines, 7:1 against its fill (on the mint: ink, no edge, 7:1)");
 	Check(Bright, "no text is dimmed under half");
 	Check(Wound, "no triangle is inverted or degenerate");
-	Check(Palette, "the HUD's palette only (and the focus between the panel and the System's cerise; on the Title their greys and the mint)");
-	Check(NoPink, "no pink or plum anywhere on the Title, its prompt glyphs included");
-	Check(MintStands, "the Title's mint focus is 7:1 off the other plates, its keyline 3:1 off the grey panel");
+	Check(Palette, "the HUD's palette only, its pinks as their greys (and the mint focus)");
+	Check(NoPink, "no pink or plum on any menu, the prompt glyphs and the pad's diagram included");
+	Check(MintStands, "the mint focus is 7:1 off the other plates, its keyline cream and 3:1 off the grey panel");
 	Check(Apart, "no item plate overlaps another");
 	Check(Labelled, "every item's label sits on its own plate");
 	Check(OneFocus, "exactly one focused item");
-	Check(FocusReads, "the focused plate is 3:1 against the unfocused fill, its label ice; the rest the panel's plum");
-	std::printf("  the focused plate's keyline: at least %.2f:1 against its fill\n", KeyLowest);
-	Check(KeyLowest >= 1.8f, "the focused plate's keyline is 1.8:1 against its fill, so it reads as a line");
+	Check(FocusReads, "the focused plate is 3:1 against the unfocused fill, its label ink; the rest the panel's grey");
 	Check(Pulses, "the focus pulses on the real-time clock, slowly");
 	Check(ValuesRead, "the settings rows read the model");
 	Check(Continue, "a Title with no save has no CONTINUE, with one no FIGHT");
@@ -1158,35 +1140,24 @@ static void PageRules()
 	// the contrasts the look promises, from the numbers
 	{
 		using namespace SaudHud::Colour;
-		float Lowest = 1e9f, LabelLowest = 1e9f, Nearest = 1e9f, Furthest = 0.f;
+		const float CIce = Contrast(Ice, Ink);
+		float MintLowest = 1e9f, InkLowest = 1e9f, Nearest = 1e9f, Furthest = 0.f;
+		const FRgba G = Grey(Panel);
 		for (int k = 0; k < 200; ++k)
 		{
 			const FRgba F = FocusFill(0.0137f * static_cast<float>(k));
-			Lowest = std::fmin(Lowest, Contrast(F, Panel));
-			LabelLowest = std::fmin(LabelLowest, Contrast(Ice, F));
-			const float T = (F.R - Panel.R) / (System.R - Panel.R);
-			Nearest = std::fmin(Nearest, T);
-			Furthest = std::fmax(Furthest, T);
-		}
-		const float CIce = Contrast(Ice, Ink);
-		std::printf("  contrast: focused plate at least %.2f on the panel, its ice label at least %.2f on it, ice %.2f on ink\n",
-		            Lowest, LabelLowest, CIce);
-		Check(Lowest >= 3.f && LabelLowest >= 3.f && CIce >= 7.f, "the focus stands 3:1 through its whole pulse, and its label on it");
-		float MintLowest = 1e9f, InkLowest = 1e9f;
-		for (int k = 0; k < 200; ++k)
-		{
-			const FRgba F = TitleFocusFill(0.0137f * static_cast<float>(k));
-			MintLowest = std::fmin(MintLowest, Contrast(F, Grey(Panel)));
+			MintLowest = std::fmin(MintLowest, Contrast(F, G));
 			InkLowest = std::fmin(InkLowest, Contrast(Ink, F));
+			const float U = (F.G - G.G) / (Ash.G - G.G);
+			Nearest = std::fmin(Nearest, U);
+			Furthest = std::fmax(Furthest, U);
 		}
-		std::printf("  the Title: mint at least %.2f on the grey panel, its ink label at least %.2f on it\n",
-		            MintLowest, InkLowest);
-		Check(MintLowest >= 7.f && InkLowest >= 7.f, "the Title's mint stands 7:1 through its pulse, and its ink label on it");
-		// ...a lit rose, not the System's cerise itself: 60-75 % of the way there (30-45 % while
-		// the System was cyan: the cerise is darker, and 30 % of the way stood only 2.29:1 off the panel)
-		std::printf("  the pulse goes %.0f-%.0f %% of the way from the panel to the System's cerise\n", 100.f * Nearest, 100.f * Furthest);
-		Check(Nearest >= 0.60f - 1e-3f && Furthest <= 0.75f + 1e-3f && Furthest - Nearest > 0.05f,
-		      "the focus breathes 60-75 % of the way from the panel to the System's cerise");
+		std::printf("  contrast: mint at least %.2f on the grey panel, its ink label at least %.2f on it, ice %.2f on ink\n",
+		            MintLowest, InkLowest, CIce);
+		Check(MintLowest >= 7.f && InkLowest >= 7.f && CIce >= 7.f, "the mint stands 7:1 through its pulse, and its ink label on it");
+		std::printf("  the pulse goes %.0f-%.0f %% of the way from the grey panel to the mint\n", 100.f * Nearest, 100.f * Furthest);
+		Check(Nearest >= 0.85f - 1e-3f && Furthest <= 1.f + 1e-3f && Furthest - Nearest > 0.05f,
+		      "the focus breathes 85-100 % of the way from the grey panel to the mint");
 	}
 }
 
@@ -1528,7 +1499,7 @@ static void StatusPage()
 							const FMenuTri& T = List.Tris[t];
 							if (T.Part != EMenuPart::Keyline || T.Item != -1) continue;
 							if (Seen++ != 2 * K) continue;
-							const FRgba Want = K == HawkFistSkill ? SaudHud::Colour::Shadow : SaudHud::Colour::System;
+							const FRgba Want = K == HawkFistSkill ? SaudHud::Colour::Ash : Grey(SaudHud::Colour::System);
 							(K == HawkFistSkill ? Hawk : Skills) = (K == HawkFistSkill ? Hawk : Skills) && SameRgb(T.V[0].C, Want)
 							                                       && (S.Skill[K] ? T.V[0].C.A > 0.99f : T.V[0].C.A < 0.6f);
 							FBox Sl;
@@ -1565,7 +1536,7 @@ static void StatusPage()
 						const float Got = Fill.Any ? (Fill.X1 - Fill.X0) / (Trough.X1 - Trough.X0) : 0.f;
 						Bar = Bar && Trough.Any && Near(Got, Want, 1.f / (Trough.X1 - Trough.X0) + 1e-3f)
 						      && (!Fill.Any || (Near(Fill.X0, Trough.X0, 0.5f) && Fill.Y0 >= Trough.Y0 - 0.5f && Fill.Y1 <= Trough.Y1 + 0.5f));
-						Bar = Bar && Contrast(SaudHud::Colour::System, SaudHud::Colour::Trough) >= 3.f;
+						Bar = Bar && Contrast(Grey(SaudHud::Colour::System), Grey(SaudHud::Colour::Trough)) >= 3.f;
 					}
 					// every text of the window inside it, none touching another
 					for (int t = 0; t < List.NumTexts; ++t)
@@ -1593,22 +1564,22 @@ static void StatusPage()
 							if (List.Texts[t].Part != EMenuPart::Window) Clear = Clear && !Overlap(Whole, TextBox(List.Texts[t]));
 						Clear = Clear && Inside(Whole, Win, 0.5f) && Whole.X0 < Win.X0 && Whole.X1 > Win.X1;
 					}
-					// the window's look: a solid cerise edge, a glow fading to
-					// nothing, the plum panel, cream corner marks outside it
+					// the window's look: a solid grey edge, a glow fading to
+					// nothing, the grey panel, cream corner marks outside it
 					{
 						bool Edge = false, GlowIn = false, GlowOut = true;
 						int Brackets = 0;
 						for (int t = 0; t < List.NumTris; ++t)
 						{
 							const FMenuTri& T = List.Tris[t];
-							if (T.Part == EMenuPart::Edge) Edge = Edge || (SameRgb(T.V[0].C, SaudHud::Colour::System) && T.V[0].C.A > 0.99f);
+							if (T.Part == EMenuPart::Edge) Edge = Edge || (SameRgb(T.V[0].C, Grey(SaudHud::Colour::System)) && T.V[0].C.A > 0.99f);
 							if (T.Part == EMenuPart::Glow)
 							{
 								GlowIn = GlowIn || T.V[2].C.A > 0.3f;
 								// each glow triangle reaches the outer ring, where it is nothing
 								GlowOut = GlowOut && std::fmin(T.V[0].C.A, std::fmin(T.V[1].C.A, T.V[2].C.A)) < 1e-4f;
 							}
-							if (T.Part == EMenuPart::Window) Glows = Glows && (SameRgb(T.V[0].C, SaudHud::Colour::Panel) || SameRgb(T.V[0].C, SaudHud::Colour::System));
+							if (T.Part == EMenuPart::Window) Glows = Glows && (SameRgb(T.V[0].C, Grey(SaudHud::Colour::Panel)) || SameRgb(T.V[0].C, Grey(SaudHud::Colour::System)));
 							if (T.Part == EMenuPart::Bracket)
 							{
 								++Brackets;
@@ -1627,13 +1598,13 @@ static void StatusPage()
 	Check(Present, "the status window shows SAUD, the level, the rank, XP, HP, MP, STAMINA, the skills, the tracks, the quest");
 	Check(Values, "...each read off the save: the level and rank from the earned XP, the XP to the next, the game's HP, MP, STAMINA");
 	Check(Skills, "a skill found shows its name in a lit, marked slot; one not found a dim '?' in a dim slot");
-	Check(Hawk, "HAWK FIST's slot is pink, found or not");
+	Check(Hawk, "HAWK FIST's slot is mint, found or not");
 	Check(Pipped, "every track shows its five levels, lit to the level bought");
 	Check(Bar, "the XP bar is as full as the earned XP is through the level (full at the top), 3:1 on its trough");
 	Check(Quest, "the quest is FIND THE WAY UP, IN PROGRESS, until the title is won, then removed");
 	Check(InWindow && Apart, "every line of the window is inside it, none touching another");
 	Check(Clear, "the window stands clear of the column, the heading, the hint and the prompt strip, its glow included");
-	Check(Glows, "the window is the System's: a solid cerise edge, a glow fading to nothing, the plum panel");
+	Check(Glows, "the window is the System's in grey: a solid edge, a glow fading to nothing, the grey panel");
 	Check(Framed, "...and ice corner marks outside its two uncut corners");
 }
 

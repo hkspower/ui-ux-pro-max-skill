@@ -13,15 +13,16 @@
  * look/menu_preview.py draws it without an engine.
  *
  * The look is the System's (2026-10-03; the dark seinen's ink and blood
- * before), with the HUD's palette only: "SAUD" in Ice with the System's
- * cerise bar under it, "KUWAIT FIGHTER" small and dim; the items as square
- * plates -- the focused one the panel's plum lit toward the System's cerise,
- * with its label and its keyline in Ice (cream), breathing slowly on the
- * real-time clock; the others the panel's plum in a dim cerise keyline with
- * a dim label; a plum window with a cerise line along its top behind the
- * column; the pause the same column over a plum scrim.
- * Since 2026-12-30 the Title wears no pink: grey where the plum and the
- * cerise were, and its focused plate solid mint with an ink label.
+ * before), with the HUD's palette only, and since 2026-12-31 no pink on
+ * any menu (the Title first, 2026-12-30): the System's cerise and the
+ * panel's plum are drawn as their own grey (Grey(): same luminance, no
+ * hue). "SAUD" in Ice with a grey bar under it, "KUWAIT FIGHTER" small and
+ * dim; the items as square plates -- the focused one solid mint (the
+ * palette's Ash) with an ink label and a cream keyline, breathing slowly
+ * on the real-time clock; the others the grey panel in a dim grey keyline
+ * with a dim label; a grey window with a grey line along its top behind
+ * the column; the pause the same column over a grey scrim. The HUD keeps
+ * the System's cerise.
  * The settings rows show their value ("DIFFICULTY  PRO", "SOUND  7"). The
  * controls screen is SaudControls::BuildControlsPage's diagram with a BACK
  * plate and the pad-flip prompt. A prompt strip sits along the bottom safe
@@ -1147,14 +1148,14 @@ namespace SaudMenu
 		    palette colour inside SaudControls::Glyph, so the strip's fade-in
 		    has to reach it here (2026-10-02). */
 		float Alpha;
-		/** Draw the glyph's cerise rim grey: the Title wears no pink. */
-		bool bNoCerise;
-		FMenuSink(FMenuList& InOut, EMenuPart InPart, int InItem, int InTag, float InAlpha = 1.f, bool bInNoCerise = false)
-			: Out(InOut), Part(InPart), Item(InItem), Tag(InTag), Alpha(InAlpha), bNoCerise(bInNoCerise) {}
+		FMenuSink(FMenuList& InOut, EMenuPart InPart, int InItem, int InTag, float InAlpha = 1.f)
+			: Out(InOut), Part(InPart), Item(InItem), Tag(InTag), Alpha(InAlpha) {}
+		/** ...and the System's cerise (a glyph's rim, the pad's diagram) is
+		    drawn as its grey: the menus wear no pink. */
 		FRgba Faded(const FRgba& C) const
 		{
 			const FRgba& S = SaudHud::Colour::System;
-			const FRgba K = bNoCerise && C.R == S.R && C.G == S.G && C.B == S.B ? Grey(C) : C;
+			const FRgba K = C.R == S.R && C.G == S.G && C.B == S.B ? Grey(C) : C;
 			return {K.R, K.G, K.B, K.A * Alpha};
 		}
 		void Tri(const FPoint& A, const FRgba& CA, const FPoint& B, const FRgba& CB, const FPoint& C,
@@ -1200,25 +1201,11 @@ namespace SaudMenu
 	constexpr float PlateAlpha = 0.96f;          // (0.88 until the System: its cerise keyline would show through)
 	constexpr float DimAlpha = 0.55f;            // the dim text and keylines: Ice / System at this
 	constexpr float PulseHz = 0.38f;             // the focus pulse: one breath in 2.6 s
-	/** The focused plate is the panel's plum taken FocusMix of the way to
-	    the System's cerise, and FocusPulse further at the top of its breath:
-	    a deep lit rose that stands 3:1 off the panel and carries cream
-	    lettering 3:1 at its brightest (2026-10-03, the System; it was blood
-	    breathing toward ember). The cerise is far darker than the cyan was,
-	    so the mix is 0.60, not 0.30: at 0.30 the focus stood 2.29:1 off the
-	    panel (3.58 at 0.60), and at the top of its breath, 0.75, the label
-	    has 3.67.
-
-	    Its keyline is the cream too (Ice, the label's), not the cerise
-	    (2026-11-19): round a plate that is itself the cerise lit, the
-	    cerise stood 1.25-1.48:1 off the fill and read as no line at all,
-	    and no mix gives both -- the fill is 3:1 off the panel only from a
-	    luminance of 0.121 up, and the cerise keyline 1.8:1 off the fill only
-	    from 0.118 down (at the very edge of the 3:1 it is 1.77:1). The cream
-	    stands 3.67-4.33:1 off the fill through the whole breath. */
-	constexpr float FocusMix = 0.60f;
-	constexpr float FocusPulse = 0.15f;
-	constexpr float TitleFocusLow = 0.85f;       // the Title's mint breathes 85-100 % of the way up
+	/** The focused plate is solid mint, breathing from FocusLow of the way
+	    up from the grey panel to all of it (2026-12-30 on the Title,
+	    2026-12-31 on every menu). Before that it was the panel's plum lit
+	    60-75 % of the way to the System's cerise. */
+	constexpr float FocusLow = 0.85f;
 	constexpr float SysLinePx = 2.f;             // the System's line along the top of the wash
 	// 2026-10-02
 	constexpr float HintText = 30.f;             // the hint line: 1080 / 36, the least the HUD allows
@@ -1395,31 +1382,17 @@ namespace SaudMenu
 		return L;
 	}
 
-	/** The focused plate's fill on the real-time clock: the panel's plum
-	    lit toward the System's cerise, breathing a little further, slowly.
-	    Never under FocusMix, so it never comes nearer the panel than the
-	    3:1 the menu promises; never past FocusMix + FocusPulse, so its cream
-	    label and keyline keep 3:1 on it. */
+	/** The focused plate's fill on the real-time clock (2026-12-30, "no pink,
+	    a mint FIGHT button"): solid mint, the palette's Ash, breathing
+	    between FocusLow of the way up from the grey panel and the full mint.
+	    Its label is ink. */
 	inline FRgba FocusFill(float Clock)
 	{
 		const float Pulse = 0.5f + 0.5f * FMath::Sin(Clock * 6.2831853f * PulseHz);
-		return SaudHud::LerpColour(Colour::Panel, Colour::System, FocusMix + FocusPulse * Pulse);
+		return SaudHud::LerpColour(Grey(Colour::Panel), Colour::Ash, FocusLow + (1.f - FocusLow) * Pulse);
 	}
-	/** The Title's focused plate (2026-12-30, "no pink, a mint FIGHT
-	    button"): solid mint, the palette's Ash, breathing between
-	    TitleFocusLow of the way up from its grey panel and the full mint.
-	    Its label is ink. */
-	inline FRgba TitleFocusFill(float Clock)
-	{
-		const float Pulse = 0.5f + 0.5f * FMath::Sin(Clock * 6.2831853f * PulseHz);
-		return SaudHud::LerpColour(Grey(Colour::Panel), Colour::Ash, TitleFocusLow + (1.f - TitleFocusLow) * Pulse);
-	}
+	/** The unfocused plate: the panel's grey. */
 	inline FRgba UnfocusedFill()
-	{
-		return SaudHud::WithAlpha(Colour::Panel, PlateAlpha);
-	}
-	/** The Title's unfocused plate: the panel's grey. */
-	inline FRgba TitleUnfocusedFill()
 	{
 		return SaudHud::WithAlpha(Grey(Colour::Panel), PlateAlpha);
 	}
@@ -1536,8 +1509,8 @@ namespace SaudMenu
 		    full Alpha to FadeFrom of its width and fading to nothing
 		    (smoothstep) at its end, in strips every PitchPx so the fade is
 		    smooth, with the System's cerise line along its top fading with
-		    it. (It was the HUD's torn ink strip until 2026-10-03.) The
-		    Title passes both colours without their hue. */
+		    it. (It was the HUD's torn ink strip until 2026-10-03.) Body
+		    and Top come in without their hue. */
 		inline void SysWash(FMenuList& Out, const FPage& P, const FRect& R, float Alpha, float FadeFrom,
 		                    const FRgba& Body, const FRgba& Top)
 		{
@@ -1595,7 +1568,7 @@ namespace SaudMenu
 			const float Size = P.Px(GlyphSize);
 			const float GW = Size * GlyphWide(Button);
 			// the sink fades the whole glyph, its rim with it: the colours go in whole
-			FMenuSink Sink(Out, EMenuPart::Glyph, -1, static_cast<int>(M.Pad), Alpha, M.Screen == EScreen::Title);
+			FMenuSink Sink(Out, EMenuPart::Glyph, -1, static_cast<int>(M.Pad), Alpha);
 			// a tab's rim is grown round it, so a glyph stands its rim above the line
 			SaudControls::Glyph(Button, M.Pad, X + 0.5f * GW, Baseline - 0.5f * Size - SaudControls::GlyphRim * Size, Size,
 			                    Colour::Ink, Colour::Ice, Sink);
@@ -1616,13 +1589,13 @@ namespace SaudMenu
 		}
 
 		/** Five level pips in R, Lit of them in Lit's colour, the rest dim
-		    cerise; Tag 1 on a lit one (as a meter's segments). */
+		    grey; Tag 1 on a lit one (as a meter's segments). */
 		inline void Pips(FMenuList& Out, const FRect& R, float Gap, int Lit, const FRgba& On, float Alpha, int Item)
 		{
 			const float SW = (R.W - 4.f * Gap) / 5.f;
 			for (int k = 0; k < Train::MaxLevel; ++k)
 			{
-				const FRgba C = k < Lit ? On : SaudHud::WithAlpha(Colour::System, DimAlpha * 0.6f * Alpha);
+				const FRgba C = k < Lit ? On : SaudHud::WithAlpha(Grey(Colour::System), DimAlpha * 0.6f * Alpha);
 				Rect(Out, {R.X + static_cast<float>(k) * (SW + Gap), R.Y, SW, R.H}, C, EMenuPart::Meter, Item, k < Lit ? 1 : 0);
 			}
 		}
@@ -1631,19 +1604,19 @@ namespace SaudMenu
 		    its next one costs (MAX at the top), and a vermilion rule under a
 		    cost the spendable will not cover. */
 		inline void TrackPlate(FMenuList& Out, const FPage& P, const FMenuModel& M, const FRect& R, int T, int Item,
-		                       const FRgba& Label, float In)
+		                       const FRgba& Label, float In, float Edge)
 		{
 			const int Lv = M.Status.Track[T];
 			const bool bTop = Lv >= Train::MaxLevel;
 			const int Cost = bTop ? -1 : Train::Cost(Lv);
-			const float TH = P.Px(TagText), Stroke = P.Px(SaudHud::TextStroke);
+			const float TH = P.Px(TagText);
 			// the cost's slot is as wide as the widest cost, so the pips of
 			// every plate line up
 			const float SlotW = TextWidth(EMenuText::CostTag, Train::Cost(Train::MaxLevel - 1), TH);
 			const float TW = TextWidth(EMenuText::CostTag, Cost, TH);
 			const float Right = R.X + R.W - P.Px(LabelIn);
 			const FPoint At = {Right - TW, R.Y + 0.5f * (R.H - TH)};
-			Out.Text(EMenuText::CostTag, Cost, 0, At, TH, Label, Stroke, false, Item, EMenuPart::Plate);
+			Out.Text(EMenuText::CostTag, Cost, 0, At, TH, Label, Edge, false, Item, EMenuPart::Plate);
 			if (!bTop && M.Status.Spendable < Cost)
 			{
 				Rect(Out, {At.X, At.Y + TH + P.Px(3.f), TW, FMath::Max(1.f, P.Px(PoorRule))},
@@ -1654,11 +1627,12 @@ namespace SaudMenu
 			Pips(Out, Pr, P.Px(PipGap), Lv, Label, In, Item);
 		}
 
-		/** A System window in the menu's list, as the HUD draws its own
-		    (SaudHud::Window): the glow fading out from the edge, the plum
-		    panel cut at two corners, the heading strip and its hairline,
-		    the edge, the cream corner marks outside the uncut corners. A is
-		    the whole window's alpha (its entrance). */
+		/** A System window in the menu's list, in the shape the HUD draws its
+		    own (SaudHud::Window) and, as every menu, without the pink: the
+		    glow fading out from the edge, the grey panel cut at two corners,
+		    the heading strip and its hairline, the edge, the cream corner
+		    marks outside the uncut corners. A is the whole window's alpha
+		    (its entrance). */
 		inline void SysWindow(FMenuList& Out, const FPage& P, const FRect& R, float A)
 		{
 			using namespace SaudHud;
@@ -1666,6 +1640,7 @@ namespace SaudMenu
 			{
 				return;
 			}
+			const FRgba Accent = Grey(Colour::System);
 			FPoint Ring[6], EdgeOut[6], GlowOut[6];
 			WindowRing(R, P.Px(CutPx), Ring);
 			const float E = FMath::Max(1.f, P.Px(EdgePx));
@@ -1681,23 +1656,23 @@ namespace SaudMenu
 					Out.Quad(Q, C, Pt, -1, 0);
 				}
 			};
-			Band(EdgeOut, GlowOut, WithAlpha(Colour::System, GlowAlpha * A), WithAlpha(Colour::System, 0.f), EMenuPart::Glow);
+			Band(EdgeOut, GlowOut, WithAlpha(Accent, GlowAlpha * A), WithAlpha(Accent, 0.f), EMenuPart::Glow);
 			const FPoint Centre = {R.X + 0.5f * R.W, R.Y + 0.5f * R.H};
-			const FRgba Panel = WithAlpha(Colour::Panel, PlateAlpha * A);
+			const FRgba Panel = WithAlpha(Grey(Colour::Panel), PlateAlpha * A);
 			for (int i = 0; i < 6; ++i)
 			{
 				Out.Tri(Centre, Panel, Ring[i], Panel, Ring[(i + 1) % 6], Panel, EMenuPart::Window, -1, 0);
 			}
 			const float Head = P.Px(HeadH), C = FMath::Min(P.Px(CutPx), Head);
 			const FPoint Strip[5] = {{R.X + C, R.Y}, {R.X + R.W, R.Y}, {R.X + R.W, R.Y + Head}, {R.X, R.Y + Head}, {R.X, R.Y + C}};
-			const FRgba Tint = WithAlpha(Colour::System, HeadAlpha * A);
+			const FRgba Tint = WithAlpha(Accent, HeadAlpha * A);
 			const FPoint Mid = {R.X + 0.5f * R.W, R.Y + 0.5f * Head};
 			for (int i = 0; i < 5; ++i)
 			{
 				Out.Tri(Mid, Tint, Strip[i], Tint, Strip[(i + 1) % 5], Tint, EMenuPart::Window, -1, 0);
 			}
-			Rect(Out, {R.X, R.Y + Head, R.W, FMath::Max(1.f, P.Px(1.5f))}, WithAlpha(Colour::System, 0.7f * A), EMenuPart::Edge, -1, 0);
-			Band(Ring, EdgeOut, WithAlpha(Colour::System, A), WithAlpha(Colour::System, A), EMenuPart::Edge);
+			Rect(Out, {R.X, R.Y + Head, R.W, FMath::Max(1.f, P.Px(1.5f))}, WithAlpha(Accent, 0.7f * A), EMenuPart::Edge, -1, 0);
+			Band(Ring, EdgeOut, WithAlpha(Accent, A), WithAlpha(Accent, A), EMenuPart::Edge);
 			const float B = P.Px(BracketPx), W = FMath::Max(1.f, P.Px(BracketW)), O = E + P.Px(3.f);
 			const FRgba Ice = WithAlpha(Colour::Ice, 0.9f * A);
 			const float Rx = R.X + R.W + O, Ty = R.Y - O, Lx = R.X - O, By = R.Y + R.H + O;
@@ -1723,8 +1698,8 @@ namespace SaudMenu
 			const float T = P.Px(WinText), Big = P.Px(WinBigText), Stroke = P.Px(SaudHud::TextStroke);
 			const FRgba Ice = SaudHud::WithAlpha(Colour::Ice, A);
 			const FRgba Dim = SaudHud::WithAlpha(Colour::Ice, DimAlpha * A);
-			const FRgba Cerise = SaudHud::WithAlpha(Colour::System, A);
-			const FRgba Lines = SaudHud::WithAlpha(SaudHud::LineColour(), A);
+			const FRgba Filled = SaudHud::WithAlpha(Grey(Colour::System), A);
+			const FRgba Lines = SaudHud::WithAlpha(Grey(SaudHud::LineColour()), A);
 			const auto Line = [&](EMenuText Slot, int V, int Aux, const FPoint& At, float H, const FRgba& C)
 			{
 				Out.Text(Slot, V, Aux, At, H, C, Stroke, false, -1, EMenuPart::Window);
@@ -1732,7 +1707,7 @@ namespace SaudMenu
 			const auto Rule = [&](float Y)
 			{
 				Rect(Out, {L.Window.X + P.Px(WinPad), Y, L.Window.W - 2.f * P.Px(WinPad), FMath::Max(1.f, P.Px(RulePx))},
-				     SaudHud::WithAlpha(Colour::System, DimAlpha * A), EMenuPart::Mark, -1, 0);
+				     SaudHud::WithAlpha(Grey(Colour::System), DimAlpha * A), EMenuPart::Mark, -1, 0);
 			};
 			Line(EMenuText::WinName, 0, 0, L.WinName, T, Ice);
 			Line(EMenuText::LevelLine, S.Level, 0, L.Level, Big, Ice);
@@ -1742,12 +1717,12 @@ namespace SaudMenu
 			const bool bTop = S.LevelNext <= 0;
 			const float Through = bTop ? 1.f
 			    : FMath::Clamp(static_cast<float>(S.Earned - S.LevelFloor) / static_cast<float>(FMath::Max(1, S.LevelNext - S.LevelFloor)), 0.f, 1.f);
-			Rect(Out, SaudHud::Grow(L.XpBar, FMath::Max(1.f, P.Px(2.f))), SaudHud::WithAlpha(Colour::System, DimAlpha * A),
+			Rect(Out, SaudHud::Grow(L.XpBar, FMath::Max(1.f, P.Px(2.f))), SaudHud::WithAlpha(Grey(Colour::System), DimAlpha * A),
 			     EMenuPart::Bar, -1, 0);
-			Rect(Out, L.XpBar, SaudHud::WithAlpha(Colour::Trough, A), EMenuPart::Bar, -1, 1);
+			Rect(Out, L.XpBar, SaudHud::WithAlpha(Grey(Colour::Trough), A), EMenuPart::Bar, -1, 1);
 			if (Through * L.XpBar.W >= 0.5f)
 			{
-				Rect(Out, {L.XpBar.X, L.XpBar.Y, L.XpBar.W * Through, L.XpBar.H}, Cerise, EMenuPart::Bar, -1, 2);
+				Rect(Out, {L.XpBar.X, L.XpBar.Y, L.XpBar.W * Through, L.XpBar.H}, Filled, EMenuPart::Bar, -1, 2);
 			}
 			Line(EMenuText::XpLine, S.Earned, bTop ? 0 : S.LevelNext, L.XpLine, T, Dim);
 			Line(EMenuText::XpToNext, bTop ? 0 : S.LevelNext - S.Earned, bTop ? 0 : S.Level + 1, L.XpToNext, T, Dim);
@@ -1757,21 +1732,21 @@ namespace SaudMenu
 			Line(EMenuText::StatStamina, S.MaxStamina, 0, L.Stat[2], T, Ice);
 			Rule(L.Rule[1]);
 			// the five skills: a slot each, the name when he has it and a
-			// "?" when he has not; HAWK FIST's slot pink either way
+			// "?" when he has not; HAWK FIST's slot mint either way
 			Line(EMenuText::Section, 0, 0, L.Section[0], T, Lines);
 			for (int K = 0; K < Skills; ++K)
 			{
 				const FRect& Sl = L.Slot[K];
 				const bool bHas = S.Skill[K];
-				const FRgba Edge = K == HawkFistSkill ? SaudHud::WithAlpha(Colour::Shadow, (bHas ? 1.f : DimAlpha) * A)
-				                                      : SaudHud::WithAlpha(Colour::System, (bHas ? 1.f : DimAlpha) * A);
-				Detail::Plate(Out, Sl, SaudHud::WithAlpha(Colour::Panel, PlateAlpha * A), Edge,
+				const FRgba Edge = SaudHud::WithAlpha(K == HawkFistSkill ? Colour::Ash : Grey(Colour::System),
+				                                      (bHas ? 1.f : DimAlpha) * A);
+				Detail::Plate(Out, Sl, SaudHud::WithAlpha(Grey(Colour::Panel), PlateAlpha * A), Edge,
 				              FMath::Max(1.f, P.Px(SaudHud::Ink)), -1);
 				const float MX = Sl.X + P.Px(12.f);
 				if (bHas)
 				{
 					Rect(Out, {MX, Sl.Y + 0.5f * (Sl.H - P.Px(MarkPx)), P.Px(MarkPx), P.Px(MarkPx)},
-					     K == HawkFistSkill ? SaudHud::WithAlpha(Colour::Shadow, A) : Ice, EMenuPart::Mark, -1, 2 + K);
+					     K == HawkFistSkill ? SaudHud::WithAlpha(Colour::Ash, A) : Ice, EMenuPart::Mark, -1, 2 + K);
 				}
 				Line(EMenuText::SkillName, K, bHas ? 1 : 0, {MX + P.Px(MarkPx + 12.f), Sl.Y + 0.5f * (Sl.H - T)}, T,
 				     bHas ? Ice : Dim);
@@ -1781,7 +1756,7 @@ namespace SaudMenu
 			for (int Tk = 0; Tk < Train::Tracks; ++Tk)
 			{
 				Line(EMenuText::TrackName, Tk, 0, L.TrackAt[Tk], T, S.Track[Tk] > 0 ? Ice : Dim);
-				Pips(Out, L.Pips[Tk], P.Px(WinPipGap), S.Track[Tk], Cerise, A, -1);
+				Pips(Out, L.Pips[Tk], P.Px(WinPipGap), S.Track[Tk], Filled, A, -1);
 			}
 			// the quest: FIND THE WAY UP, in progress, until the title is
 			// won; then nothing ("--": removed, no longer required)
@@ -1806,11 +1781,11 @@ namespace SaudMenu
 		const float Stroke = P.Px(SaudHud::TextStroke);
 		EItem List[MaxItems] = {};
 		const int N = Items(M, List);
-		// The Title wears no pink (2026-12-30): the panel's plum and the
-		// System's cerise are drawn grey there, and its focus is mint.
-		const bool bTitle = M.Screen == EScreen::Title;
-		const FRgba Body = bTitle ? Grey(Colour::Panel) : Colour::Panel;
-		const FRgba Accent = bTitle ? Grey(Colour::System) : Colour::System;
+		// No menu wears pink (the Title since 2026-12-30, the rest since
+		// 2026-12-31): the panel's plum and the System's cerise are drawn
+		// grey, and the focus is mint.
+		const FRgba Body = Grey(Colour::Panel);
+		const FRgba Accent = Grey(Colour::System);
 
 		// The scrim: the pause and anything opened from it stand over a
 		// stopped fight; the controls diagram wants a dark ground always.
@@ -1818,7 +1793,7 @@ namespace SaudMenu
 		if (bScrim)
 		{
 			const FPoint Q[4] = {{0.f, P.ScreenH}, {0.f, 0.f}, {P.ScreenW, 0.f}, {P.ScreenW, P.ScreenH}};
-			Out.Quad(Q, SaudHud::WithAlpha(Colour::Panel, ScrimAlpha), EMenuPart::Scrim, -1, 0);
+			Out.Quad(Q, SaudHud::WithAlpha(Body, ScrimAlpha), EMenuPart::Scrim, -1, 0);
 		}
 
 		if (M.Screen == EScreen::Controls)
@@ -1870,17 +1845,16 @@ namespace SaudMenu
 			}
 		}
 
-		// the items: square plates, the focused one a lit System rose in a
-		// cream keyline with a cream label, the rest the panel's plum in a dim
-		// cerise keyline with a dim label. On the Title the focused one is
-		// solid mint with an ink label, the rest grey. The focus glides: while
-		// it moves two neighbours share it, each lit and nudged out of the
-		// column by its share. Each plate slides in from the left as the
-		// screen opens, one after another.
+		// the items: square plates, the focused one solid mint in a cream
+		// keyline with an ink label, the rest the grey panel in a dim grey
+		// keyline with a dim label. The focus glides: while it moves two
+		// neighbours share it, each lit and nudged out of the column by its
+		// share. Each plate slides in from the left as the screen opens, one
+		// after another.
 		const float H = P.Px(LabelText);
 		const FRgba DimKey = SaudHud::WithAlpha(Accent, DimAlpha);
-		const FRgba Rest = bTitle ? TitleUnfocusedFill() : UnfocusedFill();
-		const FRgba Held = bTitle ? TitleFocusFill(M.Clock) : FocusFill(M.Clock);
+		const FRgba Rest = UnfocusedFill();
+		const FRgba Held = FocusFill(M.Clock);
 		for (int i = 0; i < N; ++i)
 		{
 			const bool bColumn = M.Screen != EScreen::Controls;
@@ -1898,7 +1872,7 @@ namespace SaudMenu
 			              Fade(bDenied ? Colour::Danger : SaudHud::LerpColour(DimKey, Colour::Ice, W)), Key, i);
 			// on the mint the label turns ink as the focus passes half way, and
 			// has no edge: a dark word on its own solid block
-			const bool bInk = bTitle && W >= 0.5f;
+			const bool bInk = W >= 0.5f;
 			const FRgba Label = Fade(bInk ? Colour::Ink : SaudHud::LerpColour(DimText(), Colour::Ice, W));
 			const float Edged = bInk ? 0.f : Stroke;
 			const FPoint At = {R.X + R.H * PlateLean + P.Px(LabelIn), R.Y + 0.5f * (R.H - H)};
@@ -1917,7 +1891,7 @@ namespace SaudMenu
 			// will not cover
 			if (TrackOfItem(List[i]) >= 0)
 			{
-				Detail::TrackPlate(Out, P, M, R, TrackOfItem(List[i]), i, Label, In);
+				Detail::TrackPlate(Out, P, M, R, TrackOfItem(List[i]), i, Label, In, Edged);
 			}
 			// the Train question's YES carries the cost
 			if (List[i] == EItem::ConfirmYes && M.Ask == EAsk::Train && M.TrainTrack >= 0 && M.TrainTrack < Train::Tracks)
@@ -1925,7 +1899,7 @@ namespace SaudMenu
 				const float TH = P.Px(TagText);
 				const int C = Train::Cost(M.Status.Track[M.TrainTrack]);
 				const float TW = TextWidth(EMenuText::CostTag, C, TH);
-				Out.Text(EMenuText::CostTag, C, 0, {R.X + R.W - P.Px(LabelIn) - TW, R.Y + 0.5f * (R.H - TH)}, TH, Label, Stroke,
+				Out.Text(EMenuText::CostTag, C, 0, {R.X + R.W - P.Px(LabelIn) - TW, R.Y + 0.5f * (R.H - TH)}, TH, Label, Edged,
 				         false, i, EMenuPart::Plate);
 			}
 			// a level: ten segments, as many lit as the level, right on its plate
@@ -1939,7 +1913,7 @@ namespace SaudMenu
 				{
 					FPoint Q[4];
 					SaudHud::LeanQuad({X0 + static_cast<float>(k) * (SW + Gap), Y0, SW, MH}, 1.f, PlateLean, Q);
-					const FRgba C = k < Lit ? Label : Fade(SaudHud::WithAlpha(Colour::System, DimAlpha * 0.6f));
+					const FRgba C = k < Lit ? Label : Fade(SaudHud::WithAlpha(Grey(Colour::System), DimAlpha * 0.6f));
 					Out.Quad(Q, C, EMenuPart::Meter, i, k < Lit ? 1 : 0);
 				}
 			}
