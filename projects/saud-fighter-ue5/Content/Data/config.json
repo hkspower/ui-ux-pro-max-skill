@@ -89,8 +89,8 @@
   "Fighters": [
     {
       "Name": "Saud",
-      "DisplayName": "HASAN",
-      "DisplayNameArabic": "حسن",
+      "DisplayName": "SAUD",
+      "DisplayNameArabic": "سعود",
       "MaxHealth": 100,
       "PowerMultiplier": 1,
       "MoveSpeed": 341,
@@ -1612,8 +1612,8 @@
     ]
   },
   "Player": {
-    "DisplayName": "HASAN",
-    "DisplayNameArabic": "حسن",
+    "DisplayName": "SAUD",
+    "DisplayNameArabic": "سعود",
     "BaseHealth": 100,
     "BaseStamina": 100,
     "BaseMana": 40,
@@ -5013,6 +5013,6 @@
       "Description": "The roofs. The stage loop opened out: wind, wide reverb, oud and qanun high above the street."
     }
   ],
-  "Revision": "b721430f6b215209",
-  "GeneratedAt": "2026-12-31T07:27:29.839Z"
+  "Revision": "a05cf12f95575fd0",
+  "GeneratedAt": "2026-12-31T11:44:36.631Z"
 }

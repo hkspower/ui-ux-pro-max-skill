@@ -428,6 +428,44 @@ static void Words()
         Check(Fit, "every line fits its window at every screen shape");
     }
 
+    // an area's story (the Briefing the director carries), told as he walks in
+    {
+        static const float Shapes[][2] = {{1920, 1080}, {1280, 720}, {3840, 2160}, {2560, 1080}, {3440, 1440}, {1600, 1200}, {1680, 1050}};
+        bool Whole = StagesOk, Fit = StagesOk, Hung = false;
+        int Most = 0;
+        for (const FJson& S : Stages.A)
+        {
+            const std::string Name = S.Str("Name"), Area = S.Str("DisplayName"), Story = S.Str("Briefing");
+            FLines W[StoryWindowsMax];
+            const int N = StoryWindows(Area.c_str(), Story.c_str(), W, StoryWindowsMax);
+            Most = N > Most ? N : Most;
+            std::string Said;
+            for (int i = 0; i < N; ++i)
+            {
+                Whole = Whole && W[i].bProse && Area == W[i].Title && !Empty(W[i].Head);
+                for (const std::string& Line : {std::string(W[i].Head), std::string(W[i].Body)})
+                {
+                    const size_t Sp = Line.rfind(' ');
+                    Hung = Hung || (Sp != std::string::npos && Sp > 0 && std::strchr(".?!", Line[Sp - 1]) != nullptr);
+                }
+                Said += (Said.empty() ? "" : " ") + std::string(W[i].Head);
+                if (!Empty(W[i].Body)) Said += " " + std::string(W[i].Body);
+                for (const auto& Sh : Shapes)
+                {
+                    const FPage P = FPage::For(Sh[0], Sh[1]);
+                    bool Ok = true;
+                    WindowRect(P, FormatLines(W[i], FArgs()), &Ok);
+                    if (!Ok) { Fit = false; std::printf("  %s window %d does not fit at %gx%g\n", Name.c_str(), i + 1, Sh[0], Sh[1]); }
+                }
+            }
+            if (N < 1 || Said != Story) { Whole = false; std::printf("  %s: told \"%s\"\n", Name.c_str(), Said.c_str()); }
+        }
+        std::printf("  an area's story: at most %d windows\n", Most);
+        Check(Whole, "every area's story is told whole, in story windows titled by the area");
+        Check(Fit, "every area's story window fits at every screen shape");
+        Check(!Hung, "no row of a story ends on the next sentence's first word");
+    }
+
     // the level up's numbers are the table's own step
     {
         bool Step = LRows.size() > 8;

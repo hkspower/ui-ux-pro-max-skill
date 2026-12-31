@@ -105,7 +105,9 @@ private:
 
 	void HandleGateOpened(FName GateId, AAbilityGate* Gate);
 
-	void PlayerIn(FName Stage);
+	void PlayerIn(FName Stage, const FStageDef* Def);
+	/** The area's story in story windows, ahead of its quest (they outrank it). */
+	void TellArea(FName Stage, const FStageDef& Def);
 	/** A story line, once a session. */
 	void SayOnce(FName Key);
 	/** The open quest's line, for how far he has come. */

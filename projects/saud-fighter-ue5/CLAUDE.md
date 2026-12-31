@@ -7668,3 +7668,25 @@ passes.
 
 **Not verified:** measured and looked at in Blender only. No engine has
 imported these five clips, and nobody has played them.
+
+## The area texts on walking in, the ending's order, SAUD again -- 2026-12-31
+
+Asked after the story review ("review story line game", then "yes").
+
+- **Browser:** walking into an unbeaten area shows its two story lines and the
+  Arabic on a card for 5-10 s, once a session (a briefing opened from the map
+  counts). The ending is champion screen, then the souq scene, so its last
+  line is "Saud looks up".
+- **Browser, fixed on the way:** the souq door into AL-HALQA started him at the
+  far end with both waves counted as beaten, so he got the belt without
+  fighting AL-WAHSH. It starts at the mouth now.
+- **Unreal:** the area's text goes up in System story windows (`StoryWindows`
+  in `Combat/SaudSystem.h`), at most two, titled by the area, ahead of its
+  quest window. The words are `DT_Stages`' Briefing, so there is nothing new
+  to write by hand. English only.
+- **Unreal:** the player is SAUD / سعود again (he had been HASAN since 17 Dec).
+
+**Checked:** the browser in headless Chromium (the card in the areas, the two
+AL-WAHSH waves through the door, the ending's buttons, no page errors); the
+Unreal harness, with three new sabotages caught. **Not verified:** nothing was
+compiled or played in Unreal.

@@ -199,14 +199,28 @@ function haptic(ms){
   try{ navigator.vibrate(ms); }catch(e){}
 }
 
+/* The area's story goes up when you walk into it: once a session, while the
+   area is still unbeaten. A briefing already opened from the map counts. It
+   sits above the fighters and never stops the walk. */
+var storyTold = {};
+function tellStory(idx){
+  var st = STAGES[idx];
+  if(storyTold[idx] || areaCleared(idx) || !st.story) return;
+  storyTold[idx] = 1;
+  G.fight.storyT = G.fight.storyDur = clamp(1.5 + st.story.join(' ').length * 0.05, 5, 10);
+}
+
 /* Steps through an area edge, carrying the fighter's condition with them. */
 function travelTo(to, cameFrom){
   var F = G.fight, p = F.player;
   var keep = { hp:p.hp, mp:p.mp, rage:p.rage, weapon:p.weapon };
   Music.stop();
-  startStage(to, cameFrom === 'e' ? 'w' : 'e', keep);
+  // Out the west side you arrive at the next area's east edge; out the east
+  // side, or through the arena door, at its mouth.
+  startStage(to, cameFrom === 'w' ? 'e' : 'w', keep);
   var st = STAGES[to];
   toast(st.name, st.ar, visited(to) ? 'ARRIVING' : 'NEW GROUND');
+  tellStory(to);
 }
 
 /* ------------------------------------------------------------------- world
@@ -4304,7 +4318,7 @@ function updateFight(dt){
     if(F.idx === CAMPAIGN - 1){
       F.done = true;
       closeSaud = closeMan = null;
-      G.state = 'closing'; G.endT = 0;
+      G.state = 'victory'; G.endT = 0;
       Music.stop(); Sfx.power();
     } else if(first){
       toast('AREA CLEAR · RANK ' + F.rank, st.ar, st.name);
@@ -4524,13 +4538,17 @@ function drawHUD(){
     txt('COMBO', 130, stackY + 52, UI.t.body, C.white, 'center', 800, a*0.8);
   }
 
+  // the story of the area just walked into; the banner below steps down for it
+  var bannerY = 174;
+  if(F.storyT > 0) bannerY = drawStoryCard(F) + UI.sp[3];
+
   // objective banner
   if(F.lockX !== null){
     ctx.globalAlpha = 0.55 + Math.sin(gameTime*5)*0.2;
     ctx.fillStyle = COL.scrim.solid;
-    roundRect(W/2-190, 174, 380, 44, UI.r.md); ctx.fill();
+    roundRect(W/2-190, bannerY, 380, 44, UI.r.md); ctx.fill();
     ctx.globalAlpha = 1;
-    txt('DEFEAT ALL — اهزم الجميع', W/2, 196, UI.t.head, '#ff8f8c', 'center', 900,
+    txt('DEFEAT ALL — اهزم الجميع', W/2, bannerY + 22, UI.t.head, '#ff8f8c', 'center', 900,
         0.75 + Math.sin(gameTime*5)*0.25);
   } else if(!F.st.survival && F.waveIdx >= F.waves.length){
     var ax = W - 200 + Math.sin(gameTime*6)*14;
@@ -4575,6 +4593,29 @@ function drawHUD(){
     txt(F.st.hint, W/2, H/2+62, UI.t.body, C.dim, 'center', 700);
     ctx.globalAlpha = 1;
   }
+}
+
+/* Below the toast and above the fighters' heads; returns its bottom edge. */
+function drawStoryCard(F){
+  var a = clamp(Math.min((F.storyDur - F.storyT) / 0.4, F.storyT / 0.6), 0, 1);
+  var lines = F.st.story.concat(F.st.storyAr ? [F.st.storyAr] : []);
+  var y = 166, pitch = 24, h = lines.length * pitch + UI.sp[5], w = 0, i;
+  ctx.save();
+  ctx.font = '700 ' + UI.t.body + 'px "Segoe UI",Tahoma,Arial,sans-serif';
+  for(i=0;i<lines.length;i++) w = Math.max(w, ctx.measureText(lines[i]).width);
+  w += UI.sp[6]*2;
+  ctx.globalAlpha = a;
+  ctx.fillStyle = COL.scrim.panel;
+  roundRect(W/2 - w/2, y, w, h, UI.r.md); ctx.fill();
+  edge(W/2 - w/2, y, w, h, UI.r.md, 'line', UI.bw.line);
+  ctx.restore();
+  for(i=0;i<lines.length;i++){
+    var ar = i >= F.st.story.length;
+    ctx.save(); ctx.direction = ar ? 'rtl' : 'ltr';
+    txt(lines[i], W/2, y + UI.sp[3] + pitch*(i + 0.5), UI.t.body, ar ? C.gold : C.sand, 'center', 700, a);
+    ctx.restore();
+  }
+  return y + h;
 }
 
 function drawTouch(){
@@ -5215,7 +5256,7 @@ function drawMap(){
 
 /* ------------------------------------------------------------------ briefing */
 var briefIdx = 0;
-function openBrief(idx){ briefIdx = idx; G.state = 'brief'; G.endT = 0; }
+function openBrief(idx){ briefIdx = idx; storyTold[idx] = 1; G.state = 'brief'; G.endT = 0; }
 
 function drawBrief(dt){
   G.endT += dt;
@@ -5355,6 +5396,7 @@ function drawSettings(){
       save.unlocked = 1; save.xp = 0; save.best = 0; save.cleared = []; save.ranks = {};
       save.survBest = 0; save.achieved = []; save.up = {pow:0,vit:0,spd:0,stam:0};
       for(var k in save.stats) save.stats[k] = 0;
+      storyTold = {};
       writeSave(); confirmWipe = false; G.state = 'menu';
     }, 'danger');
     uiButton(cx0 + half + UI.sp[5], actY, half, actH, 'CANCEL', 'إلغاء',
@@ -5588,8 +5630,8 @@ function drawGameOver(dt){
           ['MAP', 'الخريطة', function(){ G.state = 'map'; }]]);
 }
 
-/* After the belt, in the souq: a new man asks about the hole, nobody looks
-   up, and Saud does. Then the champion's screen. */
+/* The last screen, after the champion's: in the souq a new man asks about the
+   hole, nobody looks up, and Saud does. */
 var closeSaud = null, closeMan = null;
 function drawClosing(dt){
   G.endT += dt;
@@ -5613,7 +5655,9 @@ function drawClosing(dt){
   txt('رجل يسأل عن حفرة. لا أحد يرفع رأسه. سعود يرفع رأسه.', W/2, 238, UI.t.sub, C.white, 'center', 700,
       clamp((G.endT - 3.4) * 2, 0, 1));
   ctx.restore();
-  navRow([['NEXT', 'التالي', function(){ G.state = 'victory'; G.endT = 0; }, 'primary']]);
+  navRow([['MAP', 'الخريطة', function(){ G.state = 'map'; }, 'primary'],
+          ['TRAIN', 'تدريب', function(){ G.state = 'upgrade'; }],
+          ['AWARDS', 'الإنجازات', function(){ G.state = 'achievements'; }]]);
 }
 
 function drawVictory(dt){
@@ -5638,9 +5682,7 @@ function drawVictory(dt){
       '   ·   Total XP: ' + save.xp, W/2, 414, UI.t.sub, C.hp, 'center', 800);
   txt('SURVIVAL is now open on the map. Replay any stage to chase an S rank.',
       W/2, 446, UI.t.body, C.dim, 'center', 600);
-  navRow([['MAP', 'الخريطة', function(){ G.state = 'map'; }, 'primary'],
-          ['TRAIN', 'تدريب', function(){ G.state = 'upgrade'; }],
-          ['AWARDS', 'الإنجازات', function(){ G.state = 'achievements'; }]]);
+  navRow([['NEXT', 'التالي', function(){ G.state = 'closing'; G.endT = 0; }, 'primary']]);
 }
 
 /* ==========================================================================
@@ -5699,6 +5741,7 @@ function frame(now){
 
   if(G.state === 'fight' && !G.paused){
     if(G.intro > 0) G.intro -= dt;
+    if(G.fight.storyT > 0) G.fight.storyT -= dt;
     if(hitstop > 0) hitstop -= dt;
     else updateFight(dt);
     updateFx(dt);

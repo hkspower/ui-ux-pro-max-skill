@@ -166,6 +166,8 @@ namespace SaudSystem
 		char Reward[RewardMax] = {};
 		char Beneath[BeneathMax] = {};
 		char Status[StatusMax] = {};
+		/** An area's story: the first line in sentence type, as the second. */
+		bool bProse = false;
 	};
 
 	inline void Put(char* Dst, int N, const char* Src)
@@ -246,6 +248,7 @@ namespace SaudSystem
 		Format(Tpl.Reward, A, L.Reward, RewardMax);
 		Format(Tpl.Beneath, A, L.Beneath, BeneathMax);
 		Format(Tpl.Status, A, L.Status, StatusMax);
+		L.bProse = Tpl.bProse;
 		return L;
 	}
 
@@ -550,7 +553,7 @@ namespace SaudSystem
 		const bool bRow2 = !Empty(L.Body) || !Empty(L.Beneath) || !Empty(L.Status);
 		if (!bRow1 && !bRow2) return P.Px(SaudHud::HeadH + BareBottom);
 		float H = SaudHud::HeadH + TopPad + BottomPad;
-		if (bRow1) H += HeadText;
+		if (bRow1) H += L.bProse ? BodyText : HeadText;
 		if (bRow2) H += (bRow1 ? RowGap : 0.f) + (!Empty(L.Body) ? BodyText : LineText);
 		return P.Px(H);
 	}
@@ -560,7 +563,7 @@ namespace SaudSystem
 	{
 		const float Pad = P.Px(PadPx);
 		float W = TextWidth(L.Title, P.Px(TitleText));
-		float Row1 = TextWidth(L.Head, P.Px(HeadText));
+		float Row1 = TextWidth(L.Head, P.Px(L.bProse ? BodyText : HeadText));
 		if (!Empty(L.Reward)) Row1 += (Empty(L.Head) ? 0.f : P.Px(RowSep)) + TextWidth(L.Reward, P.Px(RewardText));
 		W = FMath::Max(W, Row1);
 		W = FMath::Max(W, TextWidth(L.Body, P.Px(BodyText)));
@@ -621,6 +624,73 @@ namespace SaudSystem
 		const float Y = bUnderQuest ? StatusBottom(P) + Gap + Inset + QuestHeight(P) + Inset + Gap + Inset
 		                            : StatusBottom(P) + Gap + Inset;
 		return {P.Left() + Inset, Y, W, ToastHeight(P)};
+	}
+
+	// --------------------------------------------- an area's story, walked into
+	/** A stage's story (DT_Stages' Briefing, the browser's own two lines) as
+	    story windows: two rows of sentence type each, wrapped at word ends;
+	    a row never ends on the first word of the next sentence. StoryRowPx is a row's room on the narrowest screen the tests hold
+	    (4:3), with a little spare; tests/system.cpp holds the real texts to
+	    it. Returns how many windows it filled, never more than Max. */
+	constexpr int StoryWindowsMax = 3;
+	constexpr float StoryRowPx = 640.f;   // page px
+
+	inline int StoryWindows(const char* Title, const char* Story, FLines* Out, int Max)
+	{
+		char Row[HeadMax] = {};
+		int Len = 0, Rows = 0;
+		const char* Last = nullptr;   // where the row's last word begins
+		auto Flush = [&]()
+		{
+			const int W = Rows / 2;
+			if (Len > 0 && W < Max)
+			{
+				if (Rows % 2 == 0)
+				{
+					Out[W] = FLines();
+					Out[W].bProse = true;
+					Put(Out[W].Title, TitleMax, Title);
+					Put(Out[W].Head, HeadMax, Row);
+				}
+				else
+				{
+					Put(Out[W].Body, BodyMax, Row);
+				}
+				++Rows;
+			}
+			Len = 0;
+		};
+		for (const char* S = Story ? Story : ""; *S;)
+		{
+			if (*S == ' ') { ++S; continue; }
+			int N = 0;
+			while (S[N] && S[N] != ' ') ++N;
+			// the row with this word on it
+			char Try[HeadMax] = {};
+			int To = 0, Took = 0;
+			for (; To < Len && To < HeadMax - 1; ++To) Try[To] = Row[To];
+			if (Len > 0 && To < HeadMax - 1) Try[To++] = ' ';
+			for (; Took < N && To < HeadMax - 1; ++Took) Try[To++] = S[Took];
+			if (Len > 0 && (Took < N || TextWidth(Try, BodyText) > StoryRowPx))
+			{
+				int Space = Len - 1;
+				while (Space > 0 && Row[Space] != ' ') --Space;
+				if (Space > 0 && (Row[Space - 1] == '.' || Row[Space - 1] == '?' || Row[Space - 1] == '!'))
+				{
+					Row[Space] = 0;   // a sentence's first word goes down with it
+					S = Last;
+				}
+				Flush();      // the word opens the next row
+				continue;
+			}
+			Put(Row, HeadMax, Try);
+			Len = To;
+			Last = S;
+			S += N;
+		}
+		Flush();
+		const int Windows = (Rows + 1) / 2;
+		return Windows < Max ? Windows : Max;
 	}
 
 	// ----------------------------------------------------------- the drawing
@@ -733,10 +803,11 @@ namespace SaudSystem
 		}
 		if (!Empty(L.Head) || !Empty(L.Reward))
 		{
-			Out.Text(L.Head, ESlot::Head, {R.X + Pad, Y}, P.Px(HeadText), Ice, Stroke, EAlign::Left, Piece);
+			const float First = L.bProse ? BodyText : HeadText;
+			Out.Text(L.Head, ESlot::Head, {R.X + Pad, Y}, P.Px(First), Ice, Stroke, EAlign::Left, Piece);
 			Out.Text(L.Reward, ESlot::Reward, {R.X + R.W - Pad, Y + P.Px(HeadText - RewardText)}, P.Px(RewardText), Reward,
 			         Stroke, EAlign::Right, Piece);
-			Y += P.Px(HeadText + RowGap);
+			Y += P.Px(First + RowGap);
 		}
 		if (!Empty(L.Body))
 		{

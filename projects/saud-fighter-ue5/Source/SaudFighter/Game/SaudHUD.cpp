@@ -205,8 +205,7 @@ void ASaudHUD::Emit()
 		switch (T.Slot)
 		{
 		case EHudText::Name:
-			// the player is HASAN in this build since 2026-12-17 (the browser keeps SAUD)
-			Text(T, TEXT("HASAN"));
+			Text(T, TEXT("SAUD"));
 			break;
 		case EHudText::Ready:
 			Text(T, TEXT("READY"));

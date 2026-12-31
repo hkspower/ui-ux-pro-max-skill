@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Stage")
 	bool Contains(const FVector& WorldLocation) const;
 
+	/** Its row, for its story; null until BeginPlay has read it. */
+	const FStageDef* GetStage() const { return Stage; }
+
 	/** How long the stage is, from its row; 0 until BeginPlay has read it. */
 	UFUNCTION(BlueprintPure, Category = "Stage")
 	float GetStageLength() const;

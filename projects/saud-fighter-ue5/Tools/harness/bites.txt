@@ -790,6 +790,11 @@ menu|Source/SaudFighter/Combat/SaudMenu.h|s#if (static_cast<int>(Slot) >= static
 # BITES=Tools/harness/bites_system.txt and the two changes). No sed
 # expression may contain a bar.
 
+# ---- an area's story, walked into
+system|Source/SaudFighter/Combat/SaudSystem.h|s#Flush();      // the word opens the next row#Len = 0;#|every area's story is told whole
+system|Source/SaudFighter/Combat/SaudSystem.h|s#constexpr float StoryRowPx = 640.f;#constexpr float StoryRowPx = 1400.f;#|every area's story window fits
+system|Source/SaudFighter/Combat/SaudSystem.h|s#Row\[Space - 1\] == '\.'#Row[Space - 1] == '!'#|no row of a story ends on the next sentence's first word
+
 # ---- the queue
 system|Source/SaudFighter/Combat/SaudSystem.h|s#case EKind::LevelUp:       return {60,#case EKind::LevelUp:       return {75,#|at once: QUEST COMPLETE, then LEVEL UP
 system|Source/SaudFighter/Combat/SaudSystem.h|s#if (!Window.bOn \&\& WindowWait <= 0.f)#if (WindowWait <= 0.f)#|at most one window and one toast at once

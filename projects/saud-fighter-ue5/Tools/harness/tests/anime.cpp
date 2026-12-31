@@ -546,7 +546,7 @@ static const char* WordOf(const FHudText& X)
 {
     switch (X.Slot)
     {
-    case EHudText::Name: return "HASAN";
+    case EHudText::Name: return "SAUD";
     case EHudText::Ready: return "READY";
     case EHudText::Mana: return "MP";
     case EHudText::BossName: return "SILVERBACK";

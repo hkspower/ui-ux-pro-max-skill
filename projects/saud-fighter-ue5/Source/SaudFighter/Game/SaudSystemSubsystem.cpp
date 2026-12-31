@@ -307,7 +307,7 @@ void USaudSystemSubsystem::DirectorTick(const AWaveDirector* Director)
 	const APawn* Player = Self ? UGameplayStatics::GetPlayerPawn(Director, 0) : nullptr;
 	if (Player && Director->Contains(Player->GetActorLocation()))
 	{
-		Self->PlayerIn(Director->StageRow);
+		Self->PlayerIn(Director->StageRow, Director->GetStage());
 	}
 }
 
@@ -397,7 +397,20 @@ void USaudSystemSubsystem::WaveDown(const AWaveDirector* Director, const TArray<
 	}
 }
 
-void USaudSystemSubsystem::PlayerIn(FName Stage)
+void USaudSystemSubsystem::TellArea(FName Stage, const FStageDef& Def)
+{
+	FLines Windows[StoryWindowsMax];
+	const FString Area = Def.DisplayName.ToString();
+	const FString Story = Def.Briefing.ToString();
+	const int32 Num = StoryWindows(TCHAR_TO_UTF8(*Area), TCHAR_TO_UTF8(*Story), Windows, StoryWindowsMax);
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const FString Key = FString::Printf(TEXT("Area%d_%s"), i, *Stage.ToString());
+		System.Push(MakeEvent(EKind::Story, TCHAR_TO_UTF8(*Key), Windows[i], FArgs()));
+	}
+}
+
+void USaudSystemSubsystem::PlayerIn(FName Stage, const FStageDef* Def)
 {
 	if (Stage == CurrentStage || !Lines.Contains(FName(*(FString(TEXT("StageEntered_")) + Stage.ToString()))))
 	{
@@ -442,10 +455,14 @@ void USaudSystemSubsystem::PlayerIn(FName Stage)
 		Say(EKind::QuestUpdated, NAME_None);
 		bRingClosed = true;
 	}
-	// the area's own quest, while it is not cleared, once a session
+	// the area's story and its own quest, while it is not cleared, once a session
 	if (!P.ClearedStages.Contains(Stage) && !Announced.Contains(Stage))
 	{
 		Announced.Add(Stage);
+		if (Def)
+		{
+			TellArea(Stage, *Def);
+		}
 		Say(EKind::StageEntered, Stage);
 	}
 }

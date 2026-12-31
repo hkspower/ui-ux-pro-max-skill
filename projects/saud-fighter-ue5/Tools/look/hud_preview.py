@@ -154,7 +154,7 @@ def draw(exe, bg, w, h, state, out):
     d = dump(exe, w, h, state)
     assert not d["overflow"], "the draw list overflowed"
     r = Raster(background(bg, w, h), 3 if w <= 2560 else 2)
-    names = {"name": "HASAN", "ready": "READY", "mp": "MP", "boss": state.get("boss_name", "AL-WAHSH")}
+    names = {"name": "SAUD", "ready": "READY", "mp": "MP", "boss": state.get("boss_name", "AL-WAHSH")}
     done = 0
     for item in d["texts"]:
         for t in d["tris"][done:item["after"]]:
