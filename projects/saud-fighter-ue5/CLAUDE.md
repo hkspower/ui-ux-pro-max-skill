@@ -7623,3 +7623,48 @@ All in `Tools/look/real_fx.py`, steps 8 and 8e, the HLSL and its mirror:
 against the mirror (18 pictures, worst 3.3e-05); `anime_look.py`.
 
 **Not verified:** Blender previews. The material has not been built in Unreal.
+
+## Saud's walk, upright -- 2026-12-31
+
+Asked as "improve walking use unity", settled (asked once) as the Unreal
+game, made here in Blender: this machine has no Unity, and the Unity build is
+frozen. Looked at first: the five capture gaits on his own mesh, side and
+front. Legs and feet held (the 2026-10-03 work). His upper body did not:
+
+- **The neck was bent wrong.** `retarget()` laid his spine, neck and head along
+  the actor's skeleton, which copied that skeleton's shape: walking, the neck
+  leaned 8-12 degrees BACK and 12 degrees to one side with the head tipped the
+  other way, the chest 7-8 degrees over too; the brisk walk leaned him back 9.
+- **The actor's habits came through:** in the slow walk one arm swung 37
+  degrees and the other 15 (in the walk, 51 and 30), a forearm touched his
+  body in the brisk walk, and the run's arms barely swung (35 degrees), the
+  hands held in near his middle.
+
+**What changed** (`Tools/blender/mocap.py`):
+
+- The spine, neck, head and collarbones keep HIS rest shape and take only the
+  actor's movement about its own mean over the cycle (`OWN_SHAPE`), on this
+  build's posture: chest forward 1.5 / 2.5 / 4 / 7 / 10 degrees from slow walk
+  to run (`LEAN`), head level.
+- Each arm's swing is centred and sized for its gait, the same for both
+  (`ARMS`): about 28 / 39 / 52 / 65 / 57 degrees. The run's elbows are opened
+  12 degrees and its arms carried 6 degrees out. A swing is sized on the
+  capture smoothed round the loop (as taken, the run's hand hitched 6 mm at
+  the seam).
+- Legs, feet and hips are as they were: `SaudPlants.h` still matches, and
+  `DT_SaudMocap.csv` did not change. His hands stay closed fists (a relaxed
+  curl looked no different on this mesh).
+- `mocap.py --sheet` had crashed since 2026-10-04 (the contact sheet asks
+  every clip for a `kind`); the capture rows carry one now, and
+  `saud-mocap.png` is redrawn.
+
+**Checked:** `verify()` gained five rules -- head level and ahead, neck not
+kinked, chest on its gait's lean, the arms swinging alike, hands clear of the
+body (the nearest a wrist or forearm comes now is 36 mm) -- and three
+sabotages (the copied posture; the arms as taken, for the lopsided swing and
+for the hand in his body); 12 of 12 caught.
+`stance_clips.h` re-measured (the harness's copy of these poses); the harness
+passes.
+
+**Not verified:** measured and looked at in Blender only. No engine has
+imported these five clips, and nobody has played them.

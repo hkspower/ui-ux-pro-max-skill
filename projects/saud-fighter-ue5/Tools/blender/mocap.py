@@ -41,7 +41,11 @@ HOW. Per clip:
      the T-pose's), after a fixed turn that lays his rest bone along the
      T-pose's -- so his own lengths, proportions and rest pose carry the
      actor's motion. The hips' path is scaled by his leg length over the
-     actor's. Resampled to 30 frames a second.
+     actor's. Resampled to 30 frames a second. The spine, neck, head and
+     collarbones are not laid along the actor's (that copied his skeleton's
+     shape): they keep Saud's and take the actor's movement about its mean,
+     on this build's lean (OWN_SHAPE, LEAN); each arm's swing is centred and
+     sized (ARMS).
   3. FEET: through the control rig (motion_ik), the legs in IK. Where the
      capture has a foot on the ground (low and still, measured on the
      capture itself), the foot is held: no skating, and the sole on the
@@ -148,6 +152,31 @@ KNEE_IN_MAX = 5.0          # degrees a bending knee may turn inside straight ahe
 LEG_R = ((0.45, 0.080), (1.00, 0.069), (1.35, 0.064), (1.75, 0.051), (2.00, 0.043))
 LEG_CLEAR_MM = 3.0         # the legs into each other, at most
 KNEE_TOE_MAX = 15.0        # degrees a planted, bent knee may point inside its toes
+# His upper body (2026-12-31, "improve walking"): the retarget laid his spine,
+# neck and head along the actor's skeleton -- in the walks the neck bent back
+# with the head forward of it and over to a side (the chest 7 degrees off
+# upright one way, the head 8 the other; the brisk walk leaned him back 9) --
+# and carried the actor's habits (one arm hardly swinging, the run's hands held
+# in front of him). These bones keep HIS shape now and take only the actor's
+# movement, about its own mean over the cycle, on a posture of this build's:
+# the chest forward by LEAN degrees (a share a bone), the head level.
+OWN_SHAPE = {"spine_01": 0.6, "spine_02": 0.85, "spine_03": 1.0, "neck_01": 0.6, "head": 0.2,
+             "clavicle_l": 1.0, "clavicle_r": 1.0}
+LEAN = {"Walk_Slow": 1.5, "Walk": 2.5, "Walk_Brisk": 4.0, "Jog": 7.0, "Run": 10.0}
+# Each arm's swing at the shoulder, degrees from hanging, + forward: its mean and
+# its range, the same for both arms; the elbow opened by `elbow`, and the arm
+# carried out from the body by `out` (left, right)
+ARMS = {"Walk_Slow": dict(mean=-3.0, range=28.0, elbow=0.0, out=(0.0, 2.0)),
+        "Walk": dict(mean=-3.0, range=38.0, elbow=0.0, out=(0.0, 2.0)),
+        "Walk_Brisk": dict(mean=-3.0, range=52.0, elbow=0.0, out=(0.0, 6.0)),
+        "Jog": dict(mean=-14.0, range=65.0, elbow=0.0, out=(3.0, 3.0)),
+        "Run": dict(mean=-10.0, range=58.0, elbow=12.0, out=(6.0, 6.0))}
+SWING_GAIN = (0.75, 2.0)   # the most a swing is shrunk or grown to get there
+HEAD_OFF = 3.0             # degrees his head may sit off level-across and straight ahead, on average
+NECK_KINK = 10.0           # degrees the head may bend on the neck, on average
+CHEST_OFF = 2.0            # degrees the chest may lean to a side, or off its gait's lean
+SWING_UNEVEN = 0.25        # the share the two arms' swings may differ by
+HAND_CLEAR = 0.02          # m, a wrist and forearm off the thighs and the body
 
 SABOTAGE = set()
 
@@ -496,6 +525,46 @@ def retarget(au, clip, r):
     hips_rest = Vector(cap.T0[hips_i])
     mean = Vector(np.mean([hips_at(f) - (f - s) / L * travel for f in frames], axis=0).tolist())
     hips_off = pb["CTRL_hips"].bone.matrix_local.inverted() @ rig.data.bones["pelvis"].matrix_local
+    # ---- his own upper body: the actor's movement about its mean, on LEAN
+    us = [(f - s) / L for f in frames]
+    own = [n for n in order if n in OWN_SHAPE] if "copied" not in SABOTAGE else []
+    turns = {n: [turned(jmap[n], f, u) for f, u in zip(frames, us)] for n in own}
+    means = {}
+    for n in own:
+        first = turns[n][0]
+        acc = [sum((1.0 if q.dot(first) >= 0.0 else -1.0) * q[i] for q in turns[n]) for i in range(4)]
+        means[n] = Quaternion(acc).normalized()
+    def copied(n, f, u):            # the capture's turn, laid on his rest
+        return Y @ turned(jmap[n], f, u).to_matrix() @ align[n] @ rest[n]
+    # ---- the arms: each swing centred, and grown or shrunk to the gait's
+    arm = ARMS[clip["name"]]
+    swing = {}
+    for sd in SIDES:
+        ang = []
+        for f, u in zip(frames, us):
+            d = copied("upperarm_" + sd, f, u) @ Vector((0.0, 1.0, 0.0))
+            ang.append(math.degrees(math.atan2(-d.y, -d.z)))
+        # sized on the swing smoothed round the loop, so a gain does not grow
+        # the capture's jitter (the run's hand hitched 6 mm at the seam)
+        n_, mid = len(ang), sum(ang) / len(ang)
+        soft = [sum(w_ * ang[(i + j) % n_] for j, w_ in zip(range(-2, 3), (1, 2, 3, 2, 1))) / 9.0 for i in range(n_)]
+        g = min(SWING_GAIN[1], max(SWING_GAIN[0], arm["range"] / max(max(ang) - min(ang), 1e-3)))
+        swing[sd] = [a - (arm["mean"] + g * (a - mid)) for a in soft]
+    def arms_at(k, f, u):
+        """{arm bone: the turn put on it this frame} (none for 'taken')."""
+        fix = {}
+        if "taken" in SABOTAGE:
+            return fix
+        for sd, sgn, away in (("l", 1.0, arm["out"][0]), ("r", -1.0, arm["out"][1])):
+            R = (Matrix.Rotation(math.radians(-sgn * away), 3, "Y")
+                 @ Matrix.Rotation(math.radians(swing[sd][k]), 3, "X"))
+            E = Matrix.Identity(3)
+            a = copied("upperarm_" + sd, f, u) @ Vector((0.0, 1.0, 0.0))
+            b = copied("lowerarm_" + sd, f, u) @ Vector((0.0, 1.0, 0.0))
+            if arm["elbow"] > 0.0 and math.degrees(a.angle(b)) > arm["elbow"]:
+                E = Matrix.Rotation(math.radians(-arm["elbow"]), 3, a.cross(b).normalized())
+            fix.update({"upperarm_" + sd: R, "lowerarm_" + sd: R @ E, "hand_" + sd: R @ E})
+        return fix
     out = []
     feet = {sd: [] for sd in SIDES}
     for k, f in enumerate(frames):
@@ -513,13 +582,20 @@ def retarget(au, clip, r):
         m.translation = rest_pelvis + Vector((p.x, p.y, p.z))
         pb["CTRL_hips"].matrix = m @ hips_off.inverted()
         M.upd()
+        fix = arms_at(k, f, u)
         for n in order:
-            jn = jmap[n]
-            q = turned(jn, f, u)
-            w = (Y @ q.to_matrix() @ align[n] @ rest[n]).to_4x4()
+            if n in turns:
+                d = (turns[n][k] @ means[n].inverted()).to_matrix()
+                w3 = (Y @ d @ Y.inverted()
+                      @ Matrix.Rotation(math.radians(LEAN[clip["name"]] * OWN_SHAPE[n]), 3, "X") @ rest[n])
+            else:
+                w3 = fix.get(n, Matrix.Identity(3)) @ copied(n, f, u)
+            w = w3.to_4x4()
             w.translation = pb[n].matrix.translation
             pb[n].matrix = w
             M.upd()
+        posture = {n: pb[n].matrix.to_3x3().normalized() @ rig.data.bones[n].matrix_local.to_3x3().inverted()
+                   for n in ("spine_03", "neck_01", "head")}
         fkr = au.read()
         for sd in SIDES:
             feet[sd].append(dict(foot=fkr["foot_" + sd].copy(), knee=fkr["kn_" + sd].copy(),
@@ -529,7 +605,8 @@ def retarget(au, clip, r):
             i0 = int(math.floor(f)); w = f - i0
             v = cap.P[i0, cap.ix[jn]] * (1 - w) + cap.P[min(i0 + 1, len(cap.P) - 1), cap.ix[jn]] * w
             return Vector(v.tolist())
-        dirs = {(a, b): (Y @ (at(cb) - at(ca))).normalized() for a, b, ca, cb, _t in SEGMENTS}
+        dirs = {(a, b): fix.get(a, Matrix.Identity(3)) @ (Y @ (at(cb) - at(ca))).normalized()
+                for a, b, ca, cb, _t in SEGMENTS}
         # the crossfade turns a bone off the actor by as much as the two
         # moments it blends differ, as far as it has blended: that is allowed
         allow = {}
@@ -537,7 +614,7 @@ def retarget(au, clip, r):
             q0, q1 = turn(jmap[a], f), turn(jmap[a], f - L)
             allow[(a, b)] = blend(u) * math.degrees(q0.rotation_difference(q1).angle)
         out.append(dict(hips=pb["CTRL_hips"].matrix.copy(), body={n: pb[n].matrix.copy() for n in order},
-                        dirs=dirs, allow=allow))
+                        dirs=dirs, allow=allow, posture=posture))
     return out, feet, speed, Y
 
 
@@ -905,11 +982,59 @@ def verify(clip, recs, speed, r, targets, body):
     if in_at and worst_in > KNEE_TOE_MAX:
         fails.append("%s: a planted knee turns %.0f degrees inside its toes (%s, frame %d; at most %.0f)"
                      % (clip["name"], worst_in, in_at[0].upper(), in_at[1] + 1, KNEE_TOE_MAX))
+    # 4c. his upper body: the head level and ahead, the neck not kinked, the
+    # chest upright to the sides and on its gait's lean
+    from mathutils import Vector as V
+    def deg(x, y):
+        return math.degrees(math.atan2(x, y))
+    mean = lambda f: sum(f(b["posture"]) for b in body) / len(body)
+    tilt = {nm: mean(lambda p: deg((p[nm] @ V((0, 0, 1))).x, (p[nm] @ V((0, 0, 1))).z)) for nm in ("spine_03", "neck_01", "head")}
+    nod = {nm: mean(lambda p: deg(-(p[nm] @ V((0, 0, 1))).y, (p[nm] @ V((0, 0, 1))).z)) for nm in ("spine_03", "neck_01", "head")}
+    turn = mean(lambda p: deg((p["head"] @ V((0, -1, 0))).x, -(p["head"] @ V((0, -1, 0))).y))
+    if abs(tilt["head"]) > HEAD_OFF or abs(turn) > HEAD_OFF:
+        fails.append("%s: his head is carried %.0f degrees over and %.0f round (at most %.0f)"
+                     % (clip["name"], tilt["head"], turn, HEAD_OFF))
+    kink = max(abs(nod["head"] - nod["neck_01"]), abs(tilt["head"] - tilt["neck_01"]))
+    if kink > NECK_KINK:
+        fails.append("%s: his neck is kinked, the head %.0f degrees off it (at most %.0f)" % (clip["name"], kink, NECK_KINK))
+    if abs(tilt["spine_03"]) > CHEST_OFF or abs(nod["spine_03"] - LEAN[clip["name"]]) > CHEST_OFF:
+        fails.append("%s: his chest leans %.0f forward and %.0f to a side (%.1f and 0, within %.0f)"
+                     % (clip["name"], nod["spine_03"], tilt["spine_03"], LEAN[clip["name"]], CHEST_OFF))
+    # 4d. his arms: swinging alike, and the hands clear of the body
+    swings = {}
+    for sd in SIDES:
+        a = [deg(-(rec[1]["lowerarm_" + sd] - rec[1]["upperarm_" + sd]).y,
+                 -(rec[1]["lowerarm_" + sd] - rec[1]["upperarm_" + sd]).z) for rec in recs]
+        swings[sd] = max(a) - min(a)
+    if min(swings.values()) < (1.0 - SWING_UNEVEN) * max(swings.values()):
+        fails.append("%s: one arm swings %.0f degrees, the other %.0f" % (clip["name"], min(swings.values()), max(swings.values())))
+    worst_hand = min(hand_clear(rec[1]) for rec in recs)
+    if worst_hand < HAND_CLEAR:
+        fails.append("%s: a hand or forearm comes %.0f mm into his body's %.0f mm margin"
+                     % (clip["name"], (HAND_CLEAR - worst_hand) * 1000, HAND_CLEAR * 1000))
     # 5. the speed
     want = r["speed"]
     if abs(speed / want - 1.0) > SPEED_OFF:
         fails.append("%s: moves at %.2f m/s, the capture at %.2f" % (clip["name"], speed, want))
-    return fails, dict(skate=worst_skate, floor=low, seam=seam, legs=worst_ov, knee_in=worst_in)
+    return fails, dict(skate=worst_skate, floor=low, seam=seam, legs=worst_ov, knee_in=worst_in,
+                       kink=kink, chest=nod["spine_03"], head=tilt["head"], swings=swings, hand=worst_hand)
+
+
+def hand_clear(w):
+    """The clearance, metres, of each wrist and mid-forearm from the thighs
+    (capsules of 8.5 cm) and the body (hips to chest, 13 cm), in one frame's
+    bone heads: the nearest of them."""
+    def off(p, a, b):
+        ab = b - a
+        t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+        return (p - (a + ab * t)).length
+    out = []
+    for sd in SIDES:
+        wrist, elbow = w["hand_" + sd], w["lowerarm_" + sd]
+        for p in (wrist, elbow.lerp(wrist, 0.5)):
+            out += [off(p, w["thigh_" + s], w["calf_" + s]) - 0.085 for s in SIDES]
+            out.append(off(p, w["pelvis"], w["spine_03"]) - 0.13)
+    return min(out)
 
 
 def strike_check(clip, r, n, k0):
@@ -953,7 +1078,7 @@ def build(out_dir=OUT_DIR, sheet=False):
         f, m = verify(clip, recs, speed, r, targets, body)
         fails += f
         c = dict(name="A_Saud_Mocap_" + clip["name"], frames=len(recs), seconds=len(recs) / FPS,
-                 limb=None, contact=-1, display="CMU %s %s, %.2f m/s" % (clip["take"], clip["what"], speed))
+                 limb=None, contact=-1, kind="mocap", display="CMU %s %s, %.2f m/s" % (clip["take"], clip["what"], speed))
         # every loop starts as the left foot strikes, so a walk crossfaded
         # into a run (SaudFeel::CutBetween matches the phase) lands foot on foot
         k0 = left_strike(r, len(recs))
@@ -962,9 +1087,10 @@ def build(out_dir=OUT_DIR, sheet=False):
         authored.append((c, [(lo, w) for lo, w, _s in recs]))
         rows.append((clip, r, c, speed, m, drop))
         print("%6.1fs  %-10s %3d frames, %.2f m/s, skate %.1f mm, floor %+.1f mm, seam %.0f mm, hips settled %.1f cm, "
-              "legs %+.0f mm, knee in %.0f deg"
+              "legs %+.0f mm, knee in %.0f deg, neck %.0f deg, chest %+.1f, arms %.0f/%.0f deg, hands clear %.0f mm"
               % (time.time() - t0, clip["name"], len(recs), speed, m["skate"] * 1000, m["floor"] * 1000,
-                 m["seam"] * 1000, drop * 100, m["legs"] * 1000, m["knee_in"]))
+                 m["seam"] * 1000, drop * 100, m["legs"] * 1000, m["knee_in"], m["kink"], m["chest"],
+                 m["swings"]["l"], m["swings"]["r"], m["hand"] * 1000))
     for f in fails:
         print("FAIL " + f)
     assert not fails, "the mocap clips break their rules:\n  " + "\n  ".join(fails)
@@ -1015,6 +1141,9 @@ BITES = [
     ("off the strike", "phase", "Walk", "left foot strikes"),
     ("narrow track", "narrow", "Walk", "into each other"),
     ("knees in", "knock", "Run", "inside its toes"),
+    ("copied posture", "copied", "Walk", "neck is kinked"),
+    ("arms as taken", "taken", "Walk_Slow", "one arm swings"),
+    ("hands in him", "taken", "Walk_Brisk", "into his body"),
 ]
 
 
