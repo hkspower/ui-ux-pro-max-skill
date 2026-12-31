@@ -91,6 +91,11 @@ WALK_SHARE = 0.45                                                               
 NEED_CLIPS = (("Guard",) + tuple("Walk_" + d for d in LOCO_DIRS) + tuple("Run_" + d for d in LOCO_DIRS)
               + tuple(TURN_SECONDS) + ("Block", "Hit_Light", "Hit_Heavy", "Down", "GetUp", "Death", "Victory"))
 FPS = 30
+# The post process's ColorOffsetShadows, realistic only: the night's dark
+# ground and trees, moonlit, stand under L* 16 without it. Below 0.045, so
+# what no light reaches at all still comes out under L* 16.
+SHADOW_FLOOR = 0.043
+
 # foliage: the cell a plant stands in (one at most, jittered), its layer and
 # the least weight of it, the heights it grows at (m), the steepest ground
 # (deg), and how far it keeps from the trail (m)
@@ -1171,6 +1176,9 @@ def build(P):
     s.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
     s.set_editor_property("override_auto_exposure_bias", True)
     s.set_editor_property("auto_exposure_bias", BW.exposure_bias())
+    if BW.SOUQ.REALISTIC:                                   # the anime look has floors of its own
+        s.set_editor_property("override_color_offset_shadows", True)
+        s.set_editor_property("color_offset_shadows", unreal.Vector4(0.0, 0.0, 0.0, SHADOW_FLOOR))
     ppv.set_editor_property("settings", s)
     # the night's fires, the rows check_night() proved: the souq's mesh at
     # each fire's foot, static as the souq stands its own; then its light,

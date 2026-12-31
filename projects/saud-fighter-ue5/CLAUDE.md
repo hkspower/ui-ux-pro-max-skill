@@ -7401,3 +7401,43 @@ fill). Five sabotages, each caught. The harness passes.
 `menu_preview.py`'s stand-in backdrop is grey under the Title.
 `Docs/renders/menu-title*.png` are re-rendered. **Not verified:** nothing is
 compiled or run in Unreal.
+
+## The dark map views, the gate misses and the street picture -- 2026-12-30
+
+Asked as "fix", after the three open things were named: the very dark map
+views, the gate check's 12 misses, and a man's head against the street
+camera. No check limit was changed.
+
+**The street picture.** `anime_preview.street()` leaves the fighters out of the
+two place cameras; `souq-street-anime.png` is redrawn.
+
+**The map views** were darker than the game would draw them: the world by day
+at exposure 0.55 where its post volume gives 1.667, no height fog, the first
+level through Neutral rather than the game's curve, and nothing lifting the
+shadows. `render_view` now exposes as each level does and draws its height fog
+and its post process's `ColorOffsetShadows` (`engine_post`; volumetric fog is
+not drawn). **The game changed too:** each level sets that lift, realistic only
+-- the world 0.010 (`DAY_RIG["floor"]`), the first level 0.025
+(`RIG["floor"]`), the island 0.043 (`SHADOW_FLOOR`, under 0.045 so that what
+no light reaches still counts as a hole). Black share by the tool's measure:
+10.9-75.6 % before, 0.0-4.3 % after; the island's Clearing is the closest to
+the 5 % limit. The island's two far views are hazy: its own night fog at that
+distance (without it the Clearing was 7.3 % black).
+
+**The gates.** The portals' glow was set for the night's exposure and the
+realistic world exposes by day at bias 0, so they ran at 0.65 of what was
+designed and their dark came out black. `portal.glow_units()` takes
+`DAY_RIG["bias"]` when realistic: **the portals are 1.5 times brighter in the
+game.** The gate preview is exposed, fogged and lifted as the world is. Portal
+holes 27-28 % -> 0.02 % at most, pictures 5.1-9.7 % -> 0.1 % at most.
+
+**Checked:** map `--check` ok, `--bite` 22 of 22 (the underexposed case goes
+through `engine_post` now: 44.6 % holes three stops under); gate preview no
+misses, `--bite` 25 of 25; the three level scripts pass; the harness passes.
+
+**Seen, not changed:** `portal.py`'s own look check has 10 misses (blown white,
+hue), the same on the code before this. The fight and district pictures are
+still exposed at 0.55.
+
+**Not verified:** Blender previews. No engine has set `ColorOffsetShadows`
+from these scripts or drawn the fog.

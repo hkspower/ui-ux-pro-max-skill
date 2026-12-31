@@ -167,9 +167,12 @@ WORLD_RIG = dict(pitch=-38, yaw=-125, sun=(0.830, 0.621, 0.795), lux=2.0, angle=
 # 2026-12-22, realistic 3D (build_souq.REALISTIC): a low late-afternoon sun
 # and thin pale haze in place of the moon and the plum fog. The night rig
 # above is kept and used when the switch is off.
+# `bias` is its manual exposure; `floor` the post process's ColorOffsetShadows,
+# which lifts the shaded side of the darkest ground (the Towers', 0.016 linear)
+# off black.
 DAY_RIG = dict(pitch=-24, yaw=-125, sun=(1.000, 0.840, 0.640), lux=8.0, angle=0.55,
                sky=1.0, fog=(0.450, 0.520, 0.620), fogd=0.008, fog_start=3000.0,
-               fog_falloff=0.2)
+               fog_falloff=0.2, bias=0.0, floor=0.010)
 # The world's exposure (2026-10-03, "light and brightness optimization").
 # The world had none: no post-process volume of its own, so its brightness
 # was whatever the engine's default exposure made of a 2 lux moon, and
@@ -1948,7 +1951,10 @@ def build(P):
     pp.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
     pp.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
     pp.set_editor_property("override_auto_exposure_bias", True)
-    pp.set_editor_property("auto_exposure_bias", 0.0 if real else exposure_bias())
+    pp.set_editor_property("auto_exposure_bias", r["bias"] if real else exposure_bias())
+    if real:                                                # the anime look has floors of its own
+        pp.set_editor_property("override_color_offset_shadows", True)
+        pp.set_editor_property("color_offset_shadows", unreal.Vector4(0.0, 0.0, 0.0, r["floor"]))
     post.set_editor_property("settings", pp)
     fog = spawn(unreal.ExponentialHeightFog, "Fog", 0, 0, 0, folder="Lighting")
     fc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)

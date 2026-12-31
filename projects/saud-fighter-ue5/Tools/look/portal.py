@@ -45,8 +45,9 @@ by AAbilityGate / AAreaExit every tick it changes:
 THE LIGHT. The node works in KEY UNITS of luminance -- what the anime
 look sees with MPC_Anime.Key at 1, the game's picture -- and the material
 instance's "Glow" turns them into the emissive the engine wants under the
-open world's fixed exposure (build_world.exposure_bias(): the moon on
-open ground at half the key; Glow = 1.2 / 2^bias). The look keeps a
+open world's fixed exposure (Glow = 1.2 / 2^bias: by day DAY_RIG's bias,
+in the anime look build_world.exposure_bias(), the moon on open ground at
+half the key). The look keeps a
 surface's own light only where it is 2 x EMIT_FROM over its albedo
 (floored at 0.02): 0.2 of the key for a black-based emitter. So an
 openable arm is 0.36 (1.8 x that), a sealed arm 0.36 x 0.36 = 0.13 -- a
@@ -756,14 +757,14 @@ def bite():
 # ----------------------------------------------------------------- editor
 def glow_units():
     """Key units to the emissive the engine wants: one over the open
-    world's exposure scale (build_world.exposure_bias(): 2^bias / 1.2, the
-    moon on open ground at half the key). Read from build_world, never
-    copied."""
+    world's exposure scale (2^bias / 1.2) -- the realistic world's by day,
+    the night's (exposure_bias()) in the anime look. Read from build_world,
+    never copied."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("build_world", os.path.join(ROOT, "Tools", "levels", "build_world.py"))
     W = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(W)
-    return 1.2 / (2.0 ** W.exposure_bias())
+    return 1.2 / (2.0 ** (W.DAY_RIG["bias"] if W.SOUQ.REALISTIC else W.exposure_bias()))
 
 
 def build_in_editor():

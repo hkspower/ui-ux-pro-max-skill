@@ -64,8 +64,11 @@ GAME_MODE_PATH = "/Script/SaudFighter.SaudPrologueGameMode"
 # walls and lamps that lit nothing: the sodium sun was 5.3 of the 7 lux on
 # the mat). The lamps light the place now, a warm white LAMP; the sun is the
 # night's soft fill over it all, and the haze is grey.
+#
+# `floor` is the post process's ColorOffsetShadows: the tops of the walls,
+# above every lamp, stay off black.
 RIG = dict(pitch=-78, yaw=-100, sun=(0.80, 0.88, 1.00), lux=3.0,
-           sky=1.6, fog=(0.56, 0.60, 0.66), fogd=0.004, expo=0.98)
+           sky=1.6, fog=(0.56, 0.60, 0.66), fogd=0.004, expo=0.98, floor=0.025)
 LAMP = (1.00, 0.90, 0.76)                  # about 4500 K
 STREET_LAMP = (1.00, 0.80, 0.56)           # warmer, about 3500 K
 
@@ -304,7 +307,7 @@ def plan():
     add("SkyLight", "SkyLight", x=STAGE_LENGTH / 2, y=0, z=1200, intensity=RIG["sky"])
     add("SkyAtmosphere", "Sky", x=STAGE_LENGTH / 2, y=0, z=0)
     add("Fog", "Fog", x=STAGE_LENGTH / 2, y=0, z=0, color=RIG["fog"], density=RIG["fogd"])
-    add("PostProcess", "Post", x=STAGE_LENGTH / 2, y=0, z=0, exposure=RIG["expo"])
+    add("PostProcess", "Post", x=STAGE_LENGTH / 2, y=0, z=0, exposure=RIG["expo"], floor=RIG["floor"])
     return actors
 
 
@@ -592,6 +595,8 @@ def build(actors):
             s.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
             s.set_editor_property("override_auto_exposure_bias", True)
             s.set_editor_property("auto_exposure_bias", (p["exposure"] - 1.0) * 2.0)
+            s.set_editor_property("override_color_offset_shadows", True)
+            s.set_editor_property("color_offset_shadows", unreal.Vector4(0.0, 0.0, 0.0, p["floor"]))
             s.set_editor_property("override_motion_blur_amount", True)
             s.set_editor_property("motion_blur_amount", 0.0)
             actor.set_editor_property("settings", s)

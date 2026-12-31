@@ -726,9 +726,10 @@ def _row_scene(kind_name):
     bpy.context.view_layer.update()                 # the moon's matrix, which moon_open reads
     if real:
         import portal as PT
+        import build_map_scenes as BMS
         AP.day()                                    # the game's day in place of the moon and pyres
-        # the glow is written for the night's exposure and the realistic game
-        # exposes by day (bias 0): what it then shows, in this picture's terms
+        sc["day_exposure"] = BMS.day_exposure()     # exposed as the world is by day
+        # what the game shows of the glow at that exposure, in this picture's terms
         key = PT.glow_units() / 1.2 / sc["day_exposure"]
     else:
         key = AP.KEY_OVER_MOON * AP.moon_open()     # the buffer's key: the portal's key units into Blender's
@@ -780,7 +781,8 @@ def preview(out=None, samples=24, height=400):
     for name in list(mesh_for(k) for k in ("Wall", "Shutter", "Ledge", "Gap", "Stash")) + [DOOR_MESH]:
         G = _row_scene(name)
         got, exposure = AP.render_scene(size=(1280, height), samples=samples)
-        pic, m = AP.game_from(got, exposure)
+        lit = BMS.engine_post(got, exposure, bpy.context.scene.camera, "world") if AP.AL._realistic() else got
+        pic, m = AP.game_from(lit, exposure)
         holes = BMS.hole_share(pic, m, got)
         portal = (got["DiffuseColor"][..., :3] @ np.array(AP.AL.LUMA) < 1e-4) & (got["Depth"][..., 0] < 1e8)
         d = pic.astype(float) / 255.0

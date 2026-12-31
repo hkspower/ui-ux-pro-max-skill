@@ -829,20 +829,6 @@ def game_from(got, exposure, **kw):
     return (realistic_from if AL._realistic() else look_from)(got, exposure, **kw)
 
 
-def neutral_from(got, exposure):
-    """The lit passes through Khronos PBR Neutral (Blender's view of that
-    name), as the first level's pictures were approved (2026-12-22)."""
-    c = np.maximum(got["Image"][..., :3] * exposure, 0.0)
-    low = c.min(-1, keepdims=True)
-    c = c - np.where(low < 0.08, low - 6.25 * low * low, 0.04)
-    peak = c.max(-1, keepdims=True)
-    start = 0.8 - 0.04
-    new = 1.0 - (1.0 - start) ** 2 / (np.maximum(peak, start) + 1.0 - 2.0 * start)
-    g = 1.0 - 1.0 / (0.15 * np.maximum(peak - new, 0.0) + 1.0)
-    out = np.where(peak < start, c, c * (new / np.maximum(peak, 1e-6)) * (1.0 - g) + new * g)
-    return AL.to_8bit(AL.encode(np.clip(out, 0.0, 1.0)))
-
-
 def terminator(m):
     """The lit/shadow terminator's length on the fighters, in pixels: where
     the shadow mask changes between neighbours (across or down), counted
@@ -879,26 +865,38 @@ PLACE_CAMERAS = ("souq-street", "souq-gate")     # build_souq.render names its c
 
 
 def street(out_dir, height, samples):
-    """The place renders in the look, by camera name; the scene is open."""
+    """The place renders in the look, by camera name; the scene is open.
+    The fighters are left out: these are the place's own cameras (build_souq
+    draws them before any man is stood), and the street one is where the
+    wave stands, a man's head against the lens."""
     from PIL import Image
+    men = [o for o in bpy.data.objects
+           if o.type == "MESH" and any(md.type == "ARMATURE" for md in o.modifiers)]
+    was = [o.hide_render for o in men]
+    for o in men:
+        o.hide_render = True
     done = []
-    for name in PLACE_CAMERAS:
-        cam = "Cam_" + name
-        if cam not in bpy.data.objects:
-            print("  --street: no camera %s in the scene (build_souq.py leaves one); skipped" % cam)
-            continue
-        got, e = render_scene(camera=cam, height=height, samples=samples)
-        pic, m = game_from(got, e)
-        path = os.path.join(out_dir, name + "-anime.png")
-        Image.fromarray(pic).save(path)
-        g = ground_of(got)
-        Y = (pic.astype(float) / 255.0) @ np.array(AL.LUMA)
-        tone = (", %.0f %% of it the shadow tone" % (100 * ((m["shadow"] > 0.5) & g).sum() / max(1, g.sum()))
-                if "shadow" in m else "")
-        print("  %s: key %.3f (%s), ground %.0f %% of the frame, graded ground p95/p50 %.2f%s"
-              % (path, m["key"], m["key_rule"], 100 * g.mean(),
-                 np.percentile(Y[g], 95) / max(np.percentile(Y[g], 50), 1e-6), tone))
-        done.append(path)
+    try:
+        for name in PLACE_CAMERAS:
+            cam = "Cam_" + name
+            if cam not in bpy.data.objects:
+                print("  --street: no camera %s in the scene (build_souq.py leaves one); skipped" % cam)
+                continue
+            got, e = render_scene(camera=cam, height=height, samples=samples)
+            pic, m = game_from(got, e)
+            path = os.path.join(out_dir, name + "-anime.png")
+            Image.fromarray(pic).save(path)
+            g = ground_of(got)
+            Y = (pic.astype(float) / 255.0) @ np.array(AL.LUMA)
+            tone = (", %.0f %% of it the shadow tone" % (100 * ((m["shadow"] > 0.5) & g).sum() / max(1, g.sum()))
+                    if "shadow" in m else "")
+            print("  %s: key %.3f (%s), ground %.0f %% of the frame, graded ground p95/p50 %.2f%s"
+                  % (path, m["key"], m["key_rule"], 100 * g.mean(),
+                     np.percentile(Y[g], 95) / max(np.percentile(Y[g], 50), 1e-6), tone))
+            done.append(path)
+    finally:
+        for o, hidden in zip(men, was):
+            o.hide_render = hidden
     return done
 
 

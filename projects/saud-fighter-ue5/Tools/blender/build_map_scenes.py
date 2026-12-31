@@ -1740,6 +1740,92 @@ def _realistic():
     return AP.AL._realistic()
 
 
+# ------------------------------- the level's own fog and post process, realistic
+# The post process's ColorOffsetShadows reaches this far up (the engine's
+# ColorCorrectionShadowsMax), weighed by its AP1 luminance.
+SHADOWS_MAX = 0.09
+AP1_LUMA = (0.2722, 0.6741, 0.0537)
+FAR_M = 2.0e6                   # how far a ray into the sky goes through the fog
+
+
+def fog_over(light, depth, cam, layers, colour, start_cm):
+    """The scene light `light` (H,W,3) under UE's exponential height fog
+    (HeightFogCommon.ush): for each pixel the line integral of every layer's
+    density from the camera to what it sees -- the far plane where that is
+    sky -- leaves 2^-that of the light, and the rest is the fog's `colour`
+    (in the scene's units). `layers`: (density, falloff, height offset cm)
+    as the component's; `start_cm`: where the analytic fog begins."""
+    import numpy as np
+    import anime_preview as AP
+    v = AP.view_of(dict(Image=light), cam)
+    eye_cm = cam.matrix_world.translation.z * 100.0
+    axis = -np.array(cam.matrix_world.to_3x3())[:, 2]
+    along = np.where(depth >= 1e8, FAR_M, depth / np.maximum(v @ axis, 1e-6)) * 100.0       # cm from the camera
+    t0 = np.minimum(start_cm / np.maximum(along, 1e-6), 1.0)
+    z0 = eye_cm + t0 * v[..., 2] * along
+    ray = (1.0 - t0) * along
+    dz = v[..., 2] * ray
+    total = 0.0
+    for density, falloff, offset_cm in layers:
+        f = np.maximum(-127.0, falloff / 1000.0 * dz)
+        flat = np.abs(f) <= 1e-6
+        line = np.where(flat, math.log(2.0), (1.0 - 2.0 ** -f) / np.where(flat, 1.0, f))
+        total = total + density / 1000.0 * 2.0 ** -np.maximum(-127.0, falloff / 1000.0 * (z0 - offset_cm)) * line * ray
+    clear = np.clip(2.0 ** -total, 0.0, 1.0)[..., None]
+    return light * clear + np.asarray(colour) * (1.0 - clear)
+
+
+def shadow_floor(x, floor):
+    """The post process's ColorOffsetShadows (w = `floor`) on exposed linear
+    light: the whole floor at black, none of it from SHADOWS_MAX up."""
+    import numpy as np
+    t = np.clip((x @ np.array(AP1_LUMA)) / SHADOWS_MAX, 0.0, 1.0)
+    return x + floor * (1.0 - t * t * (3.0 - 2.0 * t))[..., None]
+
+
+def level_air(scene):
+    """What a level's script puts over its lights, in the scene's own units:
+    (fog layers, fog colour, fog start cm, shadow floor). A lux of the
+    game's is `units` of the scene's watts: the day's sun (anime_preview
+    day()) over DAY_RIG's lux, the night's moon over WORLD_RIG's."""
+    import numpy as np
+    BW = _bw()
+    units = MOON_ENERGY / BW.WORLD_RIG["lux"]
+    if scene == "world":
+        import bpy
+        r = BW.DAY_RIG
+        sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")     # the one day() hung
+        return [(r["fogd"], r["fog_falloff"], 0.0)], np.array(r["fog"]) * sun.data.energy / r["lux"], r["fog_start"], r["floor"]
+    if scene == "island":
+        r, mist = BW.WORLD_RIG, BW.AIR["mist"]
+        # the first view_m from the camera are the volumetric fog's, which is not drawn here
+        return ([(r["fogd"], r["fog_falloff"], 0.0), (mist["density"], mist["falloff"], mist["offset"])],
+                np.array(r["fog"]) * units, max(r["fog_start"], BW.AIR["view_m"] * 100.0), island_plan()[0].SHADOW_FLOOR)
+    import build_prologue as BP
+    post = next(a for a in BP.plan() if a["kind"] == "PostProcess")["props"]
+    return [(BP.RIG["fogd"], 0.2, 0.0)], np.array(BP.RIG["fog"]) * units, 0.0, post["floor"]      # the engine's fall-off
+
+
+def engine_post(got, exposure, cam, scene):
+    """The lit passes as the level leaves them for the film curve: under its
+    height fog, then exposed and lifted by its shadow floor. A copy of `got`
+    whose Image, at `exposure`, is that light."""
+    layers, colour, start_cm, floor = level_air(scene)
+    light = fog_over(got["Image"][..., :3], got["Depth"][..., 0], cam, layers, colour, start_cm)
+    image = got["Image"].copy()
+    image[..., :3] = shadow_floor(light * exposure, floor) / exposure
+    return dict(got, Image=image)
+
+
+def day_exposure():
+    """The world's manual exposure by day, for the scene's sun: the engine's
+    2^bias / 1.2 per unit of its own light (build_world's post volume)."""
+    import bpy
+    r = _bw().DAY_RIG
+    sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")     # the one day() hung
+    return 2.0 ** r["bias"] / 1.2 * r["lux"] / sun.data.energy
+
+
 def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
     """One view of `scene` as the game draws it: (8-bit picture, the masks,
     the passes, the exposure). The masks carry the view's air scale, "air".
@@ -1762,9 +1848,9 @@ def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
             exposure = exposure / AP.key_of(got, exposure)[0]
         elif scene == "prologue":              # the level's own manual exposure
             exposure = 1.0 / prologue_key()
-        pic, m = AP.game_from(got, exposure)
-        if scene == "prologue":
-            pic = AP.neutral_from(got, exposure)
+        else:                                  # the world's own, by day
+            exposure = day_exposure()
+        pic, m = AP.game_from(engine_post(got, exposure, cam, scene), exposure)
     m["air"] = k
     return pic, m, got, exposure
 
@@ -2021,7 +2107,7 @@ def bite():
     clean = [b for b in picture_misses("SouqAlDawar", pic, m, got, exposure, True) if "black holes" in b]
     real = _realistic()
     if real:
-        pic2, m2 = AP.game_from(got, exposure / 8.0)
+        pic2, m2 = AP.game_from(engine_post(got, exposure / 8.0, cam, "world"), exposure / 8.0)
         m2["air"] = m["air"]
     else:
         AP.SABOTAGE.add("stand_in_level")
