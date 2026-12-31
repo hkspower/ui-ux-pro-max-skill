@@ -995,7 +995,7 @@ LOOK = {
     "MARK_DROP_TO": 1.70,
     "MARK_DROP_R": (0.035, 0.075),
     "MARK_DROP_FALL": 0.35,
-    "MARK_HOLD_F": 2,
+    "MARK_HOLD_F": 3,
     "MARK_SPARK_F": 4,
     "MARK_F": 6,
     # 7e. the shock (2026-12-22, "make fighting hits and super hits full

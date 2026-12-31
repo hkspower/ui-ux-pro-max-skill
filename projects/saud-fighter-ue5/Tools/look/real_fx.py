@@ -41,25 +41,39 @@ FX = {
     "RING_THIN": 0.36,                     # the ring stands round the blow's line: seen side-on, this thin
     # the flash at the contact: a small hot core, and its light on what
     # stands near it (they keep their own colour and shade, only brighter)
-    "FLASH_S": (0.09, 0.14, 0.24, 0.07, 0.16),
-    "FLASH_R": (4.5, 7.0, 15.0, 5.0, 10.0),
-    "FLASH_A": (0.75, 1.00, 1.30, 0.55, 1.10),
+    "FLASH_S": (0.08, 0.12, 0.22, 0.07, 0.16),
+    "FLASH_R": (3.0, 4.5, 10.0, 3.5, 10.0),
+    "FLASH_A": (1.00, 1.20, 1.40, 0.65, 1.10),
     "FLASH_COL": (1.00, 0.80, 0.52),
-    "LIGHT_R": (15.0, 28.0, 66.0, 12.0, 36.0),
-    "LIGHT_A": (0.60, 1.00, 1.80, 0.40, 1.10),
+    # (2026-12-31: less of it and nearer the blow -- at 1.0 and 28 px a heavy blow washed the face it landed on)
+    "LIGHT_R": (11.0, 17.0, 48.0, 9.0, 36.0),
+    "LIGHT_A": (0.40, 0.50, 1.00, 0.28, 1.10),
     "LIGHT_CM": 120.0,
+    # the impact at the contact (2026-12-31, "improve hits": a sharper flash at the fist, a light hit you can see):
+    # thin tapered spikes of light out of it, round the blow's line, gone almost at once; and from a light or a heavy
+    # hit, and off a guard, a small ring snapping out (a super has WAVE, a parry its own ring and glint: A 0)
+    "STAR_S": (0.09, 0.11, 0.15, 0.07, 0.07),
+    "STAR_N": (8, 8, 10, 6, 0),            # long and short by turns
+    "STAR_L": (20.0, 28.0, 40.0, 14.0, 1.0),
+    "STAR_W": (0.95, 1.15, 1.8, 0.95, 1.0),
+    "STAR_A": (1.15, 1.25, 1.35, 0.95, 0.0),
+    "STAR_IN": 0.24,                       # a spike starts this share of its length out from the contact
+    "SNAP_S": (0.12, 0.15, 0.15, 0.09, 0.09),
+    "SNAP_R0": (3.0, 4.0, 4.0, 3.0, 3.0), "SNAP_R1": (12.0, 17.0, 17.0, 10.0, 10.0),
+    "SNAP_W": (1.0, 1.25, 1.0, 0.8, 0.8),
+    "SNAP_A": (0.90, 0.85, 0.0, 0.60, 0.0),
     # a super hit's ring of pressure, seen (a share of the flash's colour)
     "WAVE_S": 0.20, "WAVE_R": (8.0, 82.0), "WAVE_W": 2.6, "WAVE_A": 0.42,
     # the sparks: in a fan about the blow (a share of the full turn either
     # side), which opens to all round as the blow points at the camera
-    "N": (12, 26, 52, 10, 30),
+    "N": (14, 26, 52, 10, 30),
     "FAN": (0.16, 0.22, 0.50, 0.24, 0.30),
     "FAN_SIDE": (0.25, 0.80),              # how side-on a blow is: all round under the first, its own fan over the second
-    "SPEED": (190.0, 260.0, 390.0, 150.0, 270.0),
+    "SPEED": (215.0, 270.0, 390.0, 150.0, 270.0),
     "SPEED_MIN": 0.30,
     "DRAG": 4.0, "G": 340.0,
     "STREAK_S": (0.030, 0.036, 0.046, 0.030, 0.038),
-    "W": (0.36, 0.44, 0.54, 0.32, 0.42),
+    "W": (0.52, 0.54, 0.58, 0.34, 0.42),
     "W_VARY": (0.55, 1.60),                # ... times this, most of them thin
     "FROM_PX": 7.0,                        # they leave from about the contact, not all from its middle
     "SPARK_LIFE": (0.35, 1.0),
@@ -76,7 +90,8 @@ FX = {
     "GLINT_S": 0.15, "GLINT_L": 52.0, "GLINT_W": 0.9,
     # dust: puffs joined into one cloud and torn by noise
     "DUST_N": (6, 11, 16, 8, 5),
-    "DUST_A": (0.30, 0.62, 0.72, 0.46, 0.22),
+    "DUST_A": (0.17, 0.38, 0.72, 0.46, 0.22),
+    "DUST_ON_MEN": 0.06,                   # ... this share of it over a man (2026-12-31: it lay over the face it struck)
     "DUST_BLAST": 0.30,                    # ... times this where a burst goes off too, and late: it lay over the fire as a grey ball
     "DUST_R": (5.0, 17.0),                 # a puff's radius, from and to
     "DUST_GO": 34.0, "DUST_RISE": 9.0,
@@ -103,26 +118,36 @@ FX = {
     "FLAME_LEN": 27.0, "FLAME_W": 8.0, "FLAME_ROOT": 4.0, "FLAME_TEAR": 5.0, "FLAME_RUN": 60.0,
     "FLAME_GLOW_R": 24.0, "FLAME_GLOW_A": 0.34, "FLAME_BEHIND_CM": 3.0, "FLAME_FULL_CM": 15.0,
     "FLAME_LIGHT": 0.95, "FLAME_LIGHT_R": 20.0, "FLAME_LIGHT_CM": 60.0,        # its light on the hand and the arm
+    "FLAME_SWAY": 13.0, "FLAME_A": 0.92, "FLAME_ON_SAUD": 0.12, "FLAME_EDGE": 2.5,   # how far its tongues wave, how much it covers (laid over, not added:
+    #   added to a bright sky it was a white candle)
     # the fire a burning punch throws out of the contact: its reach ahead of
     # the fist, beside it and behind it (at first and in the end, px), how
     # fast it opens (1/s, from LEAD s before the blow, so the freeze frame
     # shows it open), its rise, how the air winds it, its tongues, what
     # eats it away, the light it throws on what is near
     "BURN_S": 0.55, "BURN_LEAD": 0.05, "BURN_OUT": 8.0,
-    "BURN_AHEAD": (34.0, 86.0), "BURN_SIDE": (17.0, 34.0), "BURN_BACK": (10.0, 15.0),
+    "BURN_AHEAD": (39.0, 84.0), "BURN_SIDE": (20.0, 30.0), "BURN_BACK": (12.0, 15.0),
     "BURN_RISE": (8.0, 66.0), "BURN_WARP": (2.5, 9.0), "BURN_WCELL": 15.0,
-    "BURN_K": 3.1, "BURN_LR": 26.0, "BURN_FLOW": 150.0, "BURN_TEAR": 8.0, "BURN_ERO": 0.80,
-    "BURN_HEAT": (1.42, 0.62),
+    "BURN_K": 3.1, "BURN_LR": 26.0, "BURN_FLOW": 150.0, "BURN_TEAR": 7.0, "BURN_ERO": 0.74,
+    "BURN_HEAT": (1.22, 0.50),
+    # 2026-12-31 "fix fire vsf": licks finer round the contact and long the way they go, holes toward
+    # their tips, thinning as it dies; and its colour by how hot, deep red to pale yellow
+    "BURN_FIL": 5.0, "BURN_FIL_LR": 40.0, "BURN_HOLE": 0.45, "BURN_FADE": 0.30,
+    "FIRE_HOT": (1.00, 0.90, 0.55), "FIRE_MID": (1.00, 0.50, 0.07), "FIRE_COLD": (0.80, 0.16, 0.02), "FIRE_DEEP": (0.45, 0.07, 0.01),
     # the rage finisher's blast is the same burst in his rage's colours (the
     # palette's Shadow in the middle), and leaves no smoke
-    "BLAST_HOT": (1.00, 0.95, 0.97), "BLAST_COLD": (0.66, 0.06, 0.33),
-    "BURN_EDGE": 0.22, "BURN_ON_MAN": (0.36, 0.66, 0.55), "BURN_MAN_CM": (45.0, 30.0),
+    "BLAST_HOT": (1.00, 0.93, 0.96), "BLAST_COLD": (0.66, 0.06, 0.33), "BLAST_DEEP": (0.30, 0.02, 0.17),
+    # over a man (2026-12-31: a fire that did not hide the man): only its hottest, thin; its own glow and heart
+    # this much there too
+    "BURN_EDGE": 0.24, "BURN_ON_MAN": 0.22, "BURN_MAN_CM": (45.0, 30.0), "BURN_ADD_MAN": 0.50,
     "BURN_LIGHT": 0.95, "BURN_LIGHT_R": 46.0, "BURN_LIGHT_CM": 120.0,
-    "BURN_GLOW": 0.34, "BURN_GLOW_R": 30.0, "BURN_CORE_R": 6.0, "BURN_SMOKE": 0.55, "BURN_BOUND": 125.0,
+    "BURN_GLOW": 0.34, "BURN_GLOW_R": 30.0, "BURN_CORE_R": 4.5, "BURN_SMOKE": 0.55, "BURN_BOUND": 125.0,
     # the trail: a heavy blow's light, or the fire off a burning fist
     # (streaked along its length, as a fast limb smears)
-    "TRAIL_W": 5.2, "TRAIL_CORE": 0.22, "TRAIL_GLOW": 1.9, "TRAIL_A": 0.72, "TRAIL_ON_HIM": 0.12, "TRAIL_FINE": (9.0, 2.4), "TRAIL_HOT": 0.34,
-    "TRAIL_FIRE_W": 9.0, "TRAIL_TEAR": 6.5, "TRAIL_CUTS": 4, "TRAIL_FIRE_CLEAR": (4.0, 30.0),
+    "TRAIL_W": 5.2, "TRAIL_CORE": 0.22, "TRAIL_GLOW": 1.9, "TRAIL_A": 0.72, "TRAIL_ON_HIM": 0.12,
+    "TRAIL_ON_MAN": 0.0,                   # (2026-12-31 "fix pink hit": over any other man, it passes behind him)
+    "TRAIL_FINE": (9.0, 2.4), "TRAIL_HOT": 0.34,
+    "TRAIL_FIRE_W": 9.0, "TRAIL_TEAR": 3.2, "TRAIL_FIRE_N": 4.5, "TRAIL_FIRE_RUN": 14.0, "TRAIL_FIRE_SWAY": 7.0, "TRAIL_CUTS": 4, "TRAIL_FIRE_CLEAR": (4.0, 30.0),
     "TRAIL_BOUND": 40.0,                   # (a burning trail's glow has died away by then; 24 cut it off in a line)
     # Saud's rage: how far it reaches (times AURA_PX), its noise, how much it
     # covers, the light it lays on his own edge
@@ -169,7 +194,8 @@ def _reach(i):
     spark = (FX["SPEED"][i] * (1.0 - math.exp(-drag * life)) / drag + 0.5 * FX["G"] * life * life
              + 3.0 * FX["GLOW_W"] * FX["W"][i] * FX["W_VARY"][1] + 0.71 * FX["FROM_PX"])
     dust = FX["DUST_GO"] + FX["DUST_RISE"] + 1.2 * FX["DUST_R"][1]
-    light = max(2.6 * FX["FLASH_R"][i], 2.4 * FX["LIGHT_R"][i], 1.6 * FX["GLINT_L"] if i == 4 else 0.0, FX["WAVE_R"][1] + 4.0 * FX["WAVE_W"] if i == 2 else 0.0)
+    light = max(2.6 * FX["FLASH_R"][i], 2.4 * FX["LIGHT_R"][i], 1.6 * FX["GLINT_L"] if i == 4 else 0.0, FX["WAVE_R"][1] + 4.0 * FX["WAVE_W"] if i == 2 else 0.0,
+                FX["STAR_L"][i] + 3.0 * FX["STAR_W"][i], FX["SNAP_R1"][i] + 3.0 * FX["SNAP_W"][i])
     return math.ceil(max(spark, dust, light))
 
 
@@ -188,19 +214,22 @@ def _cm_per_px():
 def _dict():
     two = lambda a, b: "(ShockTier < 2.5 ? %s : %s)" % (_f(a), _f(b))
     d = {k: _f(v) for k, v in FX.items() if isinstance(v, (int, float))}
-    for k in ("LIFE", "FLASH_S", "FLASH_R", "FLASH_A", "LIGHT_R", "LIGHT_A", "N", "FAN", "SPEED", "W", "STREAK_S", "DUST_N", "DUST_A"):
+    for k in ("LIFE", "FLASH_S", "FLASH_R", "FLASH_A", "LIGHT_R", "LIGHT_A", "N", "FAN", "SPEED", "W", "STREAK_S", "DUST_N", "DUST_A",
+              "STAR_S", "STAR_N", "STAR_L", "STAR_W", "STAR_A", "SNAP_S", "SNAP_R0", "SNAP_R1", "SNAP_W", "SNAP_A"):
         d[k] = _pick(FX[k])
     d["REACH"] = _pick([_reach(i) for i in range(5)])
-    d.update({k: _f3(FX[k]) for k in ("FLASH_COL", "HOT", "MID", "COLD", "GUARD_HOT", "GUARD_MID", "GUARD_COLD", "DUST_COL", "SMOKE_COL", "RAGE_COLD", "BLAST_HOT", "BLAST_COLD")})
+    d.update({k: _f3(FX[k]) for k in ("FLASH_COL", "HOT", "MID", "COLD", "GUARD_HOT", "GUARD_MID", "GUARD_COLD", "DUST_COL", "SMOKE_COL", "RAGE_COLD", "BLAST_HOT", "BLAST_COLD", "BLAST_DEEP", "FIRE_HOT", "FIRE_MID", "FIRE_COLD", "FIRE_DEEP")})
     for k in ("AIR_S", "AIR_W", "AIR_PUSH"):
         d[k] = two(*FX[k])
     d["AIR_R0"], d["AIR_R1"] = two(FX["AIR_R"][0][0], FX["AIR_R"][1][0]), two(FX["AIR_R"][0][1], FX["AIR_R"][1][1])
     for k in ("SPARK_LIFE", "FAN_SIDE", "PARRY_R", "DUST_R", "GROUND_R", "GROUND_DEEP", "GROUND_HIGH", "BURN_AHEAD", "BURN_SIDE", "BURN_BACK",
-              "BURN_RISE", "BURN_WARP", "BURN_ON_MAN", "BURN_MAN_CM", "BURN_HEAT", "LIT", "WAVE_R", "W_VARY", "GRIT_OUT", "GRIT_UP", "GRIT_R",
+              "BURN_RISE", "BURN_WARP", "BURN_MAN_CM", "BURN_HEAT", "LIT", "WAVE_R", "W_VARY", "GRIT_OUT", "GRIT_UP", "GRIT_R",
               "TRAIL_FINE", "TRAIL_FIRE_CLEAR", "EYE_STREAK", "AURA_SPAN", "AURA_PAD", "GROUND_BILLOW", "GROUND_EARTH", "GROUND_TEAR", "GROUND_TOP"):
         for i, v in enumerate(FX[k]):
             d[k + str(i)] = _f(v)
     d["MAXN"], d["MAXD"], d["GN"], d["GRIT_I"] = str(max(FX["N"])), str(max(FX["DUST_N"])), str(FX["GROUND_N"]), str(FX["GRIT_N"])
+    d["MAXSTAR"], d["STAR_NF"] = str(max(FX["STAR_N"])), "(ShockTier < 1.5 ? %s : (ShockTier < 2.5 ? %s : (ShockTier < 3.5 ? %s : (ShockTier < 4.5 ? %s : %s))))" % tuple(
+        _f(float(max(v, 1))) for v in FX["STAR_N"])
     d["AURA_TAPS_I"], d["TRAIL_CUTS_I"], d["TRAIL_CUTS_F"] = str(FX["AURA_TAPS"]), str(FX["TRAIL_CUTS"]), _f(float(FX["TRAIL_CUTS"]))
     d["AURA_TAPS"] = _f(float(FX["AURA_TAPS"]))
     d["AURA_WEIGHT"] = _f(FX["AURA_TAPS"] * (1.0 - 0.5 * FX["AURA_FAR"]))          # what all its reads count together
@@ -239,6 +268,12 @@ def _noise(out, p, seed, turned=False):
             float4 Nh = frac(sin(float4(N0.x, N1.x, N0.x, N1.x) * 12.9898 + float4(N0.y, N0.y, N1.y, N1.y) * 78.233 + %(s)s * 4.1414) * 43758.5453);
             %(o)s += (oc%(o)s == 0 ? 0.5 : (oc%(o)s == 1 ? 0.3 : 0.2)) * lerp(lerp(Nh.x, Nh.y, Nf.x), lerp(Nh.z, Nh.w, Nf.x), Nf.y);
         }""" % {"o": out, "p": at, "s": seed}
+
+
+def _fire_ramp_hlsl(t, deep, cold, mid, hot):
+    """HLSL: _fire_ramp() of the float `t` between the four colours."""
+    return ("(%(t)s < 0.25 ? lerp(%(d)s, %(c)s, 4.0 * %(t)s) : (%(t)s < 0.55 ? lerp(%(c)s, %(m)s, (%(t)s - 0.25) / 0.3) : lerp(%(m)s, %(h)s, saturate((%(t)s - 0.55) / 0.35))))"
+            % {"t": t, "d": deep, "c": cold, "m": mid, "h": hot})
 
 
 def _mask(out, thr, soft):
@@ -432,7 +467,14 @@ if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
                 Dc += Cq * Cq;
             }
         }
+        float Dman = 0.0;                                        // (how much of this pixel is a man: the dust keeps off him)
+        for (int q = 0; q < 5; q++)
+        {
+            float2 Qo = q == 0 ? float2(0.0, 0.0) : Dir8[max(q - 1, 0)] * Spx;
+            Dman += SceneTextureLookup(UV + Qo, 13, false).r < SceneTextureLookup(UV + Qo, 1, false).r + 2.0 ? 0.2 : 0.0;
+        }
         Out = lerp(Out, DustC * (0.78 + 0.44 * Nc), smoothstep(0.18, 1.15, Dc * (0.25 + 1.5 * Nc)) * %(DUST_A)s * (1.0 - K) * saturate(%(FORM)s * K) * Sb
+                                                    * (1.0 - Dman * (1.0 - %(DUST_ON_MEN)s))
                                                     * (ShockEmber > 0.5 || Rage ? %(DUST_BLAST)s * smoothstep(0.15, 0.40, K) : 1.0));
         // light, added: the flash's hot core, the rings, then the sparks
         float3 Add = FlashC * %(FLASH_A)s * Fk * Fk * exp(-dot(Sv, Sv) / (%(FLASH_R)s * %(FLASH_R)s));
@@ -453,6 +495,35 @@ if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
             float2 Gl = float2(0.94 * Sv.x + 0.34 * Sv.y, 0.94 * Sv.y - 0.34 * Sv.x);
             float Gw = max(%(GLINT_W)s, 1.1 * PxF);
             Add += Hot * Gk * (exp(-Gl.y * Gl.y / (Gw * Gw) - abs(Gl.x) / (0.34 * %(GLINT_L)s)) + exp(-Gl.x * Gl.x / (Gw * Gw) - abs(Gl.y) / (0.17 * %(GLINT_L)s)));
+        }
+        float Tk = saturate(1.0 - ShockAge / %(STAR_S)s);
+        if (Tk > 0.0)
+        {
+            float Grow = 0.80 + 0.20 * saturate(ShockAge / 0.025);   // (all but full length on the frame the freeze holds)
+            float Star = 0.0;                                    // (the brightest spike here: added up, they blotted out)
+            for (int t = 0; t < %(MAXSTAR)s; t++)
+            {
+                if (t < %(STAR_N)s)
+                {
+                    float J1 = frac(sin(t * 12.9898 + ShockSeed * 78.233 + 31.0 * 37.719) * 43758.5453);
+                    float J2 = frac(sin(t * 12.9898 + ShockSeed * 78.233 + 32.0 * 37.719) * 43758.5453);
+                    float Ta = Sd + 1.5708 + 6.2831853 * (t + 0.6 * J1) / %(STAR_NF)s;
+                    float Tl = %(STAR_L)s * ((t %% 2 == 0 ? 0.75 : 0.35) + 0.25 * J2) * Grow;
+                    float2 Td = float2(cos(Ta), sin(Ta));
+                    // (from a little out of the contact, so its middle keeps the flash's warmth)
+                    float T0 = min(max(%(STAR_IN)s * Tl, 2.0 * %(STAR_W)s), 0.6 * Tl);
+                    float Th = saturate((dot(Sv, Td) - T0) / (Tl - T0));
+                    float Tq = length(Sv - Td * (T0 + (Tl - T0) * Th)) / max(%(STAR_W)s * (1.0 - Th), 0.9 * PxF);
+                    Star = max(Star, (1.0 - 0.6 * Th) * exp(-Tq * Tq));
+                }
+            }
+            Add += Hot * %(STAR_A)s * Tk * Star;
+        }
+        if (ShockAge < %(SNAP_S)s)
+        {
+            float Nk = ShockAge / %(SNAP_S)s;
+            float Nq = (length(Sv) - lerp(%(SNAP_R0)s, %(SNAP_R1)s, 1.0 - (1.0 - Nk) * (1.0 - Nk))) / max(%(SNAP_W)s * (1.0 - 0.5 * Nk), 1.2 * PxF);
+            Add += FlashC * %(SNAP_A)s * (1.0 - Nk) * (1.0 - Nk) * exp(-Nq * Nq);
         }
         for (int s = 0; s < %(MAXN)s; s++)
         {
@@ -491,19 +562,23 @@ if (ShockAge >= 0.0 && ShockTier > 0.5 && ShockAge < %(LIFE)s)
 def hlsl_fire():
     """HAWK FIST, realistic: the flame on the fist, and the fire a burning
     punch throws out of the contact. The FIRE_PARAMS, D, UV, VUV, Aspect and
-    Out in scope. Declares Dir8 and Spx, which every later step reads."""
+    Out in scope; Saud's outline from the custom stencil (scene texture 25).
+    Declares Dir8 and Spx, which every later step reads."""
     d = _dict()
-    d["NOISE_F"] = _noise("Nq", "float2(Fp.x - %s * FireTime, Fp.y) / %s" % (d["FLAME_RUN"], d["FLAME_TEAR"]), "5.0")
+    d["NOISE_F"] = _noise("Nq", "float2((Fp.x - Frun) / (2.2 * %s), Fp.y / (1.1 * %s))" % (d["FLAME_TEAR"], d["FLAME_TEAR"]), "5.0")
+    d["NOISE_G"] = _noise("Nq2", "float2((Fp.x - 1.7 * Frun) / %s, Fp.y / (0.7 * %s))" % (d["FLAME_TEAR"], d["FLAME_TEAR"]), "6.0")
     d["NOISE_1"] = _noise("Bn1", "float2(Bv.x, Bv.y + Bg) / %s" % d["BURN_WCELL"], "(BurnSeed + 1.0)")
     d["NOISE_2"] = _noise("Bn2", "(float2(Bv.x, Bv.y + Bg) / %s + float2(31.0, 17.0))" % d["BURN_WCELL"], "(BurnSeed + 2.0)")
     d["NOISE_3"] = _noise("Bn3", "(Bc * Bm + 40.0)", "(BurnSeed + 3.0)")
-    d["NOISE_4"] = _noise("Bn4", "float2(Bq.x, Bq.y + 1.8 * Bg) / %s" % d["BURN_TEAR"], "(BurnSeed + 4.0)")
-    d["NOISE_5"] = _noise("Bn5", "float2(Bq.x, Bq.y + 2.6 * Bg) / (0.42 * %s)" % d["BURN_TEAR"], "(BurnSeed + 5.0)")
+    d["NOISE_4"] = _noise("Bn4", "(Bc * Bm2 + float2(11.0, 23.0))", "(BurnSeed + 4.0)")
+    d["NOISE_5"] = _noise("Bn5", "float2(Bq.x, Bq.y + 2.2 * Bg) / %s" % d["BURN_TEAR"], "(BurnSeed + 5.0)")
     d["MASK"] = _mask("Bb", "BurnDepth - %s" % d["BEHIND_CM"], d["SOFT_CM"])
+    d["RAMP_F"] = _fire_ramp_hlsl("Ft", d["FIRE_DEEP"], d["FIRE_COLD"], d["FIRE_MID"], d["FIRE_HOT"])
+    d["RAMP_B"] = _fire_ramp_hlsl("Heat", "BDeep", "BCold", "BMid", "BHot")
     return r"""
-// 8. HAWK FIST, realistic (Tools/look/real_fx.py): a torn flame off the back
-// of the fist and its light on what is round it; and where a burning punch
-// lands, fire thrown out of the contact along the punch
+// 8. HAWK FIST, realistic (Tools/look/real_fx.py): tongues of flame off the
+// back of the fist, red to yellow, and their light on what is round it; and
+// where a burning punch lands, fire thrown out of the contact along the punch
 const float2 Dir8[8] = { float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),       // (every step after this reads it)
                          float2(0.7071,0.7071), float2(-0.7071,0.7071),
                          float2(0.7071,-0.7071), float2(-0.7071,-0.7071) };
@@ -513,22 +588,48 @@ if (FireHeat > 0.0)
     float2 Fd = float2(FireDirX, FireDirY);
     float2 Fv = (VUV - float2(FireX, FireY)) * float2(Aspect, 1.0) / max(FireScale, 1e-6);
     float2 Fp = float2(dot(Fv, Fd), dot(Fv, float2(-Fd.y, Fd.x)));
+    // two layers of noise running out along it, the finer the faster
+    float Frun = %(FLAME_RUN)s * FireTime;
     %(NOISE_F)s
+    %(NOISE_G)s
     float Fu = (Fp.x + %(FLAME_ROOT)s) / (%(FLAME_LEN)s * FireHeat + %(FLAME_ROOT)s);
-    float Fw = %(FLAME_W)s * FireHeat * pow(saturate(1.0 - Fu), 0.6) * smoothstep(-0.25, 0.15, Fu);
-    float Fy = abs(Fp.y + (Nq - 0.5) * 9.0 * saturate(Fu)) / max(Fw, 1e-6);
-    float Fi = saturate(saturate(1.0 - Fy * Fy) * 1.2 - saturate(Fu) * 1.5 * Nq) * smoothstep(-0.25, -0.05, Fu) * (1.0 - smoothstep(0.9, 1.0, Fu));
-    float3 Fc = Fi > 0.5 ? lerp(%(MID)s, %(HOT)s, 2.0 * Fi - 1.0) : lerp(%(COLD)s, %(MID)s, 2.0 * Fi);
-    float3 Fa = Fc * smoothstep(0.0, 0.35, Fi) + %(MID)s * %(FLAME_GLOW_A)s * FireHeat * exp(-dot(Fv, Fv) / (%(FLAME_GLOW_R)s * %(FLAME_GLOW_R)s));
+    float Fus = saturate(Fu);
+    float Fw = %(FLAME_W)s * FireHeat * pow(saturate(1.0 - Fu), 0.55) * smoothstep(-0.25, 0.2, Fu);
+    float Fy = abs(Fp.y + (Nq - 0.5) * %(FLAME_SWAY)s * Fus) / max(Fw, 1e-6);
+    float Fi = saturate(saturate(1.0 - Fy * Fy) * 1.3 - Fus * (1.9 * Nq2 + 0.15)) * smoothstep(-0.25, -0.05, Fu) * (1.0 - smoothstep(0.9, 1.0, Fu));
+    float Ft = saturate(pow(max(Fi, 0.0), 1.5) * (1.15 - 0.65 * Fus) * (0.55 + 0.9 * Nq2));
+    float3 Fc = %(RAMP_F)s;
+    float3 Fg = %(FIRE_MID)s * (%(FLAME_GLOW_A)s * FireHeat * exp(-dot(Fv, Fv) / (%(FLAME_GLOW_R)s * %(FLAME_GLOW_R)s)));
     // its light on the hand and the arm it burns behind
     float Fl = %(FLAME_LIGHT)s * FireHeat * saturate(1.0 - abs(D - FireDepth) / %(FLAME_LIGHT_CM)s) * exp(-dot(Fv, Fv) / (%(FLAME_LIGHT_R)s * %(FLAME_LIGHT_R)s));
     Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Out * float3(1.0, 0.50, 0.18) * Fl));
     // behind the hand, over the pixel and its four neighbours: read at the
-    // pixel alone, the hand's edge stayed as dark as the wall behind it, in steps
-    float Fo = 0.0;
+    // pixel alone, the hand's edge stayed as dark as the wall behind it, in
+    // steps. And hardly over Saud himself: his forearm lies behind the fist,
+    // and the arm was see-through
+    float Fo = 0.0;          // behind it
+    float Fm = 0.0;          // what of the flame it may take
+    float Fo0 = 0.0;         // (both at the pixel itself)
+    float Fm0 = 0.0;
     for (int f = 0; f < 5; f++)
-        Fo += 0.2 * smoothstep(%(FLAME_BEHIND_CM)s, %(FLAME_FULL_CM)s, SceneTextureLookup(UV + (f == 0 ? float2(0.0, 0.0) : Dir8[max(f - 1, 0)]) * Spx, 1, false).r - FireDepth);
-    Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Fa * Fo));
+    {
+        float2 Fj = (f == 0 ? float2(0.0, 0.0) : Dir8[max(f - 1, 0)]) * Spx;
+        float Fok = smoothstep(%(FLAME_BEHIND_CM)s, %(FLAME_FULL_CM)s, SceneTextureLookup(UV + Fj, 1, false).r - FireDepth);
+        float Fmk = Fok * (abs(SceneTextureLookup(UV + Fj, 25, false).r - %(L_AURA_STENCIL)s) < 0.5 ? %(FLAME_ON_SAUD)s : 1.0);
+        if (f == 0) { Fo0 = Fok; Fm0 = Fmk; }
+        Fo += 0.2 * Fok;
+        Fm += 0.2 * Fmk;
+    }
+    // (a pixel behind takes all it may, and his edge's pixel half way to its
+    // neighbour's: taken as the mean alone, the sky in those pixels showed
+    // round his face and knuckles as a pale fringe)
+    Fo = max(Fo, Fo0);
+    Fm = saturate(Fm0 + %(FLAME_EDGE)s * max(Fm - Fm0, 0.0));
+    Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Fg * Fo));
+    // the flame laid over, not screened (a screen washed it out on a bright
+    // sky to a white candle), and hardly over Saud himself: his forearm lies
+    // behind the fist, and the arm was see-through
+    Out = lerp(Out, Fc, %(FLAME_A)s * smoothstep(0.0, 0.35, Fi) * Fm);
 }
 if (BurnAge >= 0.0 && BurnAge < %(BURN_S)s)
 {
@@ -540,9 +641,10 @@ if (BurnAge >= 0.0 && BurnAge < %(BURN_S)s)
         float Bk = BurnAge / %(BURN_S)s;
         // fire, or the rage finisher's blast in his rage's colours
         bool Blast = BurnRage > 0.5;
-        float3 BHot = Blast ? %(BLAST_HOT)s : %(HOT)s;
-        float3 BMid = Blast ? ShadowD : %(MID)s;
-        float3 BCold = Blast ? %(BLAST_COLD)s : %(COLD)s;
+        float3 BDeep = Blast ? %(BLAST_DEEP)s : %(FIRE_DEEP)s;
+        float3 BCold = Blast ? %(BLAST_COLD)s : %(FIRE_COLD)s;
+        float3 BMid = Blast ? ShadowD : %(FIRE_MID)s;
+        float3 BHot = Blast ? %(BLAST_HOT)s : %(FIRE_HOT)s;
         float Be = 1.0 - exp(-%(BURN_OUT)s * (BurnAge + %(BURN_LEAD)s));
         float Bg = 60.0 * BurnAge;
         // the punch on the screen: its length is how side-on it is (0: at the
@@ -561,28 +663,43 @@ if (BurnAge >= 0.0 && BurnAge < %(BURN_S)s)
         float Bs = lerp(%(BURN_SIDE0)s, %(BURN_SIDE1)s, Be);
         float Bt = Bd > 0.0 ? lerp(Bs, lerp(Bs, lerp(%(BURN_AHEAD0)s, %(BURN_AHEAD1)s, Be), Bf), pow(saturate(Bd), 2.2))
                             : lerp(Bs, lerp(Bs, lerp(%(BURN_BACK0)s, %(BURN_BACK1)s, Be), Bf), pow(saturate(-Bd), 0.8));
-        // tongues, long the way they go, and the fire torn in them
-        float Bm = %(BURN_K)s + (Br - %(BURN_FLOW)s * (BurnAge + %(BURN_LEAD)s)) / %(BURN_LR)s;
+        // tongues drawn out the way they go, over a churning core
+        float Bwent = Br - %(BURN_FLOW)s * (BurnAge + %(BURN_LEAD)s);
+        float Bm = %(BURN_K)s + Bwent / %(BURN_LR)s;
+        float Bm2 = %(BURN_FIL)s + Bwent / %(BURN_FIL_LR)s;
         %(NOISE_3)s
         %(NOISE_4)s
         %(NOISE_5)s
         float Bh = saturate(1.0 - Br / (Bt * (0.40 + 1.15 * Bn3)));
-        float Bi = saturate(pow(Bh, 0.75) * (0.42 + 1.20 * (0.6 * Bn4 + 0.4 * Bn5)) - %(BURN_ERO)s * pow(Bk, 1.25));
-        float Heat = saturate(pow(Bi, 1.15) * (%(BURN_HEAT0)s - %(BURN_HEAT1)s * Bk) * (1.0 - 0.35 * saturate(Br / 60.0)));
-        float3 Fire = Heat > 0.5 ? lerp(BMid, BHot, 2.0 * Heat - 1.0) : lerp(BCold, BMid, 2.0 * Heat);
+        // (licks all the way in met at one point, a star in the middle of the fire)
+        float Blick = lerp(Bn5, Bn4, smoothstep(0.15, 0.60, Br / Bt));
+        // what is there: the body licked into tongues, holed toward its tips, eaten as it ages
+        float Bi = saturate(pow(Bh, 0.6) * (0.50 + 1.00 * Blick) - %(BURN_HOLE)s * (1.0 - Bh) * Bn5 + 0.7 * (Bn5 - 0.5) * Bh - %(BURN_ERO)s * pow(Bk, 1.25));
+        // how hot: along the middle of each lick, at the contact, and while young
+        float Bvein = 1.0 - abs(2.0 * Blick - 1.0);
+        float Heat = saturate((pow(Bi, 1.4) * (0.35 + 0.65 * Bvein * Bvein) + 0.45 * saturate(1.0 - Br / (0.55 * Bt)) * Bn5 * (1.0 - Bk)) * (%(BURN_HEAT0)s - %(BURN_HEAT1)s * Bk));
+        float3 Fire = %(RAMP_B)s;
         // its light on what stands near it
         float Bn = saturate(1.0 - abs(D - BurnDepth) / %(BURN_LIGHT_CM)s) * pow(saturate(1.0 - 1.4 * Bk), 1.5) * exp(-Bl * Bl / (%(BURN_LIGHT_R)s * %(BURN_LIGHT_R)s));
         Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Out * (Blast ? ShadowD : float3(1.0, 0.50, 0.18)) * %(BURN_LIGHT)s * Bn));
-        // the man it is on is hidden only by its thickest tongues; what is
-        // behind him by all of it, and by the smoke of what has burnt out
-        float Man = saturate((BurnDepth + %(BURN_MAN_CM0)s - D) / %(BURN_MAN_CM1)s);
-        float Smoke = saturate(pow(Bh, 0.6) * (0.3 + 1.1 * Bn4) - 0.15) * min(1.0, 3.0 * Bk) * (1.0 - Bk) * (Blast ? 0.0 : %(BURN_SMOKE)s);
+        // the man it is on: no tongues over him, only its heat (fire drawn
+        // across his face painted it out). Only his own pixels, and his last
+        // one less than the rest: read as a mean, the sky beside him got none
+        // of the fire, a pale rim round his head
+        float Mc = saturate((BurnDepth + %(BURN_MAN_CM0)s - D) / %(BURN_MAN_CM1)s);
+        float Man = 0.2 * Mc;
+        for (int h = 1; h < 5; h++)
+            Man += 0.2 * saturate((BurnDepth + %(BURN_MAN_CM0)s - SceneTextureLookup(UV + Dir8[h - 1] * Spx, 1, false).r) / %(BURN_MAN_CM1)s);
+        Man = min(Man * Man * Man * Man, Mc);
+        float Smoke = saturate(pow(Bh, 0.6) * (0.3 + 1.1 * Bn5) - 0.15) * min(1.0, 3.0 * Bk) * (1.0 - Bk) * (Blast ? 0.0 : %(BURN_SMOKE)s);
         Out = lerp(Out, 0.62 * %(SMOKE_COL)s, Smoke * Bb * (1.0 - Man));
-        Out = lerp(Out, Fire, lerp(smoothstep(0.0, %(BURN_EDGE)s, Bi), %(BURN_ON_MAN2)s * smoothstep(%(BURN_ON_MAN0)s, %(BURN_ON_MAN1)s, Bi), Man) * Bb);
+        float Balpha = smoothstep(0.0, %(BURN_EDGE)s, Bi) * (1.0 - %(BURN_FADE)s * smoothstep(0.45, 1.0, Bk));
+        Out = lerp(Out, Fire, Balpha * (1.0 - Man) * Bb);
+        Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(BMid * (%(BURN_ON_MAN)s * saturate(1.0 - Br / Bt) * (1.0 - Bk) * Man * Bb)));
         float Bo = saturate(1.0 - 1.3 * Bk);
         float3 Ba = BMid * %(BURN_GLOW)s * Bo * Bo * exp(-Bl * Bl / (%(BURN_GLOW_R)s * %(BURN_GLOW_R)s))
                   + BHot * saturate(1.0 - 3.0 * Bk) * exp(-Bl * Bl / (%(BURN_CORE_R)s * %(BURN_CORE_R)s));
-        Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Ba * Bb));
+        Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(Ba * Bb * (1.0 - Man * (1.0 - %(BURN_ADD_MAN)s))));
     }
 }
 """ % d
@@ -681,9 +798,11 @@ def hlsl_system():
     d["NOISE_P"] = _noise("Np1", "float2(Pv.x / 7.0, (Pv.y + %s * SysPillarAge) / 70.0)" % d["L_SYS_PILLAR_RISE"], "21.0")
     d["NOISE_Q"] = _noise("Np2", "float2(Pv.x / 2.2, (Pv.y + 1.3 * %s * SysPillarAge) / 26.0)" % d["L_SYS_PILLAR_RISE"], "22.0")
     d["NOISE_R"] = _noise("Nr", "(Rv / max(Ar, 1e-3) * 2.6 + float2(9.0, 9.0 - 2.0 * RAge))", "(31.0 + r)")
-    d["NOISE_T"] = _noise("Nt1", "float2(Tp.x, Tp.y + 70.0 * TrailAge) / %s" % d["TRAIL_TEAR"], "7.0")
+    d["NOISE_W"] = _noise("Nw", "float2(Tsh * %s * 0.8 - Trun * 1.3, 40.5)" % d["TRAIL_FIRE_N"], "9.0")
+    d["NOISE_T"] = _noise("Nt1", "float2(Tsh * %s - Trun, Toff / %s + 40.0)" % (d["TRAIL_FIRE_N"], d["TRAIL_TEAR"]), "7.0")
     d["NOISE_V"] = _noise("Nt3", "float2(Tsh * %s + 3.0, Tsd * Tdist / %s + 40.0)" % (d["TRAIL_FINE0"], d["TRAIL_FINE1"]), "6.0")
-    d["NOISE_U"] = _noise("Nt2", "float2(Tp.x, Tp.y + 110.0 * TrailAge) / (0.4 * %s)" % d["TRAIL_TEAR"], "8.0")
+    d["NOISE_U"] = _noise("Nt2", "float2(Tsh * 2.1 * %s - 1.6 * Trun, Toff / (0.5 * %s) + 40.0)" % (d["TRAIL_FIRE_N"], d["TRAIL_TEAR"]), "8.0")
+    d["RAMP_T"] = _fire_ramp_hlsl("Tz", d["FIRE_DEEP"], d["FIRE_COLD"], d["FIRE_MID"], d["FIRE_HOT"])
     d["MASK"] = _mask("SysB", "SysDepth - %s" % d["L_SYS_BEHIND_CM"], d["SYS_SOFT_CM"])
     d["MASK_G"] = _mask("GateB", "SysFlashDepth - %s" % d["L_SYS_GATE_BEHIND_CM"], d["GATE_SOFT_CM"])
     d["MASK_T"] = _mask("TrailB", "TrailDepth - %s" % d["BEHIND_CM"], d["SOFT_CM"])
@@ -829,17 +948,35 @@ if (TrailAge >= 0.0 && TrailAge < %(L_SYS_TRAIL_S)s && TrailScale > 0.0)
         // (a burning one melts into the burst it ends in: cut off round, its end lay over the burst's heart as a plug)
         float Tshow = TrailB * smoothstep(TFire ? %(TRAIL_FIRE_CLEAR0)s : %(L_SYS_TRAIL_CLEAR)s - 2.0, TFire ? %(TRAIL_FIRE_CLEAR1)s : %(L_SYS_TRAIL_CLEAR)s + 2.0, length(Tp - Tq[0]))
                     * (1.0 - (TFire ? 1.0 : 1.0 - %(TRAIL_ON_HIM)s) * SelfC);
+        if (!TFire)
+        {
+            float Tman = 0.0;          // (how much of this pixel is another man: the light passes behind him)
+            for (int q = 0; q < 5; q++)
+            {
+                float2 Qo = q == 0 ? float2(0.0, 0.0) : Dir8[max(q - 1, 0)] * Spx;
+                Tman += SceneTextureLookup(UV + Qo, 13, false).r < SceneTextureLookup(UV + Qo, 1, false).r + 2.0 ? 0.2 : 0.0;
+            }
+            Tshow *= 1.0 - saturate(Tman - SelfC) * (1.0 - %(TRAIL_ON_MAN)s);
+        }
         float TAl = pow(max(Tl, 1e-6), 1.1) * Left;
         float Te = Tdist / Tw;
         if (TFire)
         {
+            // licks of fire drawn out along the path, streaming back from the
+            // contact and waving toward the tail; yellow where the fist is, red
+            // where it has been
+            float Trun = %(TRAIL_FIRE_RUN)s * TrailAge;
+            %(NOISE_W)s
+            float Toff = Tsd * Tdist + (Nw - 0.5) * %(TRAIL_FIRE_SWAY)s * saturate(2.0 * Tsh);
+            float Tef = abs(Toff) / Tw;
             %(NOISE_T)s
             %(NOISE_U)s
-            float Ti = saturate(saturate(1.0 - Te * Te) * 1.25 * (0.35 + 0.65 * Tl) - (1.05 - 0.55 * Tl) * (0.65 * Nt1 + 0.35 * Nt2) + 0.10) * pow(max(Left, 1e-6), 0.6);
-            float Tz = saturate(1.25 * Ti);
-            float3 Tc = Tz > 0.5 ? lerp(%(MID)s, %(HOT)s, 2.0 * Tz - 1.0) : lerp(%(COLD)s, %(MID)s, 2.0 * Tz);
-            Out = lerp(Out, Tc, smoothstep(0.0, 0.28, Ti) * 0.95 * Tshow);
-            Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(%(MID)s * exp(-Te * Te / 3.61) * 0.30 * TAl * Tshow));
+            float Ti = saturate(saturate(1.0 - Tef * Tef) * 1.45 * (0.40 + 0.60 * Tl) - (1.00 - 0.45 * Tl) * (0.65 * Nt1 + 0.35 * Nt2) + 0.05) * pow(max(Left, 1e-6), 0.6);
+            float Tz = saturate(Ti * (1.05 - 0.50 * saturate(Tsh)));
+            float3 Tc = %(RAMP_T)s;
+            // (gone where the trail has drawn back: left a pixel wide, it lay over the sky as a scratch)
+            Out = lerp(Out, Tc, smoothstep(0.0, 0.35, Ti) * smoothstep(0.0, 0.25, Tl) * 0.95 * Tshow);
+            Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(%(FIRE_MID)s * exp(-Te * Te / 3.61) * 0.24 * TAl * Tshow));
         }
         else
         {
@@ -1138,6 +1275,8 @@ def shock(out, D, sh, S=None, rage=0.0, fighter=None):
     a = cover(dens, n) * FX["DUST_A"][i] * (1.0 - k) * min(1.0, FX["FORM"] * k) * sb
     if (ember or rage) and "ball_of_smoke" not in _FLAGS:
         a = a * FX["DUST_BLAST"] * float(_smooth(0.15, 0.40, k))
+    if fighter is not None and "dust_on_face" not in _FLAGS:
+        a = a * (1.0 - _self(fighter) * (1.0 - FX["DUST_ON_MEN"]))
     if "no_dust" not in _FLAGS:
         out = _lerp(out, col * (0.78 + 0.44 * n)[..., None], a[..., None])
     add = flash * (FX["FLASH_A"][i] * fk * fk * np.exp(-(vx * vx + vy * vy) / FX["FLASH_R"][i] ** 2))[..., None]
@@ -1154,6 +1293,24 @@ def shock(out, D, sh, S=None, rage=0.0, fighter=None):
         gw = max(FX["GLINT_W"], 1.1 * pxf)
         add = add + hot * (gk * (np.exp(-ly * ly / (gw * gw) - np.abs(lx) / (0.34 * FX["GLINT_L"]))
                                  + np.exp(-lx * lx / (gw * gw) - np.abs(ly) / (0.17 * FX["GLINT_L"]))))[..., None]
+    tk = min(max(1.0 - age / FX["STAR_S"][i], 0.0), 1.0)
+    if tk > 0.0 and "no_star" not in _FLAGS:
+        grow = 0.80 + 0.20 * min(max(age / 0.025, 0.0), 1.0)
+        star = np.zeros_like(vx)
+        for t in range(FX["STAR_N"][i]):
+            j1, j2 = _hsh(t, seed, 31.0), _hsh(t, seed, 32.0)
+            ta = sd + 1.5708 + 6.2831853 * (t + 0.6 * j1) / FX["STAR_N"][i]
+            tl = FX["STAR_L"][i] * ((0.75 if t % 2 == 0 else 0.35) + 0.25 * j2) * grow
+            tx, ty = math.cos(ta), math.sin(ta)
+            t0 = min(max(FX["STAR_IN"] * tl, 2.0 * FX["STAR_W"][i]), 0.6 * tl)
+            th = np.clip((vx * tx + vy * ty - t0) / (tl - t0), 0.0, 1.0)
+            tq = np.hypot(vx - tx * (t0 + (tl - t0) * th), vy - ty * (t0 + (tl - t0) * th)) / np.maximum(FX["STAR_W"][i] * (1.0 - th), 0.9 * pxf)
+            star = np.maximum(star, (1.0 - 0.6 * th) * np.exp(-tq * tq))
+        add = add + hot * (FX["STAR_A"][i] * tk * star)[..., None]
+    if age < FX["SNAP_S"][i] and "no_snap" not in _FLAGS:
+        nk = age / FX["SNAP_S"][i]
+        nq = (np.hypot(vx, vy) - _lerp(FX["SNAP_R0"][i], FX["SNAP_R1"][i], 1.0 - (1.0 - nk) ** 2)) / max(FX["SNAP_W"][i] * (1.0 - 0.5 * nk), 1.2 * pxf)
+        add = add + flash * (FX["SNAP_A"][i] * (1.0 - nk) ** 2 * np.exp(-nq * nq))[..., None]
     drag, grav = FX["DRAG"], FX["G"]
     for s in range(FX["N"][i]):
         h1, h2, h3, h4, h5 = (_hsh(s, seed, kk) for kk in (1.0, 2.0, 3.0, 4.0, 5.0))
@@ -1179,34 +1336,59 @@ def shock(out, D, sh, S=None, rage=0.0, fighter=None):
     return np.where(within[..., None], _screen(out, add * sb[..., None]), was)
 
 
-def fire(out, D, fist=None, burn=None):
+def _fire_ramp(t, cols):
+    """hlsl_fire()'s FIRE ramp: how hot -> colour, deep, cold, mid, hot at 0, 0.25, 0.55 and 0.90."""
+    import numpy as np
+    t = np.asarray(t, float)[..., None]
+    deep, cold, mid, hot = cols
+    return np.where(t < 0.25, _lerp(deep, cold, 4.0 * t),
+                    np.where(t < 0.55, _lerp(cold, mid, (t - 0.25) / 0.3), _lerp(mid, hot, np.clip((t - 0.55) / 0.35, 0.0, 1.0))))
+
+
+def fire(out, D, fist=None, burn=None, saud=None):
     """hlsl_fire()."""
     import numpy as np
+    fiery = tuple(np.array(FX[c]) for c in ("FIRE_DEEP", "FIRE_COLD", "FIRE_MID", "FIRE_HOT"))
     if fist is not None and fist["heat"] > 0.0:
         heat = fist["heat"]
         vx, vy = _grid(out.shape, fist["x"], fist["y"], fist["scale"])
         dx, dy = fist["dir"]
         px, py = vx * dx + vy * dy, -vx * dy + vy * dx
-        n = _nz((px - FX["FLAME_RUN"] * fist["time"]) / FX["FLAME_TEAR"], py / FX["FLAME_TEAR"], 5.0)
+        run = FX["FLAME_RUN"] * fist["time"]
+        n1 = _nz((px - run) / (2.2 * FX["FLAME_TEAR"]), py / (1.1 * FX["FLAME_TEAR"]), 5.0)
+        n2 = _nz((px - 1.7 * run) / FX["FLAME_TEAR"], py / (0.7 * FX["FLAME_TEAR"]), 6.0)
         u = (px + FX["FLAME_ROOT"]) / (FX["FLAME_LEN"] * heat + FX["FLAME_ROOT"])
-        w = FX["FLAME_W"] * heat * np.clip(1.0 - u, 0.0, 1.0) ** 0.6 * _smooth(-0.25, 0.15, u)
         us = np.clip(u, 0.0, 1.0)
-        y = np.abs(py + (n - 0.5) * 9.0 * us) / np.maximum(w, 1e-6)
+        w = FX["FLAME_W"] * heat * np.clip(1.0 - u, 0.0, 1.0) ** 0.55 * _smooth(-0.25, 0.2, u)
+        sway = 0.0 if "stiff_flame" in _FLAGS else (n1 - 0.5) * FX["FLAME_SWAY"] * us
+        y = np.abs(py + sway) / np.maximum(w, 1e-6)
         ends = ((u > -0.25) & (u < 1.0)) if "hard_edges" in _FLAGS else (_smooth(-0.25, -0.05, u) * (1.0 - _smooth(0.9, 1.0, u)))
-        fi = np.clip(np.clip(1.0 - y * y, 0.0, 1.0) * 1.2 - us * 1.5 * n, 0.0, 1.0) * ends
-        add = (_ramp(fi) * _smooth(0.0, 0.35, fi)[..., None]
-               + np.array(FX["MID"]) * (FX["FLAME_GLOW_A"] * heat * np.exp(-(vx * vx + vy * vy) / FX["FLAME_GLOW_R"] ** 2))[..., None])
+        fi = np.clip(np.clip(1.0 - y * y, 0.0, 1.0) * 1.3 - us * (1.9 * n2 + 0.15), 0.0, 1.0) * ends
+        col = _fire_ramp(np.clip(fi ** 1.5 * (1.15 - 0.65 * us) * (0.55 + 0.9 * n2), 0.0, 1.0), fiery)
+        glow = np.array(FX["FIRE_MID"]) * (FX["FLAME_GLOW_A"] * heat * np.exp(-(vx * vx + vy * vy) / FX["FLAME_GLOW_R"] ** 2))[..., None]
         if "cold_hand" not in _FLAGS:
             near = FX["FLAME_LIGHT"] * heat * np.clip(1.0 - np.abs(D - fist["depth"]) / FX["FLAME_LIGHT_CM"], 0.0, 1.0) * np.exp(-(vx * vx + vy * vy) / FX["FLAME_LIGHT_R"] ** 2)
             out = _screen(out, out * np.array((1.0, 0.50, 0.18)) * near[..., None])
         five = _FIVE[:1] if "stair_flame" in _FLAGS else _FIVE
-        on = sum(_smooth(FX["FLAME_BEHIND_CM"], FX["FLAME_FULL_CM"], _shift(D, *o) - fist["depth"]) for o in five) / len(five)
-        out = _screen(out, add * (np.ones_like(on) if "fire_on_hand" in _FLAGS else on)[..., None])
+        behind = [_smooth(FX["FLAME_BEHIND_CM"], FX["FLAME_FULL_CM"], _shift(D, *o) - fist["depth"]) for o in five]
+        # (over Saud himself hardly at all: drawn over his forearm, which lies behind the fist, the arm was see-through)
+        mine = None if saud is None or "flame_on_arm" in _FLAGS else saud.astype(float)
+        takes = behind if mine is None else [b * (1.0 - (1.0 - FX["FLAME_ON_SAUD"]) * _shift(mine, *o)) for b, o in zip(behind, five)]
+        on = np.maximum(sum(behind) / len(five), behind[0])
+        mean = sum(takes) / len(five)
+        # (a pixel behind takes all it may, and his edge's pixel half way to its neighbour's: taken as the mean
+        # alone, the sky in those pixels showed round his face and knuckles as a pale fringe)
+        may = mean if "pale_fringe" in _FLAGS else np.clip(takes[0] + FX["FLAME_EDGE"] * np.maximum(mean - takes[0], 0.0), 0.0, 1.0)
+        if "fire_on_hand" in _FLAGS:
+            on, may = np.ones_like(on), np.ones_like(may)
+        out = _screen(out, glow * on[..., None])
+        a = (FX["FLAME_A"] * _smooth(0.0, 0.35, fi) * may)[..., None]
+        out = _screen(out, col * a) if "white_flame" in _FLAGS else _lerp(out, col, a)
     if burn is not None and 0.0 <= burn["age"] < FX["BURN_S"]:
         age, seed = burn["age"], burn["seed"]
         blast = burn.get("rage", 0.0) > 0.5 and "fiery_blast" not in _FLAGS
         pink = _colours()["shadow"]
-        cols = (np.array(FX["BLAST_HOT"]), pink, np.array(FX["BLAST_COLD"])) if blast else tuple(np.array(FX[c]) for c in ("HOT", "MID", "COLD"))
+        cols = (np.array(FX["BLAST_DEEP"]), np.array(FX["BLAST_COLD"]), pink, np.array(FX["BLAST_HOT"])) if blast else fiery
         vx, vy = _grid(out.shape, burn["x"], burn["y"], burn["scale"])
         l = np.hypot(vx, vy)
         inside = l < FX["BURN_BOUND"]
@@ -1229,35 +1411,55 @@ def fire(out, D, fist=None, burn=None):
         sd = _lerp(*FX["BURN_SIDE"], e)
         ahead, back = _lerp(sd, _lerp(*FX["BURN_AHEAD"], e), f), _lerp(sd, _lerp(*FX["BURN_BACK"], e), f)
         reach = np.where(c > 0.0, _lerp(sd, ahead, np.clip(c, 0.0, 1.0) ** 2.2), _lerp(sd, back, np.clip(-c, 0.0, 1.0) ** 0.8))
-        m = FX["BURN_K"] + (r - FX["BURN_FLOW"] * (age + FX["BURN_LEAD"])) / FX["BURN_LR"]
+        went = r - FX["BURN_FLOW"] * (age + FX["BURN_LEAD"])
+        m = FX["BURN_K"] + went / FX["BURN_LR"]
+        m2 = FX["BURN_FIL"] + went / FX["BURN_FIL_LR"]
         n3 = _nz(cx * m + 40.0, cy * m + 40.0, seed + 3.0)
-        n4 = _nz(qx / FX["BURN_TEAR"], (qy + 1.8 * g) / FX["BURN_TEAR"], seed + 4.0)
-        n5 = _nz(qx / (0.42 * FX["BURN_TEAR"]), (qy + 2.6 * g) / (0.42 * FX["BURN_TEAR"]), seed + 5.0)
+        n4 = _nz(cx * m2 + 11.0, cy * m2 + 23.0, seed + 4.0)
+        n5 = _nz(qx / FX["BURN_TEAR"], (qy + 2.2 * g) / FX["BURN_TEAR"], seed + 5.0)
         if "smooth_fire" in _FLAGS:
             n3 = n4 = n5 = np.full_like(l, 0.5)
         h = np.clip(1.0 - r / (reach * (0.40 + 1.15 * n3)), 0.0, 1.0)
-        t = np.clip(h ** 0.75 * (0.42 + 1.20 * (0.6 * n4 + 0.4 * n5)) - FX["BURN_ERO"] * k ** 1.25, 0.0, 1.0)
-        heat = np.clip(t ** 1.15 * (FX["BURN_HEAT"][0] - FX["BURN_HEAT"][1] * k) * (1.0 - 0.35 * np.clip(r / 60.0, 0.0, 1.0)), 0.0, 1.0)
+        # its texture: churning at the contact, drawn out into licks away from it (licks all the
+        # way in met at one point, a star in the middle of the fire)
+        lick = _lerp(n5, n4, _smooth(0.15, 0.60, r / reach))
+        # what is there: the body licked into tongues, holed toward its tips, eaten as it ages
+        t = np.clip(h ** 0.6 * (0.50 + 1.00 * lick) * (1.25 if "no_holes" in _FLAGS else 1.0)
+                    - (0.0 if "no_holes" in _FLAGS else FX["BURN_HOLE"] * (1.0 - h) * n5) + 0.7 * (n5 - 0.5) * h - FX["BURN_ERO"] * k ** 1.25, 0.0, 1.0)
+        # how hot: along the middle of each lick, at the contact, and while young
+        vein = 1.0 - np.abs(2.0 * lick - 1.0)
+        heat = np.clip((t ** 1.4 * (0.35 + 0.65 * vein * vein) + 0.45 * np.clip(1.0 - r / (0.55 * reach), 0.0, 1.0) * n5 * (1.0 - k))
+                       * (FX["BURN_HEAT"][0] - FX["BURN_HEAT"][1] * k), 0.0, 1.0)
         near = (np.clip(1.0 - np.abs(D - burn["depth"]) / FX["BURN_LIGHT_CM"], 0.0, 1.0) * max(0.0, 1.0 - 1.4 * k) ** 1.5
                 * np.exp(-l * l / FX["BURN_LIGHT_R"] ** 2))
         if "no_fire_light" in _FLAGS:
             near = near * 0.0
         was = out
         out = _screen(out, out * (pink if blast else np.array((1.0, 0.50, 0.18))) * (FX["BURN_LIGHT"] * near)[..., None])
-        man = np.clip((burn["depth"] + FX["BURN_MAN_CM"][0] - D) / FX["BURN_MAN_CM"][1], 0.0, 1.0)
+        round_ = ((0, 0),) if "hard_man" in _FLAGS else _FIVE
+        reads = 2 if "halo_man" in _FLAGS else 1
+        near_him = lambda o: np.clip((burn["depth"] + FX["BURN_MAN_CM"][0] - _shift(D, reads * o[0], reads * o[1])) / FX["BURN_MAN_CM"][1], 0.0, 1.0)
+        man = sum(near_him(o) for o in round_) / len(round_)
+        if "halo_man" not in _FLAGS:
+            # (only the man's own pixels, and his last one less than the rest: read as a mean, the sky beside him got
+            # none of the fire -- a pale rim round his head)
+            man = np.minimum(man ** 4, near_him((0, 0)))
         if "hides_man" in _FLAGS:
             man = man * 0.0
-        smoke = np.clip(h ** 0.6 * (0.3 + 1.1 * n4) - 0.15, 0.0, 1.0) * min(1.0, 3.0 * k) * (1.0 - k) * (0.0 if blast else FX["BURN_SMOKE"])
+        smoke = np.clip(h ** 0.6 * (0.3 + 1.1 * n5) - 0.15, 0.0, 1.0) * min(1.0, 3.0 * k) * (1.0 - k) * (0.0 if blast else FX["BURN_SMOKE"])
         out = _lerp(out, 0.62 * np.array(FX["SMOKE_COL"]), (smoke * bb * (1.0 - man))[..., None])
-        lo, hi, a = FX["BURN_ON_MAN"]
+        alpha = _smooth(0.0, FX["BURN_EDGE"], t) * (1.0 - FX["BURN_FADE"] * _smooth(0.45, 1.0, k))
         if "thin_fire" in _FLAGS:
-            out = _screen(out, _ramp_of(heat, cols) * (_smooth(0.0, FX["BURN_EDGE"], t) * bb)[..., None])
+            out = _screen(out, _fire_ramp(heat, cols) * (alpha * bb)[..., None])
         else:
-            out = _lerp(out, _ramp_of(heat, cols), (_lerp(_smooth(0.0, FX["BURN_EDGE"], t), a * _smooth(lo, hi, t), man) * bb)[..., None])
+            out = _lerp(out, _fire_ramp(heat, cols), (alpha * (1.0 - man) * bb)[..., None])
+            # on the man it is on, no tongues: only the heat of it, smooth, so his face is not painted over
+            a_man = 0.75 if "thick_over_man" in _FLAGS else FX["BURN_ON_MAN"]
+            out = _screen(out, cols[2] * (a_man * np.clip(1.0 - r / reach, 0.0, 1.0) * (1.0 - k) * man * bb)[..., None])
         o = min(max(1.0 - 1.3 * k, 0.0), 1.0)
-        add = (cols[1] * (FX["BURN_GLOW"] * o * o * np.exp(-l * l / FX["BURN_GLOW_R"] ** 2))[..., None]
-               + cols[0] * (min(max(1.0 - 3.0 * k, 0.0), 1.0) * np.exp(-l * l / FX["BURN_CORE_R"] ** 2))[..., None])
-        out = np.where(inside[..., None], _screen(out, add * bb[..., None]), was)
+        add = (cols[2] * (FX["BURN_GLOW"] * o * o * np.exp(-l * l / FX["BURN_GLOW_R"] ** 2))[..., None]
+               + cols[3] * (min(max(1.0 - 3.0 * k, 0.0), 1.0) * np.exp(-l * l / FX["BURN_CORE_R"] ** 2))[..., None])
+        out = np.where(inside[..., None], _screen(out, add * (bb * (1.0 - man * (1.0 - FX["BURN_ADD_MAN"])))[..., None]), was)
     return out
 
 
@@ -1496,14 +1698,27 @@ def system(out, D, saud, fx, fighter=None):
         clear = _smooth(*(FX["TRAIL_FIRE_CLEAR"] if burn and "blunt_trail" not in _FLAGS else (L["SYS_TRAIL_CLEAR"] - 2.0, L["SYS_TRAIL_CLEAR"] + 2.0)),
                         np.hypot(tx - q[0][0][0], ty - q[0][0][1]))
         show = tb * clear * (1.0 - (0.0 if "trail_on_him" in _FLAGS else (1.0 if burn else 1.0 - FX["TRAIL_ON_HIM"])) * selfc) * box
+        if fighter is not None and not burn and "trail_on_men" not in _FLAGS:
+            show = show * (1.0 - np.clip(_self(fighter > 0) - selfc, 0.0, 1.0) * (1.0 - FX["TRAIL_ON_MAN"]))
         al = np.maximum(life, 1e-6) ** 1.1 * left
         e = dist / wide
         if burn:
-            n1 = _nz(tx / FX["TRAIL_TEAR"], (ty + 70.0 * age) / FX["TRAIL_TEAR"], 7.0)
-            n2 = _nz(tx / (0.4 * FX["TRAIL_TEAR"]), (ty + 110.0 * age) / (0.4 * FX["TRAIL_TEAR"]), 8.0)
-            t = np.clip(np.clip(1.0 - e * e, 0.0, 1.0) * 1.25 * (0.35 + 0.65 * life) - (1.05 - 0.55 * life) * (0.65 * n1 + 0.35 * n2) + 0.10, 0.0, 1.0) * max(left, 1e-6) ** 0.6
-            new = _lerp(out, _ramp(np.clip(1.25 * t, 0.0, 1.0)), (_smooth(0.0, 0.28, t) * 0.95 * show)[..., None])
-            new = _screen(new, np.array(FX["MID"]) * (np.exp(-e * e / 3.61) * 0.30 * al * show)[..., None])
+            # licks of fire drawn out along the path, streaming back from the contact and waving toward
+            # the tail; yellow where the fist is, red where it has been
+            run = FX["TRAIL_FIRE_RUN"] * age
+            wave = _nz(along * FX["TRAIL_FIRE_N"] * 0.8 - run * 1.3, np.full_like(along, 40.5), 9.0)
+            off = sign * dist + (wave - 0.5) * FX["TRAIL_FIRE_SWAY"] * np.clip(2.0 * along, 0.0, 1.0)
+            ef = np.abs(off) / wide
+            n1 = _nz(along * FX["TRAIL_FIRE_N"] - run, off / FX["TRAIL_TEAR"] + 40.0, 7.0)
+            n2 = _nz(along * 2.1 * FX["TRAIL_FIRE_N"] - 1.6 * run, off / (0.5 * FX["TRAIL_TEAR"]) + 40.0, 8.0)
+            if "smudge_fire" in _FLAGS:      # (blobs on the screen, not licks along the path)
+                n1 = _nz(tx / FX["TRAIL_TEAR"], (ty + 70.0 * age) / FX["TRAIL_TEAR"], 7.0)
+                n2 = _nz(tx / (0.4 * FX["TRAIL_TEAR"]), (ty + 110.0 * age) / (0.4 * FX["TRAIL_TEAR"]), 8.0)
+            t = np.clip(np.clip(1.0 - ef * ef, 0.0, 1.0) * 1.45 * (0.40 + 0.60 * life) - (1.00 - 0.45 * life) * (0.65 * n1 + 0.35 * n2) + 0.05, 0.0, 1.0) * max(left, 1e-6) ** 0.6
+            col = _fire_ramp(np.clip(t * (1.05 - 0.50 * np.clip(along, 0.0, 1.0)), 0.0, 1.0), tuple(np.array(FX[c]) for c in ("FIRE_DEEP", "FIRE_COLD", "FIRE_MID", "FIRE_HOT")))
+            # (gone where the trail has drawn back: left a pixel wide, it lay over the sky as a scratch)
+            new = _lerp(out, col, (_smooth(0.0, 0.35, t) * (1.0 if "scratch_fire" in _FLAGS else _smooth(0.0, 0.25, life)) * 0.95 * show)[..., None])
+            new = _screen(new, np.array(FX["FIRE_MID"]) * (np.exp(-e * e / 3.61) * 0.24 * al * show)[..., None])
         else:
             g = np.exp(-e * e / FX["TRAIL_GLOW"] ** 2)
             m = dist / np.maximum(FX["TRAIL_CORE"] * wide, 0.8 * pf)
@@ -1545,7 +1760,7 @@ def effects(S, D, sh=None, fist=None, burn=None, saud=None, aura=None, sysfx=Non
     import numpy as np
     out = air(S, D, sh) if sh else S
     if fist or burn:
-        out = fire(out, D, fist, burn)
+        out = fire(out, D, fist, burn, saud)
     his = np.zeros(D.shape, bool) if saud is None else saud
     if aura:
         out = power(out, D, his, aura)
@@ -1564,19 +1779,23 @@ BITES = ("no_air", "no_flash", "no_dust", "no_ground", "all_round", "still_spark
          "round_fire", "late_fire", "thin_fire", "hides_man", "smooth_fire", "no_fire_light", "burn_through_men",
          "aura_on_saud", "aura_through_men", "flat_aura", "eyes_through_hands", "hard_pillar", "hard_ring",
          "pillar_on_saud", "pillar_through_men", "sys_on_men", "cerise_hawk", "flash_through_men",
-         "hard_trail", "cornered_trail", "still_trail", "untapered_trail", "trail_through_men", "trail_on_him", "pink_fire",
+         "hard_trail", "cornered_trail", "still_trail", "untapered_trail", "trail_through_men", "trail_on_him", "trail_on_men", "pink_fire",
          "torn_wound",
          # ... "improve super hits"
          "flat_ring", "no_light", "fog_light", "patchy_dust", "ball_of_smoke", "still_ground", "no_grit", "no_wave", "gold_rage",
          "fiery_blast", "stair_flame", "cold_hand", "neon_trail", "blunt_trail", "tight_trail_box",
          "dust_over_legs", "dust_behind_men",
          # ... "improve game border render"
-         "ringed_rage", "ringed_edge", "square_noise", "tilted_noise", "spoked_rage", "cut_box", "tight_box")
+         "ringed_rage", "ringed_edge", "square_noise", "tilted_noise", "spoked_rage", "cut_box", "tight_box",
+         # 2026-12-31, "improve hits"
+         "no_star", "no_snap", "dust_on_face", "thick_over_man", "hard_man",
+         # ... "fix fire vsf"
+         "white_flame", "flame_on_arm", "pale_fringe", "stiff_flame", "no_holes", "halo_man", "smudge_fire", "scratch_fire")
 
 
 def _alone(pic, D, sh, S=None, rage=0.0, on=(), fighter=None):
     """shock() with only the parts named in `on` (FX's *_A keys, and N)."""
-    parts = ("N", "FLASH_A", "LIGHT_A", "DUST_A", "GROUND_A", "GRIT_A", "WAVE_A", "PARRY_A")
+    parts = ("N", "FLASH_A", "STAR_A", "SNAP_A", "LIGHT_A", "DUST_A", "GROUND_A", "GRIT_A", "WAVE_A", "PARRY_A")
     keep = {k: FX[k] for k in parts}
     try:
         for k in parts:
@@ -1630,6 +1849,27 @@ def check():
         FX["N"] = keep
     at = f0[int(0.45 * H), W // 2]
     assert at.min() > 0.5 and at[0] > at[2], "no warm flash at the contact (%s)" % np.round(at, 2)
+    # 2026-12-31: thin spikes out of the contact as it lands (and off a guard), its middle left to the flash; a parry
+    # keeps its glint and has none
+    for tier in (1, 2, 3, 4):
+        L = FX["STAR_L"][tier - 1]
+        st = diff(_alone(grey, far, sh(tier=tier, age=0.01), on=("STAR_A",)), grey)
+        round_ = (rad > 0.35 * L) & (rad < 0.6 * L)
+        assert (st[round_] > 0.2).sum() > 4 and (st[round_] > 0.2).mean() < 0.55 and st[rad < 1.0].max() < 0.2, \
+            "tier %d lands with no spikes out of the contact" % tier
+    assert diff(_alone(grey, far, sh(tier=5, age=0.01), on=("STAR_A",)), _alone(grey, far, sh(tier=5, age=0.01))).max() == 0.0, "a parry throws the spikes too"
+    # ... and a small ring snapping out of a light and a heavy hit
+    for tier in (1, 2):
+        age = 0.5 * FX["SNAP_S"][tier - 1]
+        nr = diff(_alone(grey, far, sh(tier=tier, age=age), on=("SNAP_A",)), grey)
+        want = _lerp(FX["SNAP_R0"][tier - 1], FX["SNAP_R1"][tier - 1], 0.75)
+        assert nr[np.abs(rad - want) < 1.0].mean() > 0.12 and nr[np.abs(rad - want) > 4.0].max() < 0.02, "no ring snaps out of a tier %d blow" % tier
+    # ... and its dust keeps off the man it is on (and any other): it lay over the face it struck
+    him = (np.abs(rx) < 30.0) & (np.abs(ry) < 30.0)
+    inner = (np.abs(rx) < 26.0) & (np.abs(ry) < 26.0)
+    for tier in (1, 2):
+        on = lambda f: diff(_alone(grey, far, sh(tier=tier, age=0.3 * FX["LIFE"][tier - 1]), on=("DUST_A",), fighter=f), grey)[inner].max()
+        assert on(None) > 0.03 and on(him) < 0.2 * on(None), "a tier %d blow's dust lies over the man it struck" % tier
     # sparks: along a light blow, flying out, cooling
     hot = lambda f: (f[..., 0] - f[..., 2]) > 0.10
     l1, l2 = hot(shock(grey, far, sh(tier=1, age=0.03))), hot(shock(grey, far, sh(tier=1, age=0.11)))
@@ -1763,6 +2003,35 @@ def check():
     full = diff(fire(grey, far, fist), grey)
     share = (cut / np.maximum(full, 1e-6))[(full > 0.35) & (xx > 156) & (xx < 164)]
     assert ((share > 0.1) & (share < 0.9)).any(), "the hand's edge against the flame is a stair"
+    # (2026-12-31, "fix fire vsf") on the brightest sky it keeps its red and orange -- screened, it
+    # was a white candle -- and it is hardly drawn over Saud's own arm behind the fist
+    pale = np.zeros((H, W, 3)) + np.array((0.70, 0.84, 0.92))
+    o = fire(pale, far, dict(fist, heat=1.25))
+    m = diff(o, pale) > 0.2
+    assert m.sum() > 200 and (o[m][:, 0] - o[m][:, 2]).mean() > 0.35, "the flame is a white candle against the sky"
+    arm = (np.abs(fx) < 8.0) & (fy < -4.0) & (fy > -30.0)
+    back = np.where(arm, 640.0, 1400.0)
+    over, bare = (diff(fire(grey, back, fist, None, who), grey) for who in (arm, None))
+    zone = arm & (bare > 0.2)
+    assert zone.sum() > 80 and over[zone].mean() < 0.75 * bare[zone].mean(), "the flame lies over Saud's own arm"
+    # ... and no pale fringe of sky between it and what stands in front of it, him included: the sky beside
+    # him takes the whole flame, and the pixel on his edge, half sky, takes much of it
+    free = fire(grey, far, fist)
+    lit = diff(free, grey)[:, 160] > 0.3
+    for D_, who in ((np.where(xx < 160, 1400.0, 500.0), None), (np.where(xx < 160, 1400.0, 640.0), xx >= 160)):
+        cut = fire(grey, D_, fist, None, who)
+        rim = np.abs(cut - free)[:, 156:160].max()
+        edge = np.median(diff(cut, grey)[lit, 160] / diff(free, grey)[lit, 160])
+        assert rim < 0.02 and edge > 0.4, "a pale fringe of sky between the flame and what stands in front of it (%.3f, %.2f)" % (rim, edge)
+    # ... and it wanders as it runs out, not a candle's straight tongue
+    gx, gy = _grid((H, W), 0.5, 0.5, 0.007)
+    rows = (gy[:, 0] < -9.0) & (gy[:, 0] > -26.0)
+    mids = []
+    for t in np.linspace(0.0, 1.5, 24):
+        d = diff(fire(grey, far, dict(fist, heat=1.25, scale=0.007, time=float(t))), grey)
+        w = np.where(d > 0.15, d, 0.0)[rows]
+        mids.append((gx[rows] * w).sum(axis=1) / np.maximum(w.sum(axis=1), 1e-9))
+    assert np.abs(mids).mean() > 0.25, "the flame stands straight as a candle (%.2f)" % np.abs(mids).mean()
     # the fire a burning punch throws: along the punch, open already as it
     # lands, over a bright sky as over a dark wall, torn, lighting what is
     # near, thin on the man himself, hidden by a man in front, and gone
@@ -1778,15 +2047,29 @@ def check():
     assert m.sum() > 900 and (f[m][:, 0] - f[m][:, 2]).mean() > 0.35, "the fire pales on a bright sky"
     e = f[..., 1]
     rough = np.abs(np.diff(e, 2, axis=1))[m[:, 2:]].mean()
-    assert rough > 0.012, "the fire is a smooth ball, not torn (%.4f)" % rough
+    assert rough > 0.03, "the fire is a smooth ball, not torn (%.4f)" % rough
+    # ... holed into tongues ahead of the contact, not one solid shape
+    ahead = (fx > 25.0) & (fx < 60.0) & (np.abs(fy) < 18.0)
+    gaps = np.mean([(diff(burn(0.15, seed=float(q)), grey)[ahead] < 0.12).mean() for q in range(1, 7)])
+    assert gaps > 0.24, "the burst is one solid shape, no gaps between its tongues (%.2f of it)" % gaps
     dull = np.full((H, W, 3), 0.12)
     wall = burn(0.03, dull, np.full((H, W), 930.0))
     m = (fr_r > 34.0) & (fr_r < 46.0) & (fx < 0.0)
     assert (wall[m][:, 0] - wall[m][:, 2]).mean() > 0.050, "the fire throws no light on what is near it"
-    behind = diff(burn(0.12), grey)
-    on_him = diff(burn(0.12, grey, np.full((H, W), 905.0)), grey)
-    zone = behind > 0.25
-    assert on_him[zone].mean() < 0.70 * behind[zone].mean(), "the fire hides the man it is on"
+    # (2026-12-31, "improve hits": a fire that does not hide the man -- from 0.70 of it over him)
+    for age, limit in ((0.03, 0.40), (0.12, 0.28)):
+        behind = diff(burn(age), grey)
+        on_him = diff(burn(age, grey, np.full((H, W), 905.0)), grey)
+        zone = behind > 0.25
+        assert on_him[zone].mean() < limit * behind[zone].mean(), "the fire hides the man it is on"
+    cut = diff(burn(0.12, grey, np.where(xx < 160, 905.0, 1400.0)), grey)
+    at_edge = (xx > 156) & (xx < 164) & (behind - on_him > 0.2)
+    share = ((behind - cut) / np.maximum(behind - on_him, 1e-6))[at_edge]      # (0: as behind him, 1: as on him)
+    assert ((share > 0.12) & (share < 0.88)).sum() > 10, "the man's outline against the fire is a hard cut-out"
+    # ... and no pale rim round him: beside his outline the fire is what it is with nobody there
+    for age in (0.03, 0.12, 0.30):
+        rim = np.abs(burn(age, grey, np.where(xx >= 160, 905.0, 1400.0)) - burn(age))[:, 156:160].max()
+        assert rim < 0.02, "a pale rim round the man in the fire (%.3f)" % rim
     assert diff(burn(0.12, grey, near), grey).max() == 0.0, "a nearer man does not hide the fire"
     keep, FX["BURN_BOUND"] = FX["BURN_BOUND"], 1e9
     whole = burn(0.45)
@@ -1930,6 +2213,11 @@ def check_soft(grey, far, near, diff):
     assert late[tail].max() < 0.10 * max(d[tail].max(), 1e-9), "the trail's tail is not drawn back"
     assert diff(system(grey, near, nobody, tr), grey).max() == 0.0, "the trail is drawn over a nearer man"
     assert diff(system(grey, far, nobody | True, tr), grey).max() < 0.25 * d.max(), "the trail is drawn over him"
+    other = np.zeros((H, W), bool)
+    other[:, W // 2:] = True
+    ot = diff(system(grey, far, nobody, tr, fighter=other), grey)
+    assert ot[:, W // 2 + 3:].max() < 0.01 and np.allclose(ot[:, :W // 2 - 3], d[:, :W // 2 - 3]) and ot[:, :W // 2 - 3].max() > 0.2, \
+        "the trail tints the man it crosses"
     fr = system(grey, far, nobody, dict(tr, trail_burn=1.0))
     m = diff(fr, grey) > 0.2
     assert m.sum() > 60 and (fr[m][:, 1] > fr[m][:, 2]).mean() > 0.9, "a burning punch's trail is not fire"
@@ -1944,6 +2232,16 @@ def check_soft(grey, far, near, diff):
     lx = _grid((H, W), 0.80, 0.5, s2)[0]
     at_, off_ = c[:, :][(np.abs(lx) < 7.0)].max(), c[(lx < -24.0) & (lx > -34.0)].max()
     assert at_ < 0.45 * off_, "a burning trail ends in a plug over the burst's heart (%.2f of it)" % (at_ / off_)
+    # (2026-12-31, "fix fire vsf") licks drawn out along the path, changing faster across it than along ...
+    d = (system(grey, far, nobody, dict(line, trail_burn=1.0)) - grey)[..., 0]
+    lit, lo, hi = np.abs(d) > 0.08, int(0.35 * W), int(0.72 * W)
+    across = np.abs(np.diff(d, axis=0))[:, lo:hi][lit[1:, lo:hi]].mean()
+    along = np.abs(np.diff(d, axis=1))[:, lo:hi][lit[:, lo:hi]].mean()
+    assert across > 2.1 * along, "the burning trail is a smudge, not licks of fire along the path (%.2f)" % (across / along)
+    # ... and drawn back it leaves nothing: a pixel-wide line of it lay over the sky
+    left = diff(system(grey, far, nobody, dict(line, trail_burn=1.0, trail=0.22)), grey)
+    end = np.hypot(*_grid((H, W), *line["trail_pts"][-1], s2)) < 14.0
+    assert left[end].max() < 0.02, "a drawn-back burning trail leaves a scratch of light (%.3f)" % left[end].max()
     # ... and no trail is cut off in a line where its box ends: in a dark place its light has died away to
     # less than one of a screen's 256 levels wherever a lit pixel stands beside an unlit one
     dark = np.full((H, W, 3), 0.03)

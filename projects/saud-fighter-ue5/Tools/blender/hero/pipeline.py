@@ -175,6 +175,15 @@ HOLDS = {
     "saud": dict(brow_over=0.0045, hollow=0.0045, jaw_max=0.1285, brow_slant=0.0025),
 }
 
+# Where a man's sculpted mouth groove ends, (whole out to, gone from) in |x|
+# metres on the canonical head (sculpt.groove_fade). The shared `mouthline`
+# row is a straight furrow, sigma 22 mm, under lips painted 48 mm wide whose
+# corners drop, so it ran past the upper lip and read as a second line under
+# the nose. 2026-12-31, ZAYOS; the others keep the furrow as built.
+MOUTH = {
+    "zayos": (0.010, 0.024),
+}
+
 # A man's trunk (anatomy.PHYSIQUES, set by anatomy.set_physique): Saud lean
 # -- a narrower waist, a stronger V, defined abs, obliques and serratus, a
 # deltoid cap grown with his arm and tied into the pec; and since
@@ -333,27 +342,28 @@ PAINT = {
                     lip_k=0.72, lip_gloss=0.12, lip_drop=0.0040, iris="#86652a",
                     scars=[dict(at="face", a=(0.040, 1.662), b=(0.058, 1.648), w=0.0009)],
                     cut=1.5),
-    # AL-WAHSH: the browser's brow scar, wider, a scalp scar and a chin
+    # AL-WAHSH: the browser's brow scar (healed), a scalp scar and a chin
     # scar; grey in the beard; his brows in his beard's colour (a bald
     # man's were painted in his skin: none); scars down his right upper
     # arm and across his left forearm
     "boss":    dict(brow_slant=0.0025, brow_arch=0.0008, brow_thick=0.0050, brow_colour="beard",
                     furrow=(0.36, 0.0005), nasolabial=(0.36, 0.0), under_eye=0.30, lid_fold=(0.0075, 0.50),
                     lip_k=0.72, lip_gloss=0.12, lip_drop=0.0040, iris="#2e2118", sclera=("#e0d4c4", 0.22),
-                    scars=[dict(FA.BROW_SCAR, w=0.0024),
+                    scars=[dict(FA.BROW_SCAR),
                            dict(at="face", a=(-0.030, 1.785), b=(-0.068, 1.735), w=0.0020),
                            dict(at="face", a=(-0.012, 1.585), b=(0.004, 1.592), w=0.0012),
                            dict(at="upperarm_r", t=(0.05, 0.40), side="outer", w=0.0020),
                            dict(at="lowerarm_l", t=(0.35, 0.60), side="flexor", across=True, w=0.0020)],
                     beard_grey=0.35, cut=1.1),
-    # ZAYOS: the browser's brow scar, wider, one across the bridge; a
+    # ZAYOS: the browser's brow scar (healed), a short healed one on the
+    # bridge of the nose (it ran from eye to eye and read as a wire); a
     # stitched slash across his bare chest and a scar on his flank; brows
     # of his own (no beard to take their colour from)
     "zayos":   dict(brow_slant=0.0025, brow_arch=0.0008, brow_thick=0.0046, brow_colour=FA.BROW_BALD,
                     furrow=(0.40, 0.0005), nasolabial=(0.32, 0.0), under_eye=0.30, lid_fold=(0.0075, 0.50),
                     lip_k=0.72, lip_gloss=0.12, lip_drop=0.0040, iris="#2a1d15", sclera=("#d6c9b8", 0.10),
-                    scars=[dict(FA.BROW_SCAR, w=0.0024),
-                           dict(at="face", a=(-0.016, 1.671), b=(0.020, 1.671), w=0.0018),
+                    scars=[dict(FA.BROW_SCAR),
+                           dict(at="face", a=(-0.006, 1.6725), b=(0.008, 1.6700), w=0.0009, healed=0.9),
                            dict(at="front", a=(0.150, 1.420), b=(-0.060, 1.215), w=0.0025, stitches=True),
                            dict(at="front", a=(0.020, 1.130), b=(0.135, 1.150), w=0.0020)],
                     cut=1.3),
@@ -433,7 +443,7 @@ SHOE_FLOOR = 250          # shoe faces the decimation must leave on every man
 # The tables built before the checkpoint, and so stamped beside it: a
 # --resume onto a checkpoint built with any other entry would paint this
 # man's lash line on another man's lids, his tank over another's body.
-PRE_CHECKPOINT = ("FACES", "NOSES", "EYES", "PHYSIQUE", "MASS", "LIMBS", "EARS", "TOPS", "BOTTOMS")
+PRE_CHECKPOINT = ("FACES", "NOSES", "EYES", "PHYSIQUE", "MASS", "LIMBS", "EARS", "TOPS", "BOTTOMS", "MOUTH")
 
 # What the tables said before 2026-09-28, which is what every checkpoint
 # without a .man stamp was built with (read with its .hair, as before).
@@ -501,13 +511,13 @@ def apply_man(kind, spec=None):
     (anatomy.set_physique), the cut and the grey (face.set_hair), and the
     paint (face.set_look, once PAINT has entries). Everything the tables
     say that is passed as an argument instead (FACES, NOSES, MASS, LIMBS,
-    EARS, HOLDS) is B.build's. Returns the man's stamp."""
+    EARS, HOLDS, MOUTH) is B.build's. Returns the man's stamp."""
     from . import roster, sculpt as SC, face as FA
     spec = spec or roster.spec(kind)
     men = {"saud"} | set(roster.enemies())
     roster.check_kit_table(men)
     for t in ("CUTS", "FACES", "NOSES", "NOSE_LOOKS", "EYES", "HOLDS", "PHYSIQUE", "MASS", "LIMBS", "EARS",
-              "PAINT", "TOPS", "BOTTOMS", "KIT", "VEINS", "BODY_LOOKS"):
+              "PAINT", "TOPS", "BOTTOMS", "KIT", "VEINS", "BODY_LOOKS", "MOUTH"):
         bad = set(globals()[t]) - men
         assert not bad, "pipeline.%s names no man in the roster: %s" % (t, sorted(bad))
     hair_style = hair_style_of(spec)
@@ -673,7 +683,7 @@ def build_fighter(spec, argv=None):
                                         face_scale=face_scale, hair_style=hair_style, arm_scale=arm_scale,
                                         gloves=gloves, physique=PHYSIQUE.get(kind), mass=MASS.get(kind),
                                         noses=NOSES.get(kind), ears=EARS.get(kind), holds=HOLDS.get(kind),
-                                        glove_scale=glove_scale(spec))
+                                        glove_scale=glove_scale(spec), mouth=MOUTH.get(kind))
         slots = {}
         mats = {"skin": F.shader("%s_Skin" % name, "skin", 0.52, subsurface=SKIN_SSS, pores=PORES["skin"]),
                 # the hair's roughness matches the skin's: the material edge
@@ -820,6 +830,10 @@ def build_fighter(spec, argv=None):
     tris["tee"] = F.decimate(tee, budget["tee"], lambda c: False, boundary_rings=2)      # the collar and the hems stay curves
     tris["pants"] = F.decimate(pants, budget["pants"], lambda c: False, boundary_rings=2)
     for o in soles + eyes: tris[o.name] = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    # the shoe's edge, on the faces the collapse left (garments.shoe_collar);
+    # before the UVs and the bake, so the shoe's own paint covers them
+    stamp("ankle: %d skin faces to the shoe" % G.shoe_collar(
+        body.data, slots["skin"], slots["shoe"], min(v.co.z for v in pants.data.vertices)))
     stamp("decimated: " + "  ".join("%s %d" % kv for kv in tris.items())
           + "  (shoe faces %d)" % sum(1 for p in body.data.polygons if p.material_index == slots["shoe"]))
     # the eyes again, on what the collapse left: a lid it thinned must still

@@ -261,7 +261,7 @@ ROUND_KICK = dict(
     palm_r=(0.78, 0.62, 0.0),
     via=dict(thigh_r=(-0.55, -0.80, 0.15), calf_r=(-0.80, 0.45, -0.25), foot_r=(-0.97, -0.09, -0.12)),
     tilt=(22.0, (0.0, 1.0)), cover="l", carried=ROUND_CARRIED,
-    feel=(0.085, 0.06, 0.05, 0.030, 0.012, (0.20, 0.64, 1.20)))
+    feel=(0.16, 0.14, 0.14, 0.045, 0.022, (0.20, 0.64, 1.35)))
 ROUND_TWIST = {"pelvis": 1.885, "spine_01": (-0.366, 0.175), "spine_02": (-0.366, 0.175), "spine_03": (-0.366, 0.175)}
 # The finisher is that kick carried right round: the same pose as it lands,
 # leaning further, the kicking arm folded in at the ribs for the turn, and
@@ -273,7 +273,7 @@ ROUND_FINISH = dict(
     ROUND_KICK,
     upperarm_r=(-0.42, 0.16, -0.89), lowerarm_r=(0.66, -0.46, 0.42), hand_r=(0.70, -0.44, 0.40),
     palm_r=(0.30, 0.95, 0.0), tilt=(24.0, (0.0, 1.0)),
-    feel=(0.10, 0.05, 0.00, 0.060, 0.000, (0.20, 0.60, 1.12)))
+    feel=(0.16, 0.10, 0.00, 0.080, 0.000, (0.20, 0.60, 1.25)))
 
 
 def unspun(shape, twist, turn, folded):
@@ -1109,20 +1109,23 @@ def blend_k(t, su, ac, rc):
 # A startup is 2-5 frames at 30 a second, so the wind-up is sized by it: a
 # jab has none, and the finisher's is the deepest. FEEL's numbers are this
 # build's judgement, not the browser's.
+# Bigger since 2026-12-31 ("improve hits"): more wind-up and load, more of
+# the body through the blow and an arc carried further on. The startup, the
+# contact frame and the length of every strike are as they were.
 #           wind   drive  through  sink(m)  back(m)
 FEEL = {
-    "Jab":     (0.00, 0.04, 0.00, 0.000, 0.000),
-    "Cross":   (0.16, 0.08, 0.00, 0.006, 0.014),
-    "Hook":    (0.24, 0.12, 0.10, 0.010, 0.024),
-    "Kick":    (0.26, 0.10, 0.08, 0.022, 0.012),
-    "Knee":    (0.18, 0.06, 0.05, 0.022, 0.012),
-    "Special": (0.34, 0.10, 0.00, 0.060, 0.000),
+    "Jab":     (0.00, 0.09, 0.00, 0.000, 0.000),
+    "Cross":   (0.30, 0.18, 0.00, 0.018, 0.032),
+    "Hook":    (0.40, 0.24, 0.22, 0.026, 0.042),
+    "Kick":    (0.38, 0.20, 0.18, 0.036, 0.020),
+    "Knee":    (0.30, 0.14, 0.10, 0.038, 0.020),
+    "Special": (0.46, 0.14, 0.00, 0.085, 0.000),
 }
 # the limb's curve into contact, u ** WHIP: a fist's is sharper than a leg's
 # (at 1.8 a round kick's foot made 81 cm in its last frame, 24 m/s)
-WHIP = {"lead_arm": 1.8, "rear_arm": 1.8, "rear_leg": 1.5}
+WHIP = {"lead_arm": 2.3, "rear_arm": 2.3, "rear_leg": 1.6}
 # the finisher's turn: this far the other way first, then round
-SPIN_WIND = math.radians(16.0)
+SPIN_WIND = math.radians(26.0)
 SPIN_SLOW = 2.2         # how hard the turn slows after its contact (1 is linear)
 HIPS_CHAIN = ("thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "twist:pelvis")
 LIMB_BONES = {"lead_arm": ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "palm_l"),
@@ -5080,6 +5083,7 @@ def bite():
         ("palms in",       "palms",  ["A_Street_Guard"],                 "palm faces the opponent"),
         ("covering hand",  "tuck",   ["A_Street_Cross"],               "not up in front of the face"),
         # the hits (motion_hits)
+        ("hands stay up",  "arms_drop",  ["A_Saud_Hit_Head_Straight", "A_Street_Hit_Head_Straight"], "drops to the waist"),
         ("reaction's way", "react_sign", ["A_Saud_Hit_Head_Side", "A_Saud_Hit_Body_Front"], "want 4"),
         ("arms follow",    "arms_snap",  ["A_Saud_Hit_Head_Straight", "A_Boss_Hit_Heavy"], "a hand jumps"),
         ("body leads",     "arms_snap",  ["A_Saud_Hit_Body_Front", "A_Street_Hit_Light"], "do not follow the body"),

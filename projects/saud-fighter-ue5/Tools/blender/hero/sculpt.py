@@ -368,7 +368,12 @@ def check_eye_shape(ap=None, hooded=None):
     assert crest < EYE_X < low, "no almond: upper crest at %.1f, lower low at %.1f mm, pupil %.1f" % (crest * 1000, low * 1000, EYE_X * 1000)
     return dict(width=width, height=u_p - d_p, cover=cover, under=under, tilt=tilt, clear=clear)
 
-def sculpt_face(body, surface_y, z_min=1.556, scale=None, shift=None):
+def groove_fade(x, full, gone):
+    """1 out to |x| = full, 0 from |x| = gone, smooth between."""
+    u = np.clip((np.abs(x) - full) / (gone - full), 0.0, 1.0)
+    return 1.0 - u * u * (3.0 - 2.0 * u)
+
+def sculpt_face(body, surface_y, z_min=1.556, scale=None, shift=None, mouth=None):
     """Displace the head's vertices by the feature field.
 
     `scale` is {feature name: factor} on the amplitudes -- how one man's
@@ -377,7 +382,8 @@ def sculpt_face(body, surface_y, z_min=1.556, scale=None, shift=None):
     is the eight-heads layout every face here is drawn to, and the browser
     build draws every fighter's head from the one skull too. The one
     exception is `shift`, {feature: (dx, dz)} (with_nose), a man's broken
-    nose knocked off the midline (2026-09-28, the Unreal men).
+    nose knocked off the midline (2026-09-28, the Unreal men). `mouth`,
+    (full, gone) in |x|, ends his mouth groove (groove_fade, pipeline.MOUTH).
     """
     me = body.data
     n = len(me.vertices)
@@ -393,7 +399,10 @@ def sculpt_face(body, surface_y, z_min=1.556, scale=None, shift=None):
         return amp * np.exp(-0.5 * d)
     for name, x, z, sx, sy, sz, amp in _rows(FACE, scale, shift):
         if amp != 0.0:                  # an OPTIONAL row he does not name
-            D += add(x, z, sx, sy, sz, amp)
+            bump = add(x, z, sx, sy, sz, amp)
+            if name == "mouthline" and mouth:
+                bump *= groove_fade(Ph[:, 0], *mouth)
+            D += bump
     # Apply along the normal, then only where the face is (front hemisphere
     # of the head): features must not leak onto the back of the skull.
     front = np.clip((-N[idx, 1] + 0.55) / 0.9, 0.0, 1.0)

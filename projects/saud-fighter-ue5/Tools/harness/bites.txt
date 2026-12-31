@@ -11,7 +11,7 @@ anime|Source/SaudFighter/Combat/SaudAnime.h|s#{2.f \* Frame, false, true, ETone:
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#L.Impact = {Frame, false, false, ETone::System};#L.Impact = {3.f * Frame, false, false, ETone::System};#|the heavy's impact frame fits inside its hitstop
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#{2.f \* Frame, true, false, ETone::Bone}#{2.f * Frame, true, false, ETone::Blood}#|a parry is cut in bone
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#return L;   // a light hit#L.MarkLife = MarkSeconds; return L;   // a light hit#|the mark is only on heavy clean hits and knockdowns
-anime|Source/SaudFighter/Combat/SaudAnime.h|s#constexpr float MarkHold = 2.f \* Frame;#constexpr float MarkHold = 1.f * Frame;#|the mark stands for the whole heavy freeze
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#constexpr float MarkHold = 3.f \* Frame;#constexpr float MarkHold = 2.f * Frame;#|the mark stands for the whole heavy freeze
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#constexpr float MarkSpark = 4.f \* Frame;#constexpr float MarkSpark = 7.f * Frame;#|the star goes before the drops
 anime|Source/SaudFighter/Combat/SaudAnime.h|s#if (bVictimIsPlayer)#if ((void)bVictimIsPlayer, true)#|the wound only when the player is hit heavy or knocked down
 

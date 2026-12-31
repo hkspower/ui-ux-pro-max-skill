@@ -49,7 +49,7 @@ namespace SaudPlants
 		{ "A_Boss_Hit_Light", 0.220f, 7, 0.0f, { "fffffff", "bbbbbbb" } },
 		{ "A_Boss_Hook", 0.480f, 14, 0.0f, { "ffffffffffffff", "bbbbbbbbbbbbbb" } },
 		{ "A_Boss_Jab", 0.260f, 8, 0.0f, { "ffffffff", "bbbbbbbb" } },
-		{ "A_Boss_Kick", 0.530f, 16, 0.0f, { "ffbbbbbbbbbbbbff", "bb.............b" } },
+		{ "A_Boss_Kick", 0.530f, 16, 0.0f, { "ffbbbbbbbbbbbbbf", "bb.............b" } },
 		{ "A_Boss_Knee", 0.470f, 14, 0.0f, { "ffbbbbbbbbbbbf", "bb...........b" } },
 		{ "A_Boss_Pair_Saud_Combo_Jab_Cross", 0.600f, 18, 0.0f, { "ffffffffffffffffff", "bbbbbbbbbbbbbbbbbb" } },
 		{ "A_Boss_Pair_Saud_Combo_Jab_Cross_Hook", 0.900f, 27, 0.0f, { "fffffffffffffffffffffffffff", "bbbbbbbbbbbbbbbbbbbbbbbbbbb" } },

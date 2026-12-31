@@ -274,10 +274,33 @@ SCAR_PUCKER = 0.50                   # how far the pucker darkens toward the sha
 
 # The browser's one scar (`look.scar`: AL-WAHSH, ZAYOS), as a stroke: down
 # out of his left brow onto the cheekbone, where shade(scar=True) draws it.
-BROW_SCAR = dict(at="face", a=(0.010, BROW_Z + 0.006), b=(0.052, BROW_Z + 0.006 - 0.62 * 0.042), w=0.0017)
+# `healed` (healed_scar, at that share of scar_tissue's colour): it was a
+# 4.8 mm straight ridge 0.8 mm proud and read as a strip stuck on
+# (2026-12-31, "fix 3").
+BROW_SCAR = dict(at="face", a=(0.010, BROW_Z + 0.006), b=(0.052, BROW_Z + 0.006 - 0.62 * 0.042), w=0.0012, healed=0.75)
 
 
-def scar_strokes(P, strokes):
+def healed_scar(d, side_off, t, w, P, seed=0.0):
+    """An old, flat scar (a stroke with `healed`): (core, pucker), 0..1.
+    The line wanders off straight, its width breaks raggedly and runs out to
+    fine points, its edge is soft, and the darker skin beside it lies close
+    against it instead of ruling an outline. `d` is the distance off the
+    straight stroke and `side_off` its signed part, across the stroke."""
+    wave = 0.35 * w * np.clip((fbm(P, 140.0, 2, 71.0 + seed) - 0.5) / 0.12, -1.0, 1.0)
+    past = np.sqrt(np.maximum(d * d - side_off * side_off, 0.0))         # beyond an end
+    dd = np.hypot(past, side_off - wave)
+    taper = np.clip(np.sin(np.pi * t), 0.02, 1.0) ** 0.6
+    rag = 1.0 + 0.30 * np.clip((fbm(P, 420.0, 2, 61.0 + seed) - 0.5) / 0.12, -1.0, 1.0)
+    wid = w * (0.2 + 0.8 * taper) * rag
+    core = ramp(dd, 1.25 * wid, 0.35 * wid)
+    pucker = np.exp(-0.5 * ((dd - (wid + 0.0004)) / 0.0006) ** 2) * (0.35 + 0.65 * taper)
+    return core, np.clip(pucker - core, 0.0, 1.0)
+
+
+HEALED_PROUD = 0.25                  # a healed scar's ridge, of SCAR_RELIEF's
+
+
+def scar_strokes(P, strokes, proud=None):
     """(core, pucker) of a man's scars at P, 0..1 -- every stroke in
     `strokes` that this point can carry, the strongest of each. A stroke is
     a dict: `at` 'face' (on the head, in (x, z), x signed: + his left),
@@ -328,14 +351,22 @@ def scar_strokes(P, strokes):
             L = float(np.hypot(*(b - a))); along = t * L
             dirn = (b - a) / max(L, 1e-9); nrm = np.array([-dirn[1], dirn[0]])
             side_off = (tt * Llimb - a[0]) * nrm[0] + (arc - a[1]) * nrm[1]
-        c, p = scar_masks(d, t, s["w"], P, seed=float(k))
-        if s.get("stitches"):
-            # a dot either side of the line every 7 mm, 4 mm out
-            ph = (along / 0.007) % 1.0
-            dot = np.exp(-0.5 * (((ph - 0.5) * 0.007) ** 2 + (np.abs(side_off) - 0.004) ** 2) / 0.0010 ** 2)
-            dot = dot * (t > 0.02) * (t < 0.98)
-            c = np.maximum(c, 0.85 * dot)
+        if s.get("healed"):
+            c, p = healed_scar(d, side_off, t, s["w"], P, seed=float(k))
+            high = HEALED_PROUD * c
+            c = s["healed"] * c
+        else:
+            c, p = scar_masks(d, t, s["w"], P, seed=float(k))
+            if s.get("stitches"):
+                # a dot either side of the line every 7 mm, 4 mm out
+                ph = (along / 0.007) % 1.0
+                dot = np.exp(-0.5 * (((ph - 0.5) * 0.007) ** 2 + (np.abs(side_off) - 0.004) ** 2) / 0.0010 ** 2)
+                dot = dot * (t > 0.02) * (t < 0.98)
+                c = np.maximum(c, 0.85 * dot)
+            high = c
         core = np.maximum(core, c * gate); puck = np.maximum(puck, p * gate)
+        if proud is not None:
+            np.maximum(proud, high * gate, out=proud)
     return core, np.clip(puck - core, 0.0, 1.0)
 
 
@@ -476,9 +507,10 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
     brow = np.clip(brow, 0, 1) * ramp(fwd, 0.25, 0.55)
     # scar tissue grows no hair: a brow a scar crosses is split by it
     strokes = [s for s in (M["scars"] or ()) if s.get("at", "face") == "face"]
-    sc_core = sc_puck = None
+    sc_core = sc_puck = sc_proud = None
     if strokes:
-        sc_core, sc_puck = scar_strokes(P, strokes)
+        sc_proud = np.zeros(len(P))
+        sc_core, sc_puck = scar_strokes(P, strokes, sc_proud)
         brow = brow * (1.0 - np.clip(1.6 * sc_core, 0.0, 1.0))
     over(brow, brow_rgb(hair, beard), 0.94)
     rel += brow * 0.0009
@@ -594,7 +626,7 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
         rel += (0.00010 * pore + 0.00022 * blotch) * on_face
         if not bare:
             _quiff_over(P, fwd, on_face, col, hair, out)
-        _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck)
+        _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck, sc_proud)
         rel *= on_face
         return col, rel, on_face
     jaw_top = MOUTH_Z - 0.0117 + 0.052 * smooth(np.clip((lat - 0.18) / 0.72, 0, 1)) ** 1.35
@@ -673,21 +705,21 @@ def shade(P, skin, hair, beard, base_rgb=None, beard_k=1.0, scar=False, out=None
     rel += (0.00010 * pore + 0.00022 * blotch) * on_face
     if not bare:
         _quiff_over(P, fwd, on_face, col, hair, out)
-    _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck)
+    _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck, sc_proud)
 
     rel *= on_face
     return col, rel, on_face
 
 
-def _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck):
+def _last(P, fwd, on_face, col, rel, out, skin, sc_core, sc_puck, sc_proud):
     """What is laid over everything else on the face (LOOK's, 2026-09-28):
     a man's scars as tissue -- lifted, a pucker either side, 0.8 mm proud
-    (scar_tissue), over the lips, the beard and the grain, since healed
+    or, healed, a quarter of it (scar_tissue), over the lips, the beard and the grain, since healed
     tissue carries none of them -- and then the tape over a broken nose."""
     if sc_core is not None:
         w_c = sc_core * on_face; w_p = sc_puck * on_face
         col[:] = scar_tissue(col, w_c, w_p, skin)
-        rel += w_c * SCAR_RELIEF[0] - w_p * SCAR_RELIEF[1]
+        rel += sc_proud * on_face * SCAR_RELIEF[0] - w_p * SCAR_RELIEF[1]
         if out is not None:
             out["scar"] = w_c; out["pucker"] = w_p
     _nose_tape(P, fwd, on_face, col, rel, out)

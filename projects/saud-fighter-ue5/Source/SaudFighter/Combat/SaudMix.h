@@ -36,7 +36,10 @@
 namespace SaudMix
 {
 	// -------------------------------------------------------------- the dip
-	constexpr float DipAttackSeconds = 0.040f;
+	/** As fast as a hit is heard: since 2026-12-31 the hit sounds start at
+	    the contact, and the music has to be out of the way by then (it was
+	    40 ms, when they came 25-45 ms late). */
+	constexpr float DipAttackSeconds = 0.015f;
 	/** Past the hit's Lead: the body of a hit, after its crack. */
 	constexpr float DipHoldSeconds = 0.100f;
 	/** The way back, in dB a second: 3 dB in 0.21 s, 8 in 0.57. */

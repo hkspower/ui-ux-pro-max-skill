@@ -3535,7 +3535,7 @@ function applyHit(att, def, a){
     burst(ps.x, ps.y - 80, 14, '#8fd3ff', 340);
     ring(ps.x, ps.y - 80, '#bfe8ff', 12, 96, 0.40);
     Sfx.block(); Sfx.ok(); haptic(30);
-    shake = Math.max(shake, 12); hitstop = Math.max(hitstop, 0.09);
+    shake = Math.max(shake, 15); hitstop = Math.max(hitstop, 0.14);
     bump('parries');
     return;
   }
@@ -3574,8 +3574,8 @@ function applyHit(att, def, a){
     Sfx[a.sfx === 'kick' ? 'kick' : 'punch']();
     Sfx.hurt();
     haptic(def.isPlayer ? (a.heavy ? 48 : 24) : (a.heavy ? 20 : 10));
-    shake = Math.max(shake, a.heavy ? 13 : 7);
-    hitstop = Math.max(hitstop, a.heavy ? 0.075 : 0.04);
+    shake = Math.max(shake, a.heavy ? 17 : 9);
+    hitstop = Math.max(hitstop, a.heavy ? 0.12 : 0.065);
     punchIn(a.heavy ? 1 : 0.45, hx - (G.fight ? G.fight.camX : 0), hy);
 
     if(att.isPlayer){
@@ -3594,7 +3594,7 @@ function applyHit(att, def, a){
       def.downT = def.hp <= 0 ? 1.05 : 0.85;
       def.vx += att.facing * a.push * 0.8;
       Sfx.down();
-      shake = Math.max(shake, 16);
+      shake = Math.max(shake, 22);
     }
   }
   if(def.hp < 0) def.hp = 0;

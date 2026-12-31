@@ -1292,10 +1292,12 @@ def repaint_head(obj, imgs, size, pal=None):
     # cheeks are not; lips are wetter than either; a brow is matt.
     if "roughness" in imgs:
         rough = _img_array(imgs["roughness"])
-        z = P[:, 2]; ax = np.abs(P[:, 0])
+        z = P[:, 2]
         tzone = FA.ramp(z, FA.EYE_Z + 0.003, FA.EYE_Z + 0.041) + FA.blob(P, 0.0, FA.NOSE_Z + 0.016, 0.013, 0.016, mirror=False)
         cheek = FA.blob(P, 0.050, FA.NOSE_Z + 0.019, 0.026, 0.022)
-        lipw = FA.ramp(z, FA.MOUTH_Z - 0.0143, FA.MOUTH_Z - 0.0093) * FA.ramp(z, FA.MOUTH_Z + 0.0097, FA.MOUTH_Z + 0.0057) * FA.ramp(ax, 0.028, 0.022)
+        # the lips as painted. It was a box round the mouth, and its top edge
+        # showed as a line under the nose (2026-12-31, "fix 3")
+        lipw = extra.get("lips", np.zeros(len(P)))
         r = (0.56
              - 0.16 * np.clip(tzone, 0, 1)
              + 0.07 * np.clip(cheek, 0, 1)

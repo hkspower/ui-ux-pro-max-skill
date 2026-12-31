@@ -12,23 +12,26 @@
  *
  * The browser build is the source of every number here, exactly as it is of
  * every other number in the project. Its hit feel lives in applyHit()
- * (saud-fighter/index.html:3362-3440), not in the assets folder, so the numbers
+ * (saud-fighter/index.html:3507-3601), not in the assets folder, so the numbers
  * are quoted with their lines rather than exported:
  *
- *   clean hit   hitstop 0.040 / 0.075 s (light / heavy)       :3417
- *               shake 7 / 13 px, fading at 46 px/s             :3416, :802
- *               camera punch-in 0.45 / 1.0, fading at 3.4/s    :3418, :748
- *               the victim flashes white for 0.09 s            :3402
+ *   clean hit   hitstop 0.065 / 0.120 s (light / heavy)       :3578
+ *               shake 9 / 17 px, fading at 46 px/s             :3577, :803
+ *               camera punch-in 0.45 / 1.0, fading at 3.4/s    :3579, :749
+ *               the victim flashes white for 0.09 s            :3563
  *               buzz 24 / 48 ms when the player is hit,
- *                    10 / 20 ms when the player lands it       :3415
- *   knockdown   shake 16                                       :3436
- *   blocked     shake 5                                        :3399
- *   parried     hitstop 0.09, shake 12, buzz 30 ms             :3376-3377
+ *                    10 / 20 ms when the player lands it       :3576
+ *   knockdown   shake 22                                       :3597
+ *   blocked     shake 5                                        :3560
+ *   parried     hitstop 0.14, shake 15, buzz 30 ms             :3537-3538
+ *
+ * The freeze and the shake were raised 2026-12-31 ("improve hits"); they were
+ * 0.040 / 0.075 s, parry 0.09, and 7 / 13 px, knockdown 16, parry 12.
  *
  * A browser shake is pixels on a 720-pixel-tall canvas. Here it is the same
  * share of the picture, turned into degrees of the camera's own vertical
- * field of view -- 13 px is 1.8 % of the frame whichever way it is drawn.
- * A browser punch-in scales the frame by 1 + ease(k) * 0.045 (:759); here
+ * field of view -- 17 px is 2.4 % of the frame whichever way it is drawn.
+ * A browser punch-in scales the frame by 1 + ease(k) * 0.045 (:760); here
  * the field of view narrows by the same factor.
  *
  * Header of free functions and plain structs, like SaudArena.h, so
@@ -47,15 +50,15 @@
 namespace SaudFeel
 {
 	// ------------------------------------------------ the browser's numbers
-	constexpr float HitStopLight = 0.040f;
-	constexpr float HitStopHeavy = 0.075f;
-	constexpr float HitStopParry = 0.090f;
+	constexpr float HitStopLight = 0.065f;
+	constexpr float HitStopHeavy = 0.120f;
+	constexpr float HitStopParry = 0.140f;
 
-	constexpr float ShakeLight = 7.f;          // canvas pixels
-	constexpr float ShakeHeavy = 13.f;
-	constexpr float ShakeKnockdown = 16.f;
+	constexpr float ShakeLight = 9.f;          // canvas pixels
+	constexpr float ShakeHeavy = 17.f;
+	constexpr float ShakeKnockdown = 22.f;
 	constexpr float ShakeBlock = 5.f;
-	constexpr float ShakeParry = 12.f;
+	constexpr float ShakeParry = 15.f;
 	constexpr float ShakeDecay = 46.f;         // pixels a second
 	constexpr float CanvasHeight = 720.f;      // the browser's H
 

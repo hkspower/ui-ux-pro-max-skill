@@ -54,19 +54,21 @@ FALLS = ("Down_Side", "Down_Fold")
 #   head_turn the face, + to his left         throw     the arms flung (browser's hit arms)
 #   belly     both fists to the belly         ribs      the left elbow down on the ribs
 KEYS = ("lean", "hx", "hy", "hz", "side", "twist", "pitch", "roll", "head_turn", "throw", "belly", "ribs")
+# Harder since 2026-12-31 ("improve hits"): until then a cross moved the head
+# 29 degrees and the hips 3.5 cm, and on the picture he hardly gave.
 REACT = {
-    # index.html:1509-1511 is this one: back, the hip down, the arms thrown
-    "Head_Straight": dict(lean=-0.32, hy=0.035, hz=-0.025, pitch=0.50, throw=0.55),
+    # index.html:1509-1511 is this one: back, the hip down, the guard knocked open
+    "Head_Straight": dict(lean=-0.42, hy=0.065, hz=-0.055, pitch=0.72, throw=0.85),
     # struck on his left jaw by a hook from a man facing him: the face goes
     # round to his right and down that side, the shoulders a little after it
-    "Head_Side": dict(lean=-0.08, hx=-0.035, hy=0.010, hz=-0.020, side=-0.16, twist=-0.30,
-                      pitch=0.10, roll=-0.45, head_turn=-0.65, throw=0.30),
+    "Head_Side": dict(lean=-0.12, hx=-0.060, hy=0.020, hz=-0.050, side=-0.22, twist=-0.42,
+                      pitch=0.15, roll=-0.58, head_turn=-0.90, throw=0.60),
     # a knee in the belly: folded over it, the hips back, both fists down
-    "Body_Front": dict(lean=0.50, hy=0.060, hz=-0.060, pitch=-0.30, belly=1.0),
+    "Body_Front": dict(lean=0.68, hy=0.100, hz=-0.110, pitch=-0.42, belly=1.0),
     # a round kick in the left ribs: he curls round it toward the blow, the
     # hips pushed away from it, the left elbow down to cover
-    "Body_Side": dict(lean=0.16, hx=-0.045, hy=0.010, hz=-0.040, side=0.22, twist=-0.12,
-                      pitch=-0.08, roll=0.28, ribs=1.0),
+    "Body_Side": dict(lean=0.22, hx=-0.075, hy=0.020, hz=-0.085, side=0.32, twist=-0.18,
+                      pitch=-0.10, roll=0.38, ribs=1.0),
 }
 # clip -> (shape, peak, heavy)
 PEAK = {"Head_Straight_Light": ("Head_Straight", 0.6, False), "Head_Straight": ("Head_Straight", 1.0, True),
@@ -81,8 +83,15 @@ RISE, HOLD = 0.04, 0.06
 # man's own and keep their full reach.
 GIVE_KEYS = ("lean", "hx", "hy", "hz", "side", "twist", "pitch", "roll", "head_turn", "throw")
 GIVE_TOL = 0.12         # a set's head travel over Saud's, within this of its give
-# the browser's thrown arms (build_motion.HIT_AIMS), arms only
+# the arms' bones, of the browser's thrown arms (build_motion.HIT_AIMS)
 THROWN = ("upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r")
+# Where a blow to the head knocks his guard (2026-12-31): open -- the elbows
+# out and down, the hands apart in front of the chest. Until then these
+# reactions threw the arms as the browser's drawing does (HIT_AIMS), which on
+# this body took both fists down to his waist: a man letting go, not a man
+# hit. Hit_Light and Hit_Heavy are still the browser's.
+REEL = dict(upperarm_l=(0.55, 0.08, -0.83), lowerarm_l=(0.30, -0.78, 0.55), hand_l=(0.28, -0.80, 0.53),
+            upperarm_r=(-0.55, 0.08, -0.83), lowerarm_r=(-0.30, -0.78, 0.55), hand_r=(-0.28, -0.80, 0.53))
 
 # What each set chains. Only a set's own strikes, in orders a fighter of
 # that style throws them; ZAYOS still only punches.
@@ -382,7 +391,8 @@ def react_extra(aims_g, P):
         if nm in aims:
             aims[nm] = tuple((r @ Vector(aims[nm])).normalized())
     if P["throw"] > 0.0:
-        thrown = {k: v for k, v in B.HIT_AIMS.items() if k in THROWN}
+        # --bite "arms_drop": the browser's arms, down to the waist
+        thrown = {k: v for k, v in (B.HIT_AIMS if "arms_drop" in B.SABOTAGE else REEL).items() if k in THROWN}
         aims = B.aims_at(aims, thrown, min(1.0, P["throw"]), 1.0)
     side = {"l": 1.0, "r": -1.0}
 
@@ -1044,6 +1054,13 @@ def verify(rig, made, fails):
                     rel.x * 100, -dp.x * 100)
             if why:
                 fails.append("%s: %s" % (c["name"], why))
+            if shape.startswith("Head"):
+                # a man struck in the head does not drop his hands (--bite "arms_drop")
+                low = min(min(p["hand_l"].z, p["hand_r"].z) - p["spine_02"].z
+                          for p in (pose(act, f, ("hand_l", "hand_r", "spine_02")) for f in range(1, N + 1)))
+                c["react"]["hands_over"] = low * 100.0
+                if low < 0.0:
+                    fails.append("%s: a hand drops to the waist -- %.0f cm under his ribs" % (c["name"], -low * 100.0))
             back = apart(pose(act, N), p0)
             if back > 0.01:
                 fails.append("%s: ends %.1f cm from the guard it started in" % (c["name"], back * 100))

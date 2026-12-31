@@ -42,6 +42,13 @@ A clip is only touched when a measurement says so, and only for what it says:
             2 ms. The finisher's overtones start at full strength.
   end       a clip cut off while it was still sounding fades over its last
             30 ms.
+  late      since 2026-12-31 ("improve hits"): a blow's sound starts AT the
+            contact. The light hit's punch came 45 ms into the file and the
+            heavy one's 25, two and three frames after the fist landed, so
+            the quiet lead-in is cut off (HITS).
+  snap      and it starts with a crack: 2-9 kHz in its first 15 ms. The light
+            and the heavy hit had almost none, so a short burst of noise is
+            laid on their front.
 
 UI_Back had nothing in it but rumble round 25 Hz. Its row asks for "UI_Tap, lower",
 so that is what it is made from.
@@ -125,6 +132,12 @@ VOICE_TOP = 120.0
 # The swings the fighters start early by their Lead, so the swish meets the
 # first active frame (AFighterBase::StartAttack).
 SWINGS = ("Whoosh_Light", "Whoosh_Heavy")
+# A blow landing on a man: heard the instant it lands, and with a crack.
+HITS = ("Hit_Light", "Hit_Heavy", "Hit_Knockdown", "Hawk_Hit", "Weapon_Hit")
+ATTACK_SHARE, ATTACK_BY = 0.25, 0.008   # this much of its peak, by this long
+ATTACK_AT = 0.003                       # where a late one is moved to
+SNAP_HZ, SNAP_SECONDS = (2000.0, 9000.0), 0.015
+SNAP_DB, SNAP_TARGET = -24.0, -19.0     # dB under full scale in that window
 LEAD_TOLERANCE = 0.010
 
 
@@ -269,6 +282,38 @@ def low_cut(x, hz):
     return still(x, lambda f: 1.0 / np.sqrt(1.0 + (hz / np.maximum(f, 1e-3)) ** 8))
 
 
+def attack_at(x):
+    """Seconds until a clip first reaches ATTACK_SHARE of its own peak."""
+    a = np.abs(x).max(1)
+    return float(np.argmax(a >= ATTACK_SHARE * max(a.max(), 1e-9))) / SR
+
+
+def snap(x):
+    """The crack at the front: SNAP_HZ in the first SNAP_SECONDS, dB."""
+    lo, hi = SNAP_HZ
+    y = filtered(x, lambda f: ((f >= lo) & (f < hi)).astype(float))
+    return float(db(math.sqrt((y[:int(SNAP_SECONDS * SR)] ** 2).mean())))
+
+
+def crack(x):
+    """x with a short burst of noise on its front, enough to reach
+    SNAP_TARGET: the same burst every run."""
+    n = int(0.020 * SR)
+    t = np.arange(n) / SR
+    noise = np.random.default_rng(1231).standard_normal((n, 1))
+    lo, hi = SNAP_HZ
+    burst = filtered(noise, lambda f: ((f >= lo) & (f < hi)).astype(float))
+    burst *= (np.minimum(t / 0.0004, 1.0) * np.exp(-t / 0.0045))[:, None]
+    w = int(SNAP_SECONDS * SR)
+    own = 10.0 ** (snap(x) / 10.0)
+    add = max(10.0 ** (SNAP_TARGET / 10.0) - own, 0.0)
+    gain = math.sqrt(add / max((burst[:w] ** 2).mean(), 1e-12))
+    y = x.copy()
+    m = min(n, len(y))
+    y[:m] += gain * burst[:m]
+    return y
+
+
 def voice(x):
     """Overtones on a single low note, each following the note's own pitch and
     swell. They fade before the note does, as a real one's would."""
@@ -369,6 +414,12 @@ def faults(name, row, x):
     end = end_level(x)
     if end > END_DB:
         out["end"] = "cut off at %.0f dB, not faded" % end
+    if name in HITS:
+        late = attack_at(x)
+        if late > ATTACK_BY:
+            out["late"] = "the blow is heard %.0f ms after the contact" % (1000 * late)
+        if snap(x) < SNAP_DB:
+            out["snap"] = "no crack at the contact: %.1f dB" % snap(x)
     return out
 
 
@@ -397,6 +448,13 @@ def master(name, row, x, tap):
         did.append("made from UI_Tap, lower")
         wrong = faults(name, row, level(x))
     x = x - x.mean(0)
+    if "late" in wrong:
+        cut = int((attack_at(x) - ATTACK_AT) * SR)
+        x = fade_start(x[cut:])
+        did.append("%.0f ms cut off the front" % (1000.0 * cut / SR))
+    if "snap" in faults(name, row, level(x)):
+        x = crack(level(x))
+        did.append("crack laid on")
     if name == "Whoosh_Light" and "small" in wrong:
         x = low_cut(x, SWING_CUT)
         did.append("cut under %.0f Hz" % SWING_CUT)
@@ -453,6 +511,10 @@ def bite():
         ("volume", "Hit_Heavy", louder, heavy),
         ("loud", "Boss_Enrage", clipping, clips["Boss_Enrage"]),
         ("lead", "Whoosh_Heavy", table["Whoosh_Heavy"], late),
+        ("late", "Hit_Heavy", table["Hit_Heavy"],
+         np.vstack([np.zeros((int(0.02 * SR), 1)), heavy])),
+        ("snap", "Hit_Heavy", table["Hit_Heavy"],
+         level(still(heavy, lambda f: 1.0 / np.sqrt(1.0 + (f / 900.0) ** 8)))),
     ]
     caught = 0
     for rule, name, row, x in cases:

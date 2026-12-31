@@ -804,7 +804,7 @@ def _real_body(kind, faces=None, holds=None):
         B.build, voxel_scale=1.0, face_scale=P.FACES.get(kind) if faces is None else faces, hair_style=man["hair"],
         arm_scale=P.LIMBS.get(kind, 1.0), gloves=pal["gloves"], physique=P.PHYSIQUE.get(kind), mass=P.MASS.get(kind),
         noses=P.NOSES.get(kind), ears=P.EARS.get(kind), holds=P.HOLDS.get(kind) if holds is None else holds,
-        glove_scale=P.glove_scale(spec))
+        glove_scale=P.glove_scale(spec), mouth=P.MOUTH.get(kind))
     return body
 
 
@@ -825,7 +825,7 @@ def _head(kind, faces=None, noses="table", ears="table", drape=True):
     ASM.subdivide_eyes(body)
     scale, shift = sculpt.with_nose(P.FACES.get(kind) if faces is None else faces,
                                     P.NOSES.get(kind) if noses == "table" else noses)
-    _quiet(sculpt.sculpt_face, body, A.head_surface_y, scale=scale, shift=shift)
+    _quiet(sculpt.sculpt_face, body, A.head_surface_y, scale=scale, shift=shift, mouth=P.MOUTH.get(kind))
     A.smooth(body, 0.3, 1)
     if drape:
         sculpt.drape_eyes(body, A.head_surface_y)

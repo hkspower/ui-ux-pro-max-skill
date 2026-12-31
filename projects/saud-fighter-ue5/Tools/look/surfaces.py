@@ -109,7 +109,8 @@ def constants():
         "Souq_Iron": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
         "Souq_Ember": dict(metallic=0.0, emissive=tuple(c * B.EMBER["strength"] for c in B.EMBER["emission"])),
         "Souq_Glass": dict(metallic=0.0, emissive=tuple(c * 3.0 for c in lantern)),
-        "Souq_Puddle": dict(metallic=0.0, emissive=(0.0, 0.0, 0.0), film=B.PUDDLE["film"]),
+        "Souq_Puddle": dict(metallic=0.0, emissive=(0.0, 0.0, 0.0),
+                            **{k: B.PUDDLE[k] for k in ("film", "turn", "damp_rough", "damp_spec", "spec")}),
         # the city's (Tools/blender/build_city.py, 2026-10-03): its metal,
         # its glass, its lit windows and its floodlights
         "City_Steel": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
@@ -236,11 +237,14 @@ BITES = {
 
 
 # ------------------------------------------------------------------ editor
-def _water(film, first):
+def _water(c, first):
     """Inside the editor: M_Puddle, the street's standing water -- the set's
     maps, translucent, its opacity the mesh's vertex alpha times `film`
     (build_souq's PUDDLE), so the flagstones show through and the edge thins
-    to nothing; lit per pixel, so it reflects. Read-reviewed, not run."""
+    to nothing; lit per pixel, so it reflects. Round the water the stone is
+    only wet: across `turn` of the same alpha the roughness goes from
+    `damp_rough` to the map's and the specular from faint to water's.
+    Read-reviewed, not run."""
     import unreal  # noqa: E402
     EAL = unreal.EditorAssetLibrary
     MEL = unreal.MaterialEditingLibrary
@@ -251,18 +255,37 @@ def _water(film, first):
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
     y = 0
+    maps = {}
     for role, out, prop in (("BaseColor", "RGB", unreal.MaterialProperty.MP_BASE_COLOR),
                             ("Normal", "RGB", unreal.MaterialProperty.MP_NORMAL),
-                            ("Roughness", "R", unreal.MaterialProperty.MP_ROUGHNESS)):
+                            ("Roughness", "R", None)):
         e = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, y)
         e.set_editor_property("parameter_name", role)
         e.set_editor_property("sampler_type", getattr(unreal.MaterialSamplerType, ROLES[role]["sampler"]))
         e.set_editor_property("texture", first(role))
-        MEL.connect_material_property(e, out, prop)
+        if prop is not None:
+            MEL.connect_material_property(e, out, prop)
+        maps[role] = e
         y += 260
     wet = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -600, y)
+    water = MEL.create_material_expression(m, unreal.MaterialExpressionSmoothStep, -450, y + 400)
+    water.set_editor_property("const_min", c["turn"][0]); water.set_editor_property("const_max", c["turn"][1])
+    MEL.connect_material_expressions(wet, "A", water, "Value")
+    damp = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -450, y + 600)
+    damp.set_editor_property("parameter_name", "DampRoughness"); damp.set_editor_property("default_value", c["damp_rough"])
+    rough = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -200, y + 400)
+    MEL.connect_material_expressions(damp, "", rough, "A")
+    MEL.connect_material_expressions(maps["Roughness"], "R", rough, "B")
+    MEL.connect_material_expressions(water, "", rough, "Alpha")
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    # build_souq's levels are Blender's Specular IOR Level on water (IOR 1.33,
+    # F0 = 0.04 x level); Unreal's F0 is 0.08 x Specular
+    spec = MEL.create_material_expression(m, unreal.MaterialExpressionLinearInterpolate, -200, y + 600)
+    spec.set_editor_property("const_a", c["damp_spec"] * 0.5); spec.set_editor_property("const_b", c["spec"] * 0.5)
+    MEL.connect_material_expressions(water, "", spec, "Alpha")
+    MEL.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
     k = MEL.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -600, y + 200)
-    k.set_editor_property("parameter_name", "Film"); k.set_editor_property("default_value", film)
+    k.set_editor_property("parameter_name", "Film"); k.set_editor_property("default_value", c["film"])
     mul = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -300, y)
     MEL.connect_material_expressions(wet, "A", mul, "A")
     MEL.connect_material_expressions(k, "", mul, "B")
@@ -352,7 +375,7 @@ def build():
         # water is not a surface of the street but a film over it
         parent = surface
         if s == WATER_SET:
-            parent = _water(consts[s]["film"], lambda role: tex[(s, role)])
+            parent = _water(consts[s], lambda role: tex[(s, role)])
         MEL.set_material_instance_parent(mi, parent)
         for role in roles:
             if ROLES[role]["param"] and (s, role) in tex:

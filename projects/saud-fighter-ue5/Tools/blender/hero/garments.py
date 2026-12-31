@@ -29,6 +29,27 @@ def pants_region(c):
     return False
 
 
+# The shoe's edge at the ankle (2026-12-31, "fix 4"). Shoe or skin was
+# chosen face by face on the surface before the collapse, and the collapse's
+# large faces left the edge between them a zig-zag 5 cm tall: skin in ragged
+# slivers below the trouser cuff. Every skin face reaching below this height
+# goes to the shoe whole; what of it stands above the hem (0.116) is under
+# the cuff.
+SHOE_COLLAR_Z = 0.121
+
+def shoe_collar(me, skin, shoe, hem_z):
+    """Canonical coordinates. `skin` and `shoe` are material slots of mesh
+    `me`, `hem_z` the trousers' lowest point; with nothing over the ankle
+    the edge is left as it is. Returns the faces moved to the shoe."""
+    if hem_z >= SHOE_COLLAR_Z:
+        return 0
+    faces = [p for p in me.polygons
+             if p.material_index == skin and min(me.vertices[i].co.z for i in p.vertices) < SHOE_COLLAR_Z]
+    for p in faces:
+        p.material_index = shoe
+    return len(faces)
+
+
 # ---- the sleeveless tops, 2026-09-28 --------------------------------------
 # "make Saud more aggressive and more fit look ... make all game like dark
 # anime adult style": the Unreal build's own tops, NOT the browser's, which

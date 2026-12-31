@@ -4470,12 +4470,12 @@
       "Name": "Hit_Light",
       "Sound": "/Game/Audio/Combat/S_Hit_Light.S_Hit_Light",
       "Bus": "Effects",
-      "Volume": 1.32,
+      "Volume": 1.33,
       "PitchMin": 0.95,
       "PitchMax": 1.07,
       "bSpatial": true,
       "Cooldown": 0.04,
-      "Lead": 0.048,
+      "Lead": 0.008,
       "MusicDip": 0,
       "Description": "Fist on body, jab or cross. A slap with weight behind it, not a movie punch. Dry."
     },
@@ -4488,7 +4488,7 @@
       "PitchMax": 1.03,
       "bSpatial": true,
       "Cooldown": 0.06,
-      "Lead": 0.052,
+      "Lead": 0.008,
       "MusicDip": 3,
       "Description": "Hook, kick or knee landing. Deep, with a crack on top. This is the one the player waits for."
     },
@@ -4496,12 +4496,12 @@
       "Name": "Hit_Knockdown",
       "Sound": "/Game/Audio/Combat/S_Hit_Knockdown.S_Hit_Knockdown",
       "Bus": "Effects",
-      "Volume": 1.19,
+      "Volume": 1.185,
       "PitchMin": 0.94,
       "PitchMax": 1.02,
       "bSpatial": true,
       "Cooldown": 0.1,
-      "Lead": 0.056,
+      "Lead": 0.021,
       "MusicDip": 5,
       "Description": "The blow that puts someone down. Heavier than Hit_Heavy and followed by the body hitting the ground."
     },
@@ -4561,12 +4561,12 @@
       "Name": "Hawk_Hit",
       "Sound": "/Game/Audio/Combat/S_Hawk_Hit.S_Hawk_Hit",
       "Bus": "Effects",
-      "Volume": 1,
+      "Volume": 0.99,
       "PitchMin": 0.95,
       "PitchMax": 1.05,
       "bSpatial": true,
       "Cooldown": 0.06,
-      "Lead": 0.095,
+      "Lead": 0.044,
       "MusicDip": 4,
       "Description": "A flaming punch landing. Hit_Heavy with a burst of fire over it."
     },
@@ -5013,6 +5013,6 @@
       "Description": "The roofs. The stage loop opened out: wind, wide reverb, oud and qanun high above the street."
     }
   ],
-  "Revision": "94259125ac96e0e2",
-  "GeneratedAt": "2026-12-22T20:32:35.877Z"
+  "Revision": "b721430f6b215209",
+  "GeneratedAt": "2026-12-31T07:27:29.839Z"
 }

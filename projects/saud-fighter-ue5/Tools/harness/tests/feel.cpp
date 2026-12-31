@@ -34,13 +34,13 @@ using namespace SaudFeel;
 
 static void Blows()
 {
-    std::printf("BLOWS  (applyHit, saud-fighter/index.html:3362-3440)\n");
+    std::printf("BLOWS  (applyHit, saud-fighter/index.html:3507-3601)\n");
 
     // Clean hits, player landing them.
     FBlowFeel L = ForBlow(false, false, false, false, false, true);
     FBlowFeel H = ForBlow(true, false, false, false, false, true);
-    Check(Near(L.HitStop, 0.04f) && Near(H.HitStop, 0.075f), "hitstop 0.04 / 0.075");
-    Check(Near(L.ShakePx, 7.f) && Near(H.ShakePx, 13.f), "shake 7 / 13");
+    Check(Near(L.HitStop, 0.065f) && Near(H.HitStop, 0.12f), "hitstop 0.065 / 0.12");
+    Check(Near(L.ShakePx, 9.f) && Near(H.ShakePx, 17.f), "shake 9 / 17");
     Check(Near(L.Punch, 0.45f) && Near(H.Punch, 1.f), "punch-in 0.45 / 1");
     Check(Near(L.Flash, 0.09f) && Near(H.Flash, 0.09f), "flash 0.09 s either way");
     Check(Near(L.Buzz, 0.010f) && Near(H.Buzz, 0.020f), "landing buzz 10 / 20 ms");
@@ -54,12 +54,12 @@ static void Blows()
     // Nobody the player is: no buzz.
     FBlowFeel N = ForBlow(true, false, false, false, false, false);
     Check(N.Buzz == 0.f && N.BuzzStrength == 0.f, "no buzz when the player is not in it");
-    Check(Near(N.HitStop, 0.075f), "...but the blow still freezes");
+    Check(Near(N.HitStop, 0.12f), "...but the blow still freezes");
 
-    // Knockdown lifts the shake to 16 and never lowers it.
+    // Knockdown lifts the shake to 22 and never lowers it.
     FBlowFeel K = ForBlow(false, false, false, true, false, true);
-    Check(Near(K.ShakePx, 16.f), "knockdown shake 16");
-    Check(Near(K.HitStop, 0.04f), "knockdown keeps the blow's own hitstop");
+    Check(Near(K.ShakePx, 22.f), "knockdown shake 22");
+    Check(Near(K.HitStop, 0.065f), "knockdown keeps the blow's own hitstop");
 
     // Blocked: a shake of 5, nothing else.
     FBlowFeel B = ForBlow(true, true, false, false, true, false);
@@ -68,8 +68,8 @@ static void Blows()
 
     // Parried: wins over blocked and over heavy.
     FBlowFeel P = ForBlow(true, true, true, true, true, true);
-    Check(Near(P.HitStop, 0.09f) && Near(P.ShakePx, 12.f) && Near(P.Buzz, 0.03f),
-          "parry: hitstop 0.09, shake 12, buzz 30 ms");
+    Check(Near(P.HitStop, 0.14f) && Near(P.ShakePx, 15.f) && Near(P.Buzz, 0.03f),
+          "parry: hitstop 0.14, shake 15, buzz 30 ms");
     Check(P.Punch == 0.f && P.Flash == 0.f, "parry: no punch-in, no flash on the parrier");
 }
 
@@ -91,25 +91,27 @@ static void State()
     Check(!S.Frozen(), "starts unfrozen");
     S.Add(ForBlow(true, false, false, false, false, true));
     S.Add(ForBlow(false, false, false, false, false, true));
-    Check(Near(S.HitStop, 0.075f) && Near(S.ShakePx, 13.f) && Near(S.Punch, 1.f),
+    Check(Near(S.HitStop, 0.12f) && Near(S.ShakePx, 17.f) && Near(S.Punch, 1.f),
           "a jab after a heavy never cuts the heavy short");
     Check(S.Frozen(), "frozen after a clean hit");
 
-    // 0.075 s of freeze in 60 Hz real frames: frozen for 4 frames, not 5.
+    // 0.12 s of freeze in 60 Hz real frames: 7.2 of them, so it ends on the
+    // eighth.
     int Frames = 0;
     while (S.Frozen() && Frames < 100) { S.Tick(1.f / 60.f); ++Frames; }
-    Check(Frames == 5, "heavy hitstop ends on the fifth 60 Hz frame");
+    Check(Frames == 8, "heavy hitstop ends on the eighth 60 Hz frame");
 
-    // The shake fades at 46 px/s: 13 px is gone in 0.283 s.
-    FState T; T.Add(ForBlow(true, false, false, false, false, true));
-    T.Tick(0.28f);
-    Check(T.ShakePx > 0.f && T.ShakePx < 0.2f, "13 px of shake is nearly gone at 0.28 s");
-    T.Tick(0.01f);
-    Check(T.ShakePx == 0.f, "...and gone at 0.29 s, never negative");
     // The punch fades at 3.4/s: 1 is gone in 0.294 s.
+    FState T; T.Add(ForBlow(true, false, false, false, false, true));
+    T.Tick(0.29f);
     Check(T.Punch > 0.f, "a full punch-in is still there at 0.29 s");
     T.Tick(0.01f);
     Check(T.Punch == 0.f, "...and has run out by 0.30 s");
+    // The shake fades at 46 px/s: 17 px is gone in 0.370 s.
+    T.Tick(0.06f);
+    Check(T.ShakePx > 0.f && T.ShakePx < 0.5f, "17 px of shake is nearly gone at 0.36 s");
+    T.Tick(0.02f);
+    Check(T.ShakePx == 0.f, "...and gone at 0.38 s, never negative");
 
     FState Z; Z.Tick(1.f);
     Check(Z.HitStop == 0.f && Z.ShakePx == 0.f && Z.Punch == 0.f, "idle state stays at zero");
@@ -118,9 +120,9 @@ static void State()
 static void Camera()
 {
     std::printf("CAMERA  (the browser's share of the picture)\n");
-    // 13 px of 720 is 1.8 % of the frame: at a 60 degree vertical FOV that
-    // is 1.083 degrees.
-    Check(Near(ShakeDegrees(13.f, 60.f), 13.f / 720.f * 60.f), "13 px at 60 deg");
+    // 17 px of 720 is 2.4 % of the frame: at a 60 degree vertical FOV that
+    // is 1.417 degrees.
+    Check(Near(ShakeDegrees(17.f, 60.f), 17.f / 720.f * 60.f), "17 px at 60 deg");
     Check(Near(ShakeDegrees(720.f, 47.f), 47.f), "the whole canvas is the whole FOV");
     Check(ShakeDegrees(0.f, 90.f) == 0.f, "no shake, no degrees");
 

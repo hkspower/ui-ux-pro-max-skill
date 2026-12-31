@@ -480,11 +480,17 @@ DRESS = dict(every_m=265.0 * PX / 100.0 / 0.70, jitter=0.30, fire_clear_m=2.5, g
              kinds=(("crate", 0.35), ("crate_broken", 0.30), ("barrel", 0.35)), per_100m=(8.0, 14.0))
 # the water: a lobed edge (waves and a little jitter on `body`, never inside
 # `inlet` or past 1 + wobble), thinning away over its outer rings (radius,
-# wetness), and `film` of it over the flagstones, so their joints show through
+# wetness), and `film` of it over the flagstones, so their joints show through.
+# Only the middle is open water: across `turn` (wetness) it goes from wet
+# stone -- darker, rough (`damp_rough`), hardly reflecting (`damp_spec`) -- to
+# the mirror (`spec`); spec levels are Blender's Specular IOR Level. With the
+# mirror run out to the edge the sky in it cut a hard blue shape into the
+# street that read as a hole (2026-12-31, "fix 2").
 PUDDLE = dict(near_fire_m=(2.0, 6.0), every_m=22.0, r_cm=(40.0, 110.0), aspect=(0.5, 1.0), z_cm=0.3,
-              wobble=0.10, sides=48, darker=0.55, gloss=0.10, film=0.72,
+              wobble=0.10, sides=48, darker=0.55, gloss=0.10, film=0.76,
               body=0.80, lobes=((1, 0.06), (2, 0.15), (4, 0.10), (7, 0.04)), jitter=0.010, inlet=0.55,
-              rings=((0.62, 1.0), (0.84, 0.8), (1.0, 0.0)))
+              rings=((0.36, 1.0), (0.88, 0.40), (1.0, 0.0)),
+              turn=(0.55, 0.95), damp_rough=0.60, damp_spec=0.12, spec=0.28)
 TATTER = dict(strips=7, cut=(0.0, 0.38), slit=0.01, tip=0.04)
 AWNING = dict(out=1.10, drop=0.35, tongues=9, tongue=(0.0, 0.30), tip=0.03, share=0.40, below_top=0.10,
               min_clear_cm=220.0, variant_h=380.0, clear_street_cm=30.0)
@@ -2680,6 +2686,20 @@ class Souq:
         m = nt.nodes.new("ShaderNodeMath"); m.operation = "MULTIPLY"; m.inputs[1].default_value = PUDDLE["film"]
         nt.links.new(attr.outputs["Alpha"], m.inputs[0]); nt.links.new(m.outputs[0], bsdf.inputs["Alpha"])
         bsdf.inputs["IOR"].default_value = 1.33          # water, not glass
+        # wet stone at the rim, open water in the middle (PUDDLE turn)
+        water = nt.nodes.new("ShaderNodeMapRange"); water.interpolation_type = "SMOOTHSTEP"
+        water.inputs["From Min"].default_value, water.inputs["From Max"].default_value = PUDDLE["turn"]
+        nt.links.new(attr.outputs["Alpha"], water.inputs["Value"])
+        rough = nt.nodes.new("ShaderNodeMix"); rough.name = "DampRough"; rough.data_type = "FLOAT"
+        pins = {i.identifier: i for i in rough.inputs}
+        pins["A_Float"].default_value = PUDDLE["damp_rough"]
+        nt.links.new(bsdf.inputs["Roughness"].links[0].from_socket, pins["B_Float"])
+        nt.links.new(water.outputs["Result"], pins["Factor_Float"])
+        nt.links.new(next(o for o in rough.outputs if o.identifier == "Result_Float"), bsdf.inputs["Roughness"])
+        spec = nt.nodes.new("ShaderNodeMapRange")
+        spec.inputs["To Min"].default_value, spec.inputs["To Max"].default_value = PUDDLE["damp_spec"], PUDDLE["spec"]
+        nt.links.new(water.outputs["Result"], spec.inputs["Value"])
+        nt.links.new(spec.outputs["Result"], bsdf.inputs["Specular IOR Level"])
 
     def build_kinds(self):
         P = self.P
@@ -2749,6 +2769,25 @@ class Souq:
             nt.links.new(src, bsdf.inputs["Base Color"]); nt.nodes.remove(mix)
         return undo
 
+    def _straight_roughness(self):
+        """For the exports: the FBX and glTF keep a map only when it is wired
+        straight in, so the water's roughness goes back to its texture while
+        they are written (Unreal's M_Puddle makes the damp rim itself).
+        Returns the undo."""
+        mat = self.mats.get("M_Souq_Puddle")
+        nt = mat.node_tree if mat else None
+        mix = nt.nodes.get("DampRough") if nt else None
+        if mix is None:
+            return lambda: None
+        bsdf = nt.nodes["Principled BSDF"]
+        tex = next(i for i in mix.inputs if i.identifier == "B_Float").links[0].from_socket
+        out = next(o for o in mix.outputs if o.identifier == "Result_Float")
+        nt.links.new(tex, bsdf.inputs["Roughness"])
+
+        def undo():
+            nt.links.new(out, bsdf.inputs["Roughness"])
+        return undo
+
     def export_kind(self, name):
         """One kind's FBX, at the origin. Returns its path."""
         bpy = self.bpy
@@ -2773,6 +2812,7 @@ class Souq:
     def export(self):
         bpy = self.bpy
         written = {}
+        rewire = self._straight_roughness()
         for name in self.kinds:
             written[name] = os.path.getsize(self.export_kind(name))
         # one of them read back: the minaret comes in at its own height
@@ -2796,6 +2836,7 @@ class Souq:
         bpy.ops.export_scene.gltf(filepath=gltf, export_format="GLTF_SEPARATE", use_selection=True, export_yup=True,
                                   export_apply=False, export_keep_originals=True)
         unwire()
+        rewire()
         written["SouqAlDawar.gltf"] = os.path.getsize(gltf)
         # the manifest
         rows = instances(self.P)

@@ -1,14 +1,14 @@
 Name,Sound,Bus,Volume,PitchMin,PitchMax,bSpatial,Cooldown,Lead,MusicDip,Description
 Whoosh_Light,/Game/Audio/Combat/S_Whoosh_Light.S_Whoosh_Light,Effects,0.67,0.94,1.08,True,0.03,0.050,0.0,"Air moved by a jab or cross. Short, dry, no tail. The sound of missing."
 Whoosh_Heavy,/Game/Audio/Combat/S_Whoosh_Heavy.S_Whoosh_Heavy,Effects,0.49,0.90,1.04,True,0.05,0.100,0.0,"A hook, kick or knee cutting air. Lower and longer than the light one; the wind-up should be audible."
-Hit_Light,/Game/Audio/Combat/S_Hit_Light.S_Hit_Light,Effects,1.32,0.95,1.07,True,0.04,0.048,0.0,"Fist on body, jab or cross. A slap with weight behind it, not a movie punch. Dry."
-Hit_Heavy,/Game/Audio/Combat/S_Hit_Heavy.S_Hit_Heavy,Effects,1.33,0.92,1.03,True,0.06,0.052,3.0,"Hook, kick or knee landing. Deep, with a crack on top. This is the one the player waits for."
-Hit_Knockdown,/Game/Audio/Combat/S_Hit_Knockdown.S_Hit_Knockdown,Effects,1.19,0.94,1.02,True,0.10,0.056,5.0,The blow that puts someone down. Heavier than Hit_Heavy and followed by the body hitting the ground.
+Hit_Light,/Game/Audio/Combat/S_Hit_Light.S_Hit_Light,Effects,1.33,0.95,1.07,True,0.04,0.008,0.0,"Fist on body, jab or cross. A slap with weight behind it, not a movie punch. Dry."
+Hit_Heavy,/Game/Audio/Combat/S_Hit_Heavy.S_Hit_Heavy,Effects,1.33,0.92,1.03,True,0.06,0.008,3.0,"Hook, kick or knee landing. Deep, with a crack on top. This is the one the player waits for."
+Hit_Knockdown,/Game/Audio/Combat/S_Hit_Knockdown.S_Hit_Knockdown,Effects,1.185,0.94,1.02,True,0.10,0.021,5.0,The blow that puts someone down. Heavier than Hit_Heavy and followed by the body hitting the ground.
 Block,/Game/Audio/Combat/S_Block.S_Block,Effects,1.41,0.96,1.05,True,0.05,0.010,0.0,"A strike caught on the forearms. Dull thud, muffled, no crack."
 Parry,/Game/Audio/Combat/S_Parry.S_Parry,Effects,1.10,1.00,1.00,True,0.15,0.007,0.0,"The perfect guard. Sharp and bright with a short ring -- it has to be unmistakable from Block, because it is the reward."
 Rage,/Game/Audio/Combat/S_Rage.S_Rage,Effects,0.51,1.00,1.00,False,0.50,0.150,8.0,"The finisher going off. Big, low, room-filling; the one sound allowed to be cinematic."
 Hawk_Ignite,/Game/Audio/Combat/S_Hawk_Ignite.S_Hawk_Ignite,Effects,0.73,0.97,1.03,True,0.20,0.060,0.0,HAWK FIST lighting up: a whump of flame catching on a fist.
-Hawk_Hit,/Game/Audio/Combat/S_Hawk_Hit.S_Hawk_Hit,Effects,1.00,0.95,1.05,True,0.06,0.095,4.0,A flaming punch landing. Hit_Heavy with a burst of fire over it.
+Hawk_Hit,/Game/Audio/Combat/S_Hawk_Hit.S_Hawk_Hit,Effects,0.99,0.95,1.05,True,0.06,0.044,4.0,A flaming punch landing. Hit_Heavy with a burst of fire over it.
 KO,/Game/Audio/Combat/S_KO.S_KO,Effects,1.41,0.96,1.02,True,0.20,0.081,6.0,"A fighter going down for good. Body on ground, then nothing. Not a crowd sound."
 Boss_Enrage,/Game/Audio/Combat/S_Boss_Enrage.S_Boss_Enrage,Effects,0.71,1.00,1.00,False,1.00,0.187,0.0,"A boss crossing into phase two. A roar, or a breath drawn -- it should make the player step back."
 Dash,/Game/Audio/Movement/S_Dash.S_Dash,Effects,0.42,0.95,1.08,True,0.10,0.074,0.0,A dodge dash. Feet scraping and a short rush of cloth.

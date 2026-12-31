@@ -1015,7 +1015,7 @@ def union_remesh(parts, voxel, name):
     return A.union_remesh(parts, voxel, name)
 
 def build(voxel_scale=1.0, face_scale=None, hair_style="quiff", arm_scale=1.0, gloves=False,
-          physique=None, mass=None, noses=None, ears=None, holds=None, glove_scale=1.0):
+          physique=None, mass=None, noses=None, ears=None, holds=None, glove_scale=1.0, mouth=None):
     """voxel_scale > 1 is a coarse, quick body for checking the stages after
     this one. `face_scale`, `hair_style` and `arm_scale` are one man's
     differences from another on the same skull and limbs -- see
@@ -1107,7 +1107,7 @@ def build(voxel_scale=1.0, face_scale=None, hair_style="quiff", arm_scale=1.0, g
     from . import sculpt
     subdivide_eyes(body)
     scale, shift = sculpt.with_nose(face_scale, noses)
-    peak, moved = sculpt.sculpt_face(body, A.head_surface_y, scale=scale, shift=shift)
+    peak, moved = sculpt.sculpt_face(body, A.head_surface_y, scale=scale, shift=shift, mouth=mouth)
     A.smooth(body, 0.3, 1)
     sculpt.drape_eyes(body, A.head_surface_y)
     relaxed = relax_eyes(body)

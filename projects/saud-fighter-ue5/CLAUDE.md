@@ -7441,3 +7441,185 @@ still exposed at 0.55.
 
 **Not verified:** Blender previews. No engine has set `ColorOffsetShadows`
 from these scripts or drawn the fog.
+
+## The four faults from the visual check -- 2026-12-31
+
+Asked as "fix 1", then "and 2 to 4": the four faults a check of the saved
+pictures had named.
+
+**1. Black slits down the thug's vest.** The faces along the vest's seam take
+their texture from just past the image's edge (u = 1.01 and -0.005), where
+nothing had been baked. The build fills those texels (`finish.pad_wraps`), but
+the thug was built before it did; that fill was run on his two vest maps. Only
+empty texels changed. No code change.
+
+**2. A souq puddle read as a blue hole.** The mirror ran out to its edge, so
+the sky in it cut a hard blue shape into the street. Only the middle is open
+water now; toward the rim it is wet stone, darker, rough and hardly reflecting
+(`build_souq.PUDDLE`: `turn`, `damp_rough`, `damp_spec`, `spec`, new `rings`).
+The sky still shows in the middle. The FBX and glTF keep the roughness map
+wired straight (`_straight_roughness`); Unreal's `M_Puddle` makes the damp rim
+itself (`Tools/look/surfaces.py`).
+
+**3. Lines on ZAYOS's face, and brow scars like stuck-on strips.**
+- The brow scar (AL-WAHSH and ZAYOS) was a straight ridge 0.8 mm proud. A
+  stroke with `healed` is flat and ragged, wanders, and ends in fine points
+  (`face.healed_scar`).
+- ZAYOS's nose scar ran from eye to eye; it is 14 mm long now, on the bridge.
+- The line under his nose had two causes. The lip gloss was a box round the
+  mouth whose top edge showed (`finish.repaint_head` takes the painted lips
+  now), and the sculpted mouth groove, a straight furrow, ran past the upper
+  lip (`pipeline.MOUTH`, `sculpt.groove_fade`). His mouth corners come out a
+  little blunter.
+
+Both bosses' head maps were patched where the paint changed, and 118 vertices
+of ZAYOS's model and rig were moved, at most 3 mm. Neither was rebuilt. The
+FBX differs from the last one in nothing else.
+
+**4. Skin in slivers at Saud's ankle.** Shoe or skin was chosen face by face
+before the decimation, and the large faces it left made the edge a zig-zag
+5 cm tall. Every skin face reaching below 12.1 cm goes to the shoe whole now
+(`garments.shoe_collar`; the trousers' hem is at 11.6 cm, so what stands above
+it is under the cuff). Applied to his model, rig and shoe maps without
+rebuilding him. Skin showed in all 32 test views before and in none after.
+
+**Pictures:** `souq-fight.png`, `souq-fight-anime.png`, `souq-street.png`,
+`souq-overview.png` and `anime-bosses.png` are re-rendered. The fight scene was
+rebuilt, so it carries the current rigs.
+
+**Checked:** face 17 of 17 sabotages caught, eyes 15 of 15, noses 12 of 12,
+standing 5 of 5; the rest-pose rules hold on Saud, the thug, the brawler,
+AL-WAHSH and ZAYOS; the souq's plan check passes.
+
+**The same in the committed code, so not from this, and not changed:**
+`--check` stops on AL-SAQR, whose export has no Shoe part; `--eye-check` and
+`--face-check` stop under NumPy 2.4 or later (`sculpt.check_eye_shape` calls
+float() on a one-element array), so they were run with 2.3; `--grim-check`
+catches 116 of 117, and six kit colours miss (the brawler's top and band,
+AL-SAQR's top, AL-WAHSH's top and band, ZAYOS's band); the souq's `--bite` is
+58 of 71 and `--bite-meshes` 7 of 8; `surfaces.py` misses AL-SAQR's three sets.
+
+**Seen, not changed:** the thug, the brawler, AL-WAHSH and ZAYOS have the same
+ankle zig-zag Saud had; the thug's other maps and the brawler's, AL-WAHSH's and
+ZAYOS's have unfilled texels past the edge like the vest's; the other men keep
+the box of lip gloss and the long mouth furrow until rebuilt; AL-WAHSH's scalp
+and chin scars are still straight strips, with a ragged patch under his chin
+and a band of stubble up his temple; other saved pictures (`anime-men.png`
+among them) still show the old faults.
+
+**Not verified:** Blender previews. No engine has imported the models or maps
+or built `M_Puddle`.
+
+## Hits, harder -- 2026-12-31
+
+Asked as "improve hits", settled as all four: the hit effects, the man being
+hit, the punches and kicks, and the freeze, shake and sound. This build; the
+freeze and shake numbers are the browser's, so it changes too.
+
+**Effects** (`Tools/look/real_fx.py`). A light hit barely showed, a pale puff
+washed out the face of the man hit, and HAWK FIST's fire hid him.
+- A blow lands with thin spikes of light out of the contact, gone in about a
+  tenth of a second (light, heavy, super, and off a guard), and a small ring
+  snaps out of a light hit, a heavy one and a guard.
+- The flash is smaller and hotter, and lights less of what is near.
+- The dust of a light and a heavy hit is about 40 % thinner, and only 6 % of
+  any dust shows over a man.
+- The fire is narrower, thinner over the man it is on, and soft at his outline.
+
+**The man hit** (`motion_hits.REACT`). The five directional reactions, which
+every named punch and kick plays, go further: the head travels about 45 %
+more (Saud, a straight punch, 19 -> 27 cm; the head turns 46 -> 64 degrees)
+and the hips drop about twice as far. ZAYOS still gives less than Saud from
+the same blow, in the same proportion as before. A blow to the head knocks
+the guard open (`REEL`) instead of dropping the fists to the waist, and a
+check fails a hand that falls below the ribs (bite `arms_drop`). `Hit_Light`
+and `Hit_Heavy`, which no named blow plays, are unchanged.
+
+**Punches and kicks** (`build_motion.FEEL`, `WHIP`, `ROUND_KICK`,
+`ROUND_FINISH`, `SPIN_WIND`). More wind-up and load, more of the body through
+the blow, the arc carried further, a sharper snap into contact; the finisher
+turns 26 degrees the other way first (16). The startup, the contact frame and
+the length of every strike are as they were. Saud, measured: cross wind-up
+7 -> 14 degrees, drive 7 -> 16; hook wind-up 15 -> 26, through 3 -> 8 cm; kick
+wind-up 5 -> 10, through 15 -> 40 cm. 112 clips changed, and one distance in
+`DT_Pairs.csv`; the four motion contact sheets are redrawn.
+Measured with the shoe, shin and fist surfaces against the thug, pushed back
+as the game pushes him: at the contact frame nothing changed (the kick 6.5 cm
+inside him, the knee 6.7); after it the kick's 3.5, 2.4 and 2.3 cm are now
+0.5, 0 and 0, and the cross is clear. The knee is up to 1.2 cm deeper after
+contact (4.8 against 3.6) because he folds further over it now; set against
+the old reaction it is as before to within 2 mm.
+
+**Freeze and shake** (`SaudFeel.h`; `applyHit()` in the browser, `sw.js`
+v33). Freeze: light 0.040 -> 0.065 s, heavy 0.075 -> 0.12, parry 0.09 ->
+0.14. Shake: light 7 -> 9 px, heavy 13 -> 17, knockdown 16 -> 22, parry 12
+-> 15. Block, punch-in, flash and buzz are unchanged. The anime look's mark
+(not the look in use) holds three film frames, not two, to cover the longer
+freeze.
+
+**Sound** (`Tools/audio/master.py`, `SaudMix.h`). The light hit was heard
+42 ms into its file, the heavy 24 and the knockdown 28 -- after the fist had
+landed -- and they had little crack. All three start at the contact now, and
+they and HAWK FIST's hit have a short crack laid on (new rules `late`,
+`snap`). The music dips in 15 ms (40). `DT_Sounds.csv`'s Lead and Volume
+follow.
+
+**Checked:** the harness passes; `build_motion.py --check`, 292 clips, and the
+reaction and strike sabotage cases; `real_fx.py`, its HLSL against the mirror
+(18 pictures), 76 of 76 sabotages; `anime_look.py`; `master.py --check` (39 on
+the plan) and 12 of 12; `mix.py` and 11 of 11; `export.mjs --check`; the
+browser game loaded headless and hits landed with the new numbers.
+
+**Not verified:** Blender previews. Nothing has been compiled or played in
+Unreal, and nobody has heard the sounds.
+
+## The pink kept off the man hit -- 2026-12-31
+
+Asked as "fix pink hit". The pink was the cerise light trail behind Saud's
+heavy blows (`SaudAnime`'s trail, drawn by `real_fx.py`, step 8e). It was
+held back over Saud (`TRAIL_ON_HIM`) but not over the man he hit, so it lay
+across that man's face and body. Over any man but Saud it is not drawn now
+(`TRAIL_ON_MAN` 0, a five-tap read of custom depth, as the dust uses), so it
+reads as passing behind him. On the preview's frames the trail added up to
+205 of 255 to the man hit (the kick), 183 (the super) and 58 (the hook); 0
+now. Unchanged: a burning punch's fire trail, and the finisher's rage (its
+pink aura round Saud, and the pink share of its sparks).
+
+**Checked:** `real_fx.py`, with a new rule (`trail_on_men`); its HLSL against
+the mirror (18 pictures, worst 3.3e-05), which fails when the shader's new
+mask is switched off; 77 of 77 sabotages; `anime_look.py`.
+
+**Not verified:** Blender previews. The material has not been built in Unreal.
+
+## The fire, redrawn -- 2026-12-31
+
+Asked as "fix fire vsf" (the fire effects). Looked at first, on frames of HAWK
+FIST's jab and hook and the finisher's kick. The flame on the fist was a white
+candle: screened over a bright sky, every lit pixel of it went near white (all
+three channels over 0.85). Where a burning punch landed, the burst was a smooth
+orange mass with a pale rim round the man hit (up to 38 of 255) and its noise
+marbled across his face; the finisher's was a pink ball of the same kind; and
+the fire trail behind the punch was a pale orange smudge.
+
+All in `Tools/look/real_fx.py`, steps 8 and 8e, the HLSL and its mirror:
+- **The flame** is laid over, not screened, so it keeps red and orange on any
+  sky (none of it near white now): deep red at the tips to yellow at the root
+  (`FIRE_*`), its tongues wandering (`FLAME_SWAY`), 12 % of it over Saud
+  himself (`FLAME_ON_SAUD`). A pixel on the edge of what stands in front of it
+  takes part of it (`FLAME_EDGE`), or the sky in that pixel shows as a fringe.
+- **The burst** is tongues running out from the contact with holes between
+  them, deep red at their edges, a churning yellow heart, eaten away as it ages,
+  reaching a little farther than before (`BURN_AHEAD`, `_SIDE`, `_BACK`). On
+  the man hit there is only its warm light, and no rim round him (the cut stops
+  at his own pixels).
+- **The finisher's** is the same burst in his rage's colours, with a deep rose
+  edge (`BLAST_DEEP`): still pink.
+- **The trail** is licks of fire drawn out along the path, red to orange,
+  waving toward the tail, and gone where it has drawn back.
+
+**Checked:** `real_fx.py` with eight new rules, each broken once
+(`white_flame`, `flame_on_arm`, `pale_fringe`, `stiff_flame`, `no_holes`,
+`halo_man`, `smudge_fire`, `scratch_fire`), 85 of 85 sabotages; its HLSL
+against the mirror (18 pictures, worst 3.3e-05); `anime_look.py`.
+
+**Not verified:** Blender previews. The material has not been built in Unreal.

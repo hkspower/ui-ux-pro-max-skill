@@ -232,7 +232,7 @@ namespace SaudAnime
 	    stands for the whole of it -- shrinking to nothing at MarkSpark, and
 	    drops flung out of it and falling -- the System's cerise, blood
 	    before -- gone at MarkSeconds. Heavy clean hits and knockdowns only. */
-	constexpr float MarkHold = 2.f * Frame;
+	constexpr float MarkHold = 3.f * Frame;
 	constexpr float MarkSpark = 4.f * Frame;
 	constexpr float MarkSeconds = 6.f * Frame;
 
