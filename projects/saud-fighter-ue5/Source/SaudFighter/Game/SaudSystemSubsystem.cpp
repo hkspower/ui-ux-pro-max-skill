@@ -1,6 +1,7 @@
 #include "Game/SaudSystemSubsystem.h"
 
 #include "Combat/SaudMenu.h"
+#include "Game/SaudAudioSubsystem.h"
 #include "Game/SaudConfigSubsystem.h"
 #include "Game/SaudGameInstance.h"
 #include "Game/SaudLookSubsystem.h"
@@ -552,6 +553,17 @@ void USaudSystemSubsystem::Advance(float RealSeconds, float WorldSeconds, UWorld
 	Clock.Real = RealSeconds;
 	Clock.World = WorldSeconds;
 	System.Tick(Clock);
+	// LEVEL UP is heard as its window opens.
+	for (int32 i = 0; World && i < System.NumOpened; ++i)
+	{
+		if (System.Opened[i] == EKind::LevelUp)
+		{
+			if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(World))
+			{
+				Audio->PlayUI(TEXT("Level_Up"));
+			}
+		}
+	}
 	USaudLookSubsystem* Look = World ? USaudLookSubsystem::Get(World) : nullptr;
 	if (!Look)
 	{

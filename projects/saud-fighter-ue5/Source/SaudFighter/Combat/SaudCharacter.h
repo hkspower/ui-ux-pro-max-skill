@@ -116,6 +116,10 @@ public:
 	/** What he arrived with, from another level. */
 	void SetRepairKits(int32 Count);
 
+	/** Times a strike or a dash was refused for want of stamina; the HUD
+	    flashes his stamina each time it rises. */
+	int32 GetStaminaDenials() const { return StaminaDenials; }
+
 	// ----------------------------------------------------------------- input
 	/*
 	 * Since 2026-09-30 these are filled at SetupPlayerInputComponent from
@@ -198,6 +202,7 @@ public:
 protected:
 	virtual void OnHitLanded(AFighterBase* Victim, const FHitResultData& Hit) override;
 	virtual void OnAttackStarted(const FAttackDef& Attack) override;
+	virtual void OnStaminaRefused() override;
 	virtual void GatherTargets(TArray<AFighterBase*>& OutTargets) const override;
 
 	/** Strikes hit fighters first, then any sealed route standing in reach. */
@@ -216,8 +221,9 @@ protected:
 
 	/** The dodge dash: the stick past 0.35 and 14 stamina, else nothing
 	    (false). Block tapped while moving and the Dash button both come
-	    here. */
-	bool TryDash();
+	    here; bSayNo, the Dash button's, says when stamina was the reason
+	    (Block has its guard to show instead). */
+	bool TryDash(bool bSayNo = false);
 
 	/** Turns toward the nearest living enemy, by flat distance, before
 	    committing to a strike. */
@@ -280,4 +286,8 @@ private:
 	SaudFire::FState Fire;
 	bool bAttackBurning = false;
 	bool bHawkSpent = false;
+	/** Lit last frame: 0 or 1, -1 before the first (SaudFire::Ignites). */
+	int32 HawkWas = -1;
+
+	int32 StaminaDenials = 0;
 };

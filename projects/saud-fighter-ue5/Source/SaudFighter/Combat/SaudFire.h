@@ -163,6 +163,14 @@ namespace SaudFire
 		return Lit01 * (bSwingingPunch ? HeatSwinging : HeatIdle);
 	}
 
+	/** The fist catching, for its sound: lit now and not the frame before.
+	    Was is 0 or 1, -1 before the first frame, so a man who walks in
+	    already lit makes no noise about it. */
+	inline bool Ignites(int Was, bool bLit)
+	{
+		return Was == 0 && bLit;
+	}
+
 	/** Which fist the flame is on: the lead (left) fist while he stands,
 	    guards or moves -- the browser draws it on the lead hand -- and the
 	    fist a punch is thrown with while he throws it, since the punch is

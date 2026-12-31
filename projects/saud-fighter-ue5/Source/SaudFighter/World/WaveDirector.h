@@ -148,6 +148,8 @@ private:
 	int32 WaveIndex = 0;
 	int32 SurvivalWave = 1;
 	bool bArenaLocked = false;
+	/** The last man's slow motion, once a wave. */
+	bool bLastManSlowed = false;
 	bool bFinished = false;
 	/** The wave fighting now is a boss's, playing his theme: the stage loop
 	    comes back when it is cleared. */

@@ -7690,3 +7690,29 @@ Asked after the story review ("review story line game", then "yes").
 AL-WAHSH waves through the door, the ending's buttons, no page errors); the
 Unreal harness, with three new sabotages caught. **Not verified:** nothing was
 compiled or played in Unreal.
+
+## Feedback: the refused press, the sounds, the warning, the last man -- 2026-12-31
+
+Asked as "use unity to improve feedback". Unity is frozen for this game, so he
+was asked, and chose the Unreal game and all four:
+
+- **A refused press.** A punch, kick or dash with too little stamina did
+  nothing at all. Saud now counts the refusal (`OnStaminaRefused`), the HUD
+  swells his stamina line in danger's colour for 0.4 s, and `UI_Denied` plays.
+  The dash Block takes while moving stays quiet: his guard goes up instead.
+- **Sounds that were made and never played:** `Level_Up` as the LEVEL UP
+  window opens, `Pickup_Health` on picking up and on using a repair kit,
+  `Hawk_Ignite` as HAWK FIST catches (not on arriving already lit).
+- **A warning.** The browser's charge circle round a man winding up a HEAVY
+  strike (Hook, Kick, Knee), bosses too, sized with the man
+  (`SaudHud::WarnRadiusCm`). It shows for the startup only, 0.13-0.16 s; the
+  wind-ups are not slowed. The Souq Thug and the Snatcher throw only jabs
+  and crosses, so they never show it.
+- **The last man.** 0.55 s at 0.34 speed, the browser's numbers, after the
+  killing blow's freeze. The browser starts it once he has fallen; here he
+  stays "alive" until then, so it starts on the blow.
+
+**Checked:** the harness (new tests in anime, feel and fire; 11 sabotages, all
+caught), strict warnings on the three engine-free headers, `export --check`.
+**Not verified:** nothing was compiled or played in Unreal; the engine side
+(HUD, character, wave director, feel and System subsystems) is read-reviewed.

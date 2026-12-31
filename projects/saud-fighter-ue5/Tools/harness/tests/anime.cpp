@@ -925,8 +925,10 @@ static void Hud()
         S.bRageReady = false;   // five cells are more shapes than the one bar they close into
         S.NumStreet = MaxStreetBars;
         for (int i = 0; i < MaxStreetBars; ++i) S.Street[i] = {400.f + 250.f * static_cast<float>(i), 900.f, 0.4f, 0.8f};
+        S.NumWarn = MaxWarnRings;
+        for (int i = 0; i < MaxWarnRings; ++i) S.Warn[i] = {400.f + 700.f * static_cast<float>(i), 1200.f, 200.f};
         Build(P, S, List);
-        std::printf("  worst case: %d triangles (%d without the street bars), capacity %d\n",
+        std::printf("  worst case: %d triangles (%d without the street bars and rings), capacity %d\n",
                     List.NumTris, Worst99, MaxTris);
         Check(!List.bOverflow && List.NumTris * 4 <= MaxTris * 3, "the worst case fits the draw list with room to spare");
     }
@@ -971,6 +973,98 @@ static void Hud()
         }
         Check(None, "no kit carried draws nothing");
         Check(Drawn && Inside && Read, "carried kits show a cross and their count inside STATUS's heading, legible");
+    }
+
+    // a press refused for want of stamina: the stamina line swells and turns
+    // danger's colour, holds, and is itself again by DeniedSeconds -- never
+    // into the health above it or the rage below
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = Lay(P);
+        FBox Box;
+        FRgba Col;
+        auto LineAt = [&](float Since) {
+            FHudState S;
+            S.Stamina = 0.05f;
+            S.SinceDenied = Since;
+            Build(P, S, List);
+            Box = FBox();
+            Col = Colour::Health;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const FHudTri& T = List.Tris[t];
+                const float CX = (T.V[0].P.X + T.V[1].P.X + T.V[2].P.X) / 3.f, CY = (T.V[0].P.Y + T.V[1].P.Y + T.V[2].P.Y) / 3.f;
+                if (T.Part != EHudPart::Trough || CX < L.Stamina.X || CX > L.Stamina.X + L.Stamina.W
+                    || std::fabs(CY - (L.Stamina.Y + 0.5f * L.Stamina.H)) > L.Stamina.H) continue;
+                for (const FHudVert& V : T.V) Add(Box, V.P);
+                Col = T.V[0].C;
+            }
+        };
+        LineAt(1000.f);
+        const float Rest = Box.Y1 - Box.Y0;
+        const bool bQuiet = Box.Any && SameRgbLoose(Col, Colour::Trough) && Near(Rest, L.Stamina.H, 0.1f);
+        LineAt(0.f);
+        const float Full = Box.Y1 - Box.Y0;
+        const bool bBurns = SameRgbLoose(Col, Colour::Danger) && Full > Rest + 2.f * P.Px(DeniedSwell) - 0.1f;
+        const bool bClear = Box.Y0 > L.Health.Y + L.Health.H && Box.Y1 < L.Rage[0].Y;
+        LineAt(0.9f * DeniedHold);
+        const bool bHolds = SameRgbLoose(Col, Colour::Danger) && Near(Box.Y1 - Box.Y0, Full, 0.01f);
+        LineAt(0.5f * (DeniedHold + DeniedSeconds));
+        const bool bFades = !SameRgbLoose(Col, Colour::Danger) && !SameRgbLoose(Col, Colour::Trough)
+                            && Box.Y1 - Box.Y0 > Rest + 0.5f && Box.Y1 - Box.Y0 < Full - 0.5f;
+        LineAt(DeniedSeconds);
+        const bool bSettles = SameRgbLoose(Col, Colour::Trough) && Near(Box.Y1 - Box.Y0, Rest, 0.01f);
+        Check(bQuiet && bSettles, "the stamina line is its own thin self unless a press was just refused");
+        Check(bBurns && bHolds && bFades, "a refused press burns the stamina line: swollen and in danger's colour, then fading");
+        Check(bClear, "the swollen stamina line stays clear of the health above and the rage below");
+    }
+
+    // the ring round a man winding up a heavy strike: on him, at its radius,
+    // in danger's colour, pulsing; under the HUD's own windows
+    {
+        const FPage P = FPage::For(1920, 1080);
+        FHudState S;
+        S.Clock = 0.f;
+        Build(P, S, List);
+        const bool bNone = CountPart(EHudPart::Warn) == 0;
+        S.NumWarn = 1;
+        S.Warn[0] = {960.f, 540.f, 100.f};
+        Build(P, S, List);
+        const FBox B = PartBox(EHudPart::Warn);
+        bool Round = CountPart(EHudPart::Warn) == 2 * WarnSegments && Near(B.X0, 860.f, 0.1f) && Near(B.X1, 1060.f, 0.1f)
+                     && Near(B.Y0, 440.f, 0.1f) && Near(B.Y1, 640.f, 0.1f);
+        bool Wound = true, Red = true;
+        for (int t = 0; t < List.NumTris; ++t)
+        {
+            const FHudTri& T = List.Tris[t];
+            if (T.Part != EHudPart::Warn) continue;
+            if (!(Cross(T.V[0].P, T.V[1].P, T.V[2].P) > 1e-3f)) Wound = false;
+            for (const FHudVert& V : T.V)
+            {
+                const float D = std::hypot(V.P.X - 960.f, V.P.Y - 540.f);
+                if (!Near(D, 100.f, 0.05f) && !Near(D, 100.f - P.Px(WarnLinePx), 0.05f)) Round = false;
+                if (!SameRgbLoose(V.C, Colour::Danger)) Red = false;
+            }
+        }
+        const bool bUnder = List.Tris[0].Part == EHudPart::Warn;
+        auto AlphaAt = [&](float Clock) {
+            S.Clock = Clock;
+            Build(P, S, List);
+            for (int t = 0; t < List.NumTris; ++t)
+                if (List.Tris[t].Part == EHudPart::Warn) return List.Tris[t].V[0].C.A;
+            return -1.f;
+        };
+        const float Bright = AlphaAt(3.14159265f / 60.f), Dim = AlphaAt(3.f * 3.14159265f / 60.f);
+        const bool bPulses = Near(Bright, WarnAlpha, 0.001f) && Near(Dim, 0.6f * WarnAlpha, 0.001f);
+        S.Warn[0] = {960.f, 540.f, 2.f};
+        Build(P, S, List);
+        const bool bTiny = CountPart(EHudPart::Warn) == 0;
+        S.NumWarn = 10;
+        for (int i = 0; i < MaxWarnRings; ++i) S.Warn[i] = {200.f + 300.f * static_cast<float>(i), 500.f, 80.f};
+        Build(P, S, List);
+        const bool bCapped = CountPart(EHudPart::Warn) == MaxWarnRings * 2 * WarnSegments && !List.bOverflow;
+        Check(bNone && Round && Wound && Red && bPulses, "a ring round a man winding up a heavy strike, danger's colour, pulsing");
+        Check(bUnder && bTiny && bCapped, "warning rings draw under the windows, none too small to read, four at most");
     }
 
     // his MP: nothing until he carries HAWK FIST; then, at every level's most

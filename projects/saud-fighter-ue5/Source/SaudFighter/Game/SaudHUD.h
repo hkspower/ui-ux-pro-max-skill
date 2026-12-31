@@ -82,6 +82,8 @@ private:
 
 	int32 LastCombo = 0;
 	float SinceComboHit = 1000.f;
+	int32 LastDenials = 0;
+	float SinceDenied = 1000.f;
 	float Clock = 0.f;
 
 	/** Build's output: about 80 KB, so a member, not on the stack. */
@@ -94,6 +96,8 @@ private:
 	void GatherPlayer(SaudHud::FHudState& State, float Dt);
 	void GatherBoss(SaudHud::FHudState& State, float Dt);
 	void GatherStreet(SaudHud::FHudState& State, float Dt);
+	/** The ring round a man winding up a heavy strike, if he is on screen. */
+	void AddWarnRing(SaudHud::FHudState& State, APlayerController* PC, const AEnemyFighter* E) const;
 
 	/** Draws the list in its order: triangles, flushed before each text. */
 	void Emit();

@@ -81,6 +81,8 @@ static void Rules()
     Check(FlameHand(false, 0) == 'l' && FlameHand(false, 'r') == 'l', "standing, the lead fist");
     Check(FlameHand(true, 'r') == 'r' && FlameHand(true, 'l') == 'l', "punching, the fist that punches");
     Check(FlameHand(true, 0) == 'l', "a strike with no arm (a kick) leaves it on the lead fist");
+    Check(Ignites(0, true) && !Ignites(1, true) && !Ignites(0, false) && !Ignites(1, false) && !Ignites(-1, true),
+          "the fist catching is heard once, and not by a man who walks in already lit");
     Check(Near(Heat(1.f, true), HeatSwinging) && Near(Heat(1.f, false), HeatIdle) && Heat(0.f, true) == 0.f,
           "heat is the eased lit-ness times the swing's brightness");
 

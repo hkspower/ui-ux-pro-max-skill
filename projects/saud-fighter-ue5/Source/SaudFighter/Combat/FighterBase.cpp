@@ -398,6 +398,7 @@ bool AFighterBase::StartAttack(FName AttackRow)
 
 	if (Stamina < Attack->StaminaCost)
 	{
+		OnStaminaRefused();
 		return false;
 	}
 	Stamina -= Attack->StaminaCost;

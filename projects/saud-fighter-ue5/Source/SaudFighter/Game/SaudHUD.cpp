@@ -3,11 +3,14 @@
 #include "Combat/SaudCharacter.h"
 #include "Combat/SaudControls.h"
 #include "Combat/SaudFire.h"
+#include "Combat/SaudMotionAnimInstance.h"
 #include "Game/SaudGameInstance.h"
 #include "Game/SaudMenuSubsystem.h"
 #include "Game/SaudSystemSubsystem.h"
 
 #include "CanvasItem.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -99,6 +102,10 @@ void ASaudHUD::GatherPlayer(FHudState& State, float Dt)
 	State.Rage = Saud->GetRageFraction();
 	State.bRageReady = Saud->IsRageReady();
 	State.Kits = Saud->RepairKits;
+	const int32 Denials = Saud->GetStaminaDenials();
+	SinceDenied = Denials > LastDenials ? 0.f : SinceDenied + Dt;
+	LastDenials = Denials;
+	State.SinceDenied = SinceDenied;
 	const USaudGameInstance* GI = GetGameInstance<USaudGameInstance>();
 	State.bHawk = GI && GI->HasAbility(EAbility::HawkFist);
 	State.Mana = Saud->GetManaFraction();
@@ -160,6 +167,10 @@ void ASaudHUD::GatherStreet(FHudState& State, float Dt)
 	for (TActorIterator<AEnemyFighter> It(GetWorld()); It; ++It)
 	{
 		AEnemyFighter* E = *It;
+		if (E->IsWindingUpHeavy() && State.NumWarn < MaxWarnRings)   // bosses too
+		{
+			AddWarnRing(State, PC, E);
+		}
 		if (E->bIsBoss)
 		{
 			continue;
@@ -189,6 +200,22 @@ void ASaudHUD::GatherStreet(FHudState& State, float Dt)
 		{
 			It.RemoveCurrent();
 		}
+	}
+}
+
+void ASaudHUD::AddWarnRing(FHudState& State, APlayerController* PC, const AEnemyFighter* E) const
+{
+	// The browser's circle (SaudHud::WarnRadiusCm), grown with the man.
+	const float Size = SaudMark::ScaleOf(E->GetMesh());
+	const UCapsuleComponent* Capsule = E->GetCapsuleComponent();
+	const float Half = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 88.f;
+	const FVector Centre = E->GetActorLocation() + FVector(0.f, 0.f, WarnCentreCm * Size - Half);
+	FVector2D Mid, Top;
+	if (PC->ProjectWorldLocationToScreen(Centre, Mid, true)
+		&& PC->ProjectWorldLocationToScreen(Centre + FVector(0.f, 0.f, WarnRadiusCm * Size), Top, true))
+	{
+		State.Warn[State.NumWarn++] = {static_cast<float>(Mid.X), static_cast<float>(Mid.Y),
+		                               static_cast<float>(FVector2D::Distance(Mid, Top))};
 	}
 }
 

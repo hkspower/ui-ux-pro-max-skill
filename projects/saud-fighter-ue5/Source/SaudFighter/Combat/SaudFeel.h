@@ -141,6 +141,19 @@ namespace SaudFeel
 		return BrowserSeconds > 0.f ? FMath::Max(BrowserSeconds, BuzzFloor) : 0.f;
 	}
 
+	/** The last man of a wave goes down: the browser's slow motion
+	    (index.html: G.slow = 0.55 s, the fight run at rdt * 0.34). The
+	    browser starts it once he has fallen; here it starts on the blow
+	    that puts him down. */
+	constexpr float LastManSeconds = 0.55f;
+	constexpr float LastManSpeed = 0.34f;
+
+	/** A wave with men in it and none of them with any health left. */
+	inline bool LastManDown(int InWave, int Standing)
+	{
+		return InWave > 0 && Standing == 0;
+	}
+
 	/** The camera's feel between frames: hitstop, shake and punch-in, each
 	    kept at the larger of what it had and what arrives, each running out
 	    in REAL time -- the freeze stops the game's clock, not this one. */
@@ -149,6 +162,7 @@ namespace SaudFeel
 		float HitStop = 0.f;
 		float ShakePx = 0.f;
 		float Punch = 0.f;
+		float Slow = 0.f;      // real seconds of the last man's slow motion left
 
 		void Add(const FBlowFeel& F)
 		{
@@ -157,14 +171,22 @@ namespace SaudFeel
 			Punch = FMath::Max(Punch, F.Punch);
 		}
 
+		void LastMan() { Slow = LastManSeconds; }
+
 		void Tick(float RealSeconds)
 		{
+			// The killing blow's freeze first, then all of the slow motion.
+			if (HitStop <= 0.f)
+			{
+				Slow = FMath::Max(0.f, Slow - RealSeconds);
+			}
 			HitStop = FMath::Max(0.f, HitStop - RealSeconds);
 			ShakePx = FMath::Max(0.f, ShakePx - ShakeDecay * RealSeconds);
 			Punch = FMath::Max(0.f, Punch - PunchDecay * RealSeconds);
 		}
 
 		bool Frozen() const { return HitStop > 0.f; }
+		bool Slowed() const { return !Frozen() && Slow > 0.f; }
 	};
 
 	/** A shake's size in degrees of this camera's vertical field of view:

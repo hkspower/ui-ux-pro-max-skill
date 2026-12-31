@@ -64,7 +64,7 @@ void USaudFeelSubsystem::OnBlow(const AFighterBase* Victim, const AFighterBase* 
 	// the one that holds.
 	if (Feel.Frozen())
 	{
-		HoldTime();
+		HoldTime(FrozenDilation);
 	}
 
 	// Only a blow the player is in reaches his hands -- and his camera
@@ -99,7 +99,11 @@ void USaudFeelSubsystem::Tick(float DeltaTime)
 
 	if (Feel.Frozen())
 	{
-		HoldTime();
+		HoldTime(FrozenDilation);
+	}
+	else if (Feel.Slowed())
+	{
+		HoldTime(SaudFeel::LastManSpeed);
 	}
 	else
 	{
@@ -118,9 +122,9 @@ void USaudFeelSubsystem::Tick(float DeltaTime)
 
 /* ------------------------------------------------------------------- time */
 
-void USaudFeelSubsystem::HoldTime()
+void USaudFeelSubsystem::HoldTime(float Dilation)
 {
-	if (bHoldingTime)
+	if (bHoldingTime && HeldDilation == Dilation)
 	{
 		return;
 	}
@@ -130,8 +134,12 @@ void USaudFeelSubsystem::HoldTime()
 	{
 		return;
 	}
-	DilationBefore = Settings->TimeDilation;
-	UGameplayStatics::SetGlobalTimeDilation(World, FrozenDilation);
+	if (!bHoldingTime)
+	{
+		DilationBefore = Settings->TimeDilation;
+	}
+	UGameplayStatics::SetGlobalTimeDilation(World, Dilation);
+	HeldDilation = Dilation;
 	bHoldingTime = true;
 }
 

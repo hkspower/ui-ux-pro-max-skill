@@ -1117,6 +1117,20 @@ namespace SaudHud
 	constexpr float BannerCutInSeconds = 0.20f;         // ...and his name and its heading cut in here
 	constexpr float EnemyBarW = 124.f, EnemyBarH = 10.f;   // over a street man
 	constexpr float EnemyInk = 1.5f;                    // its frame, page px
+	/** A strike or a dash refused for want of stamina: the thin line swells
+	    and its trough turns danger's colour, held, then fading back. */
+	constexpr float DeniedSeconds = 0.40f, DeniedHold = 0.15f;
+	constexpr float DeniedSwell = 3.f;                  // page px above and below the line
+	/** The ring round a man winding up a heavy strike: the browser's charge
+	    telegraph (index.html, f.tele: radius 52, centre 60 up from the feet,
+	    of a 148 px figure that is 180 cm; a 3 px line on 720, pulsing as
+	    sin(anim * 30)), drawn brighter to read over a 3D picture. */
+	constexpr float WarnRadiusCm = 52.f * 180.f / 148.f;   // on a man Saud's size
+	constexpr float WarnCentreCm = 60.f * 180.f / 148.f;   // above his feet
+	constexpr float WarnLinePx = 4.5f;                  // page px
+	constexpr float WarnAlpha = 0.85f;                  // at the top of the pulse
+	constexpr float WarnPulseHz = 30.f / 6.2831853f;
+	constexpr int WarnSegments = 32;
 	/** At or under this share of health the player's window is edged in
 	    danger and pulses (the blood drips until the System). */
 	constexpr float DangerBelow = 0.30f;
@@ -1304,7 +1318,8 @@ namespace SaudHud
 	enum class EHudPart : unsigned char
 	{
 		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill, Kit,
-		Cell            // STATUS's own cell: the hairline that closes it, and its fill in danger
+		Cell,           // STATUS's own cell: the hairline that closes it, and its fill in danger
+		Warn            // the ring round a man winding up a heavy strike
 	};
 	/** Which string a text item is: SaudHUD.cpp has the strings (the name,
 	    the count, the boss's DisplayName, a window's heading by ETitle, READY
@@ -1331,6 +1346,7 @@ namespace SaudHud
 	constexpr int MaxTris = 1024;
 	constexpr int MaxTexts = 10;
 	constexpr int MaxStreetBars = 12;
+	constexpr int MaxWarnRings = 4;     // at most two enemies strike at once
 
 	/** Fixed capacity, no allocation. A shape that does not fit is dropped
 	    and bOverflow says so; the harness holds the worst case well under. */
@@ -1402,6 +1418,7 @@ namespace SaudHud
 	/** Everything the HUD shows, as plain data: SaudHUD.cpp gathers it from
 	    the game each frame, the harness and hud_dump make it up. */
 	struct FStreetBar { float X = 0.f, Y = 0.f, Fill = 1.f, Ghost = 1.f; };   // X, Y: screen px over his head
+	struct FWarnRing { float X = 0.f, Y = 0.f, R = 0.f; };                    // screen px: a man winding up a heavy strike
 	struct FHudState
 	{
 		bool bPlayer = true;
@@ -1419,6 +1436,9 @@ namespace SaudHud
 		float BossSince = 1000.f;          // seconds since he was first seen: the banner's reveal
 		FStreetBar Street[MaxStreetBars];
 		int NumStreet = 0;
+		FWarnRing Warn[MaxWarnRings];
+		int NumWarn = 0;
+		float SinceDenied = 1000.f;        // seconds since a strike or a dash was refused for want of stamina
 		float Clock = 0.f;                 // real seconds: the pulses
 	};
 
@@ -1684,7 +1704,14 @@ namespace SaudHud
 			DrawKits(Out, P, L.Kits, S.Kits);
 		}
 		SysBar(Out, L.Health, S.Health, S.Ghost, Colour::Health, WithAlpha(Colour::Ice, 0.9f), Key, L.Health.W, G, Gone);
-		SysBar(Out, L.Stamina, S.Stamina, 0.f, WithAlpha(Colour::Ash, StaminaAlpha), WithAlpha(Colour::Ash, StaminaAlpha), Key, L.Stamina.W, G);
+		// A press refused for want of stamina: the line swells, its trough and
+		// edge turn danger's colour, then it settles.
+		const float Denied = 1.f - FMath::Clamp((S.SinceDenied - DeniedHold) / (DeniedSeconds - DeniedHold), 0.f, 1.f);
+		const float Swell = P.Px(DeniedSwell) * Denied;
+		const FRect Line = {L.Stamina.X, L.Stamina.Y - Swell, L.Stamina.W, L.Stamina.H + 2.f * Swell};
+		const FRgba Ash = WithAlpha(Colour::Ash, StaminaAlpha);
+		SysBar(Out, Line, S.Stamina, 0.f, Ash, LerpColour(Ash, Colour::Danger, Denied), Key, Line.W, G,
+		       LerpColour(Colour::Trough, Colour::Danger, Denied));
 		DrawRage(Out, P, L, S, Key, bDanger);
 		if (S.bHawk)
 		{
@@ -1722,15 +1749,41 @@ namespace SaudHud
 		       Shown - (L.BossBar.X - L.Boss.X) - P.Px(PadPx), G);
 	}
 
-	/** The whole HUD for one frame: street bars under everything, then
-	    Saud's STATUS window, the COMBO window, a boss's WARNING. Pure: the
-	    same state and page give the same list. */
+	/** The ring round a man winding up a heavy strike: danger's colour,
+	    pulsing. It follows the man, so it may stand anywhere on the screen. */
+	inline void DrawWarnRing(FDrawList& Out, const FPage& P, const FWarnRing& W, float Clock)
+	{
+		const float T = P.Px(WarnLinePx);
+		if (W.R <= T)
+		{
+			return;
+		}
+		const FRgba C = WithAlpha(Colour::Danger, WarnAlpha * (0.6f + 0.4f * Pulse(Clock, WarnPulseHz)));
+		const float Step = 6.2831853f / static_cast<float>(WarnSegments);
+		for (int i = 0; i < WarnSegments; ++i)
+		{
+			const float C0 = FMath::Cos(Step * static_cast<float>(i)), S0 = FMath::Sin(Step * static_cast<float>(i));
+			const float C1 = FMath::Cos(Step * static_cast<float>(i + 1)), S1 = FMath::Sin(Step * static_cast<float>(i + 1));
+			const FPoint Q[4] = {{W.X + W.R * C0, W.Y + W.R * S0}, {W.X + W.R * C1, W.Y + W.R * S1},
+			                     {W.X + (W.R - T) * C1, W.Y + (W.R - T) * S1}, {W.X + (W.R - T) * C0, W.Y + (W.R - T) * S0}};
+			Out.Quad(Q, C, EHudGroup::Street, EHudPart::Warn);
+		}
+	}
+
+	/** The whole HUD for one frame: warning rings and street bars under
+	    everything, then Saud's STATUS window, the COMBO window, a boss's
+	    WARNING. Pure: the same state and page give the same list. */
 	inline void Build(const FPage& P, const FHudState& S, FDrawList& Out)
 	{
 		Out.Reset();
 		const FLayout L = Lay(P);
 		const float Key = FMath::Max(1.f, P.Px(EdgePx));   // whole pixels at 1080, so a frame is as thick on its right as on its left
 
+		const int NumWarn = S.NumWarn < MaxWarnRings ? S.NumWarn : MaxWarnRings;
+		for (int i = 0; i < NumWarn; ++i)
+		{
+			DrawWarnRing(Out, P, S.Warn[i], S.Clock);
+		}
 		// Over a street man's head, for a while after he is hit.
 		const int NumStreet = S.NumStreet < MaxStreetBars ? S.NumStreet : MaxStreetBars;
 		for (int i = 0; i < NumStreet; ++i)

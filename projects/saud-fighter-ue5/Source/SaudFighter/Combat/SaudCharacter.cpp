@@ -296,7 +296,16 @@ void ASaudCharacter::Tick(float DeltaSeconds)
 	// and the flame eased toward lit or out, in game time -- it stands
 	// still through a freeze as the browser's does.
 	Mana = FMath::Min(MaxMana, Mana + SaudFire::ManaRegenPerSecond * DeltaSeconds);
-	Fire.Tick(DeltaSeconds, IsHawkLit());
+	const bool bHawkLit = IsHawkLit();
+	if (SaudFire::Ignites(HawkWas, bHawkLit))
+	{
+		if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this))
+		{
+			Audio->Play(TEXT("Hawk_Ignite"), this);
+		}
+	}
+	HawkWas = bHawkLit ? 1 : 0;
+	Fire.Tick(DeltaSeconds, bHawkLit);
 
 	if (DashRemaining > 0.f)
 	{
@@ -629,11 +638,19 @@ void ASaudCharacter::Input_BlockStarted()
 	ParryWindowRemaining = SaudGameplay::ParryWindow;
 }
 
-bool ASaudCharacter::TryDash()
+bool ASaudCharacter::TryDash(bool bSayNo)
 {
 	const bool bMoving = MoveInput.Size() > 0.35f;
-	if (!bMoving || Stamina < 14.f)
+	if (!bMoving)
 	{
+		return false;
+	}
+	if (Stamina < 14.f)
+	{
+		if (bSayNo)
+		{
+			OnStaminaRefused();
+		}
 		return false;
 	}
 	const USaudGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance<USaudGameInstance>() : nullptr;
@@ -664,7 +681,17 @@ void ASaudCharacter::Input_Dash()
 	{
 		return;
 	}
-	TryDash();
+	TryDash(/*bSayNo*/ true);
+}
+
+void ASaudCharacter::OnStaminaRefused()
+{
+	// Said, not silent: the HUD reads the count, and the menu's "no".
+	++StaminaDenials;
+	if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this))
+	{
+		Audio->PlayUI(TEXT("UI_Denied"));
+	}
 }
 
 void ASaudCharacter::Input_Pause()
@@ -711,6 +738,10 @@ bool ASaudCharacter::PickUpRepairKit()
 		return false;
 	}
 	++RepairKits;
+	if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this))
+	{
+		Audio->Play(TEXT("Pickup_Health"), this);
+	}
 	return true;
 }
 
@@ -727,6 +758,10 @@ void ASaudCharacter::Input_Repair()
 	}
 	--RepairKits;
 	SetCondition(SaudRepair::Heal(GetHealth(), MaxHealth), GetStamina());
+	if (USaudAudioSubsystem* Audio = USaudAudioSubsystem::Get(this))
+	{
+		Audio->Play(TEXT("Pickup_Health"), this);
+	}
 }
 
 void ASaudCharacter::OnHitLanded(AFighterBase* Victim, const FHitResultData& Hit)

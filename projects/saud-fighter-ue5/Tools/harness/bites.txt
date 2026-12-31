@@ -1227,3 +1227,16 @@ ik|Source/SaudFighter/Combat/SaudIK.h|s#K.Mark = FVector(32.7f, -8.8f, 3.5f);#K.
 ik|Source/SaudFighter/Combat/SaudIK.h|s#? 0.2f : 1.f;#? 1.f : 1.f;#|AL-SAQR's glove takes a fifth
 ik|Source/SaudFighter/Combat/SaudIK.h|s#? 27.f : BeltForward;#? BeltForward : BeltForward;#|a knee at AL-SAQR meets the front of his glove
 arena|Source/SaudFighter/Combat/SaudArena.h|s#? 46.f : 0.f;#? 0.f : 0.f;#|AL-SAQR's glove has a capsule
+
+# 2026-12-31: a refused press, the wind-up ring, the last man, the fist catching
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#/ (DeniedSeconds - DeniedHold), 0.f, 1.f)#/ (DeniedSeconds - DeniedHold), 0.f, 0.5f)#|the stamina line is its own thin self unless a press was just refused
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#LerpColour(Colour::Trough, Colour::Danger, Denied));#Colour::Trough);#|a refused press burns the stamina line
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#constexpr float DeniedSwell = 3.f;#constexpr float DeniedSwell = 12.f;#|the swollen stamina line stays clear
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#(0.6f + 0.4f \* Pulse(Clock, WarnPulseHz))#(1.f + 0.f \* Pulse(Clock, WarnPulseHz))#|a ring round a man winding up a heavy strike
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#Out.Quad(Q, C, EHudGroup::Street, EHudPart::Warn);#const FPoint R[4] = {Q[3], Q[2], Q[1], Q[0]}; Out.Quad(R, C, EHudGroup::Street, EHudPart::Warn);#|a ring round a man winding up a heavy strike
+anime|Source/SaudFighter/Combat/SaudAnime.h|s#if (W.R <= T)#if (W.R <= 0.f)#|warning rings draw under the windows
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#constexpr float LastManSpeed = 0.34f;#constexpr float LastManSpeed = 0.5f;#|the last man's slow motion: 0.55 s at 0.34
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#return InWave > 0 && Standing == 0;#return InWave >= 0 \&\& Standing == 0;#|it is the last man only when a wave has men
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#bool Slowed() const { return !Frozen() && Slow > 0.f; }#bool Slowed() const { return Slow > 0.f; }#|the killing blow freezes before it slows
+feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (HitStop <= 0.f)#if (true)#|then the whole 0.55 s of slow motion
+fire|Source/SaudFighter/Combat/SaudFire.h|s#return Was == 0 && bLit;#return Was != 1 \&\& bLit;#|the fist catching is heard once

@@ -37,6 +37,9 @@ public:
 	void OnBlow(const AFighterBase* Victim, const AFighterBase* Attacker,
 	            const FHitResultData& Hit, bool bHeavy);
 
+	/** The last man of a wave is down: a moment of slow motion. */
+	void OnLastMan() { Feel.LastMan(); }
+
 	/** The settings screen's VIBRATION going on: a short buzz in both
 	    hands so the switch is felt, not read. Same motors, same profile
 	    switch, as a blow's -- but played as a force-feedback effect with
@@ -65,6 +68,7 @@ private:
 	    else set at 1. */
 	bool bHoldingTime = false;
 	float DilationBefore = 1.f;
+	float HeldDilation = 1.f;
 
 	/** Real seconds since the world began, for the shake's wave. */
 	float RealClock = 0.f;
@@ -76,7 +80,9 @@ private:
 	FRotator BaseRotation = FRotator::ZeroRotator;
 	bool bCameraMoved = false;
 
-	void HoldTime();
+	/** Holds the world's clock at Dilation: the freeze, or the last man's
+	    slow motion. */
+	void HoldTime(float Dilation);
 	void ReleaseTime();
 	void ApplyCamera();
 	void RestoreCamera();

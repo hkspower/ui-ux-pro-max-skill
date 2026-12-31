@@ -56,6 +56,14 @@ public:
 	    runtime IK draws a blow only to a man the sweep could strike. */
 	bool CanBeStruck() const { return IsAlive() && State != EFighterState::Down && InvulnerableRemaining <= 0.f; }
 
+	/** A heavy strike on its wind-up: what the HUD warns of (the browser's
+	    f.tele). A blow that stops him ends it with his state. */
+	bool IsWindingUpHeavy() const
+	{
+		return State == EFighterState::Attack && CurrentAttack && CurrentAttack->bHeavy
+			&& AttackElapsed < CurrentAttack->Startup;
+	}
+
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	float GetHealthFraction() const { return MaxHealth > 0.f ? Health / MaxHealth : 0.f; }
 
@@ -225,6 +233,9 @@ public:
 	/** A strike StartAttack has just accepted, before its first frame: the
 	    place to decide what this swing carries. */
 	virtual void OnAttackStarted(const FAttackDef& Attack) {}
+
+	/** A strike StartAttack turned down for want of stamina. */
+	virtual void OnStaminaRefused() {}
 
 	// ---------------------------------------------------------------- events
 

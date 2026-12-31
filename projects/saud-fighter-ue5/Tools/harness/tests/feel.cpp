@@ -117,6 +117,24 @@ static void State()
     Check(Z.HitStop == 0.f && Z.ShakePx == 0.f && Z.Punch == 0.f, "idle state stays at zero");
 }
 
+static void LastManSlow()
+{
+    std::printf("LAST MAN  (saud-fighter/index.html, G.slow on the wave's last KO)\n");
+    Check(Near(LastManSeconds, 0.55f) && Near(LastManSpeed, 0.34f), "the last man's slow motion: 0.55 s at 0.34, the browser's");
+    Check(LastManDown(3, 0) && !LastManDown(3, 1) && !LastManDown(0, 0),
+          "it is the last man only when a wave has men and none of them stands");
+    FState S;
+    Check(!S.Slowed(), "nothing is slow until a wave's last man goes down");
+    S.Add(ForBlow(true, false, false, true, false, true));
+    S.LastMan();
+    Check(S.Frozen() && !S.Slowed(), "the killing blow freezes before it slows");
+    int Frozen = 0, Slow = 0;
+    while (S.Frozen() && Frozen < 100) { S.Tick(1.f / 60.f); ++Frozen; }
+    while (S.Slowed() && Slow < 100) { S.Tick(1.f / 60.f); ++Slow; }
+    Check(Frozen == 8 && Slow >= 33 && Slow <= 34 && !S.Slowed() && !S.Frozen(),
+          "then the whole 0.55 s of slow motion, in real time, and no more");
+}
+
 static void Camera()
 {
     std::printf("CAMERA  (the browser's share of the picture)\n");
@@ -1137,7 +1155,7 @@ static void BossThemes()
 
 int main()
 {
-    Blows(); Pad(); State(); Camera(); Flash(); Clips(); Loco360(); Cuts(); Defence(); FreeGaits(); BossThemes();
+    Blows(); Pad(); State(); LastManSlow(); Camera(); Flash(); Clips(); Loco360(); Cuts(); Defence(); FreeGaits(); BossThemes();
     std::printf(Fails ? "\n%d FAILED\n" : "\nall feel checks passed\n", Fails);
     return Fails ? 1 : 0;
 }

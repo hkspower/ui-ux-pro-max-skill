@@ -1,6 +1,7 @@
 #include "World/WaveDirector.h"
 #include "Combat/SaudArena.h"
 #include "Game/SaudAudioSubsystem.h"
+#include "Game/SaudFeelSubsystem.h"
 
 #include "Combat/SaudCharacter.h"
 #include "Combat/EnemyFighter.h"
@@ -186,6 +187,29 @@ void AWaveDirector::Tick(float DeltaSeconds)
 		}
 	}
 
+	// The last man of the wave, on the blow that puts him down: slow motion.
+	// He stays "alive" until his fall ends, so his health is what says so.
+	if (bArenaLocked && !bLastManSlowed)
+	{
+		int32 InWave = 0, Standing = 0;
+		for (const AEnemyFighter* E : LiveEnemies)
+		{
+			if (IsValid(E))
+			{
+				++InWave;
+				Standing += E->GetHealth() > 0.f ? 1 : 0;
+			}
+		}
+		if (SaudFeel::LastManDown(InWave, Standing))
+		{
+			bLastManSlowed = true;
+			if (USaudFeelSubsystem* Feel = USaudFeelSubsystem::Get(this))
+			{
+				Feel->OnLastMan();
+			}
+		}
+	}
+
 	// Wave cleared?
 	if (bArenaLocked && CountLivingEnemies() == 0)
 	{
@@ -247,6 +271,7 @@ void AWaveDirector::BeginWave(const FWaveDef& Wave)
 	}
 
 	bArenaLocked = true;
+	bLastManSlowed = false;
 	// The fight happens at its site, the room the map kept clear for it; a
 	// wave with no site (it wakes at once) or in a row that is not a
 	// district happens where he is standing.
