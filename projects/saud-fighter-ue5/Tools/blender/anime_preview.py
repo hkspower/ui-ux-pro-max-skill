@@ -240,7 +240,11 @@ def render_scene(camera=None, height=1080, samples=48, fit=False, size=None, gro
     the compositor group is reused, the loaded images removed."""
     from mathutils import Vector
     sc = bpy.context.scene
-    if camera:
+    if camera == "face":
+        # A rig file's close-up: its longest lens. The name differs by man
+        # (Saud's file holds a second full-length camera as Cam.003).
+        sc.camera = max((o for o in bpy.data.objects if o.type == "CAMERA"), key=lambda o: o.data.lens)
+    elif camera:
         sc.camera = bpy.data.objects[camera] if isinstance(camera, str) else camera
     if fit:
         # The rig files' cameras are framed for a man of Saud's 1.80 m; a
@@ -437,14 +441,15 @@ def strikes(motion_set="Saud"):
     going there, read off Combat/SaudIK.h (StrikeOf, StrikeWay) so the
     pictures cannot part from it: row -> dict(side, bone, mark, way), both
     forward, right and up -- the mark in cm at Saud's size, from the man hit
-    toward the striker; the way in the striker's own frame, unit. Saud's own
-    round kick and finisher have rows of their own (StrikeWay's bRound):
+    toward the striker; the way in the striker's own frame, unit. The round
+    kick and finisher are the men's rows (StrikeWay's bRound, every man's
+    since 2027-01-01) but for AL-SAQR, who has flatter ones of his own:
     `motion_set` is the striker's, as SaudMark::SetOf names it."""
     import re
     with open(os.path.join(HERE, "..", "..", "Source", "SaudFighter", "Combat", "SaudIK.h"), encoding="utf-8") as f:
         t = f.read()
     num = r"(-?[0-9.]+)f?"
-    bones = {"Head": "head", "Spine02": "spine_02", "Spine03": "spine_03"}
+    bones = {"Head": "head", "Spine02": "spine_02", "Spine03": "spine_03", "ThighL": "thigh_l"}
     out = {}
     for row, side, bone, x, y, z in re.findall(
             r'if \(Is\("(\w+)"\)\)\s+return \{ELimb::\w+, \'(\w)\', ETip::\w+, EMarkBone::(\w+), FVector\(%s, %s, %s\)'
@@ -454,8 +459,11 @@ def strikes(motion_set="Saud"):
     body = body[:body.index("GetSafeNormal()")]
     seen = set()
     for row, cond, x, y, z in re.findall(r'Is\("(\w+)"\)([^;]*?)W = FVector\(%s, ([^,]+), %s\)' % (num, num), body):
-        if "bRound" in cond and motion_set != "Saud":
-            continue                 # (Saud's own rows)
+        own = re.search(r'SetIs\("(\w+)"\)', cond)
+        if own and own.group(1) != motion_set:
+            continue                 # (one man's own rows: AL-SAQR's flatter kicks)
+        if "bRound" in cond and motion_set in ("Monkey", "Gorilla"):
+            continue                 # (the men's rows: their kicks are round)
         if row in seen:
             continue                 # (the Gorilla's own Special comes after the men's)
         seen.add(row)
@@ -463,7 +471,7 @@ def strikes(motion_set="Saud"):
         w = (float(x), across, float(z))
         n = math.sqrt(sum(v * v for v in w))
         out[row]["way"] = tuple(v / n for v in w)
-    assert len(out) == 6 and seen == {"Hook", "Kick", "Knee", "Special"}, "SaudIK.h's strikes no longer read: %s, %s" % (sorted(out), sorted(seen))
+    assert len(out) == 9 and seen == {"Hook", "Kick", "Knee", "Special", "Uppercut", "Elbow", "LowKick"}, "SaudIK.h's strikes no longer read: %s, %s" % (sorted(out), sorted(seen))
     return out
 
 
@@ -474,7 +482,7 @@ def contact_of(victim, attacker, row="Cross", guarded=False):
     guarded one stops in front of the mark, on the line to the striker's
     shoulder or hip."""
     from mathutils import Vector
-    k = strikes("Saud" if attacker.name.startswith("Saud") else "Street")[row]
+    k = strikes(next((n for n in ("Saud", "Saqr") if attacker.name.startswith(n)), "Street"))[row]
     up = Vector((0.0, 0.0, 1.0))
     him, me = victim.matrix_world.translation, attacker.matrix_world.translation
     flat = lambda v: Vector((v.x, v.y, 0.0))
@@ -486,7 +494,7 @@ def contact_of(victim, attacker, row="Cross", guarded=False):
     f, r, u = (v * 0.01 * scale for v in k["mark"])
     at = victim.matrix_world @ victim.pose.bones[k["bone"]].head + toward * f + his_right(toward) * r + up * u
     if guarded:
-        limb = "upperarm_" if row in ("Jab", "Cross", "Hook") else "thigh_"
+        limb = "upperarm_" if row in ("Jab", "Cross", "Hook", "Uppercut", "Elbow") else "thigh_"
         root = attacker.matrix_world @ attacker.pose.bones[limb + k["side"]].head
         at = at + (root - at).normalized() * min(GUARD_OUT_M * scale, (root - at).length)
     fwd = ahead(attacker)
@@ -790,17 +798,20 @@ def plain_from(got, exposure):
 
 
 def day(sun_from=None, exposure=None):
-    """The realistic game's daylight in the open scene: render_fight's (a low
-    warm sun and a physical sky, after build_world.DAY_RIG), as the approved
-    level pictures are lit. The scene's own lamps go out, and render_scene
-    hands back its exposure from here on. `sun_from`: the sun turned to stand
-    that way instead (a Blender direction)."""
+    """The realistic game's daylight in the open scene: render_fight's (the
+    game's own sun and a clouded sky, from build_world.DAY_RIG). The scene's
+    own lamps go out, and render_scene hands back its exposure from here on.
+    `sun_from`: the sun stood that way instead (a Blender direction)."""
     import render_fight as RF          # not at the top: render_fight imports this file
-    RF.daylight()
-    if sun_from is not None:
-        sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")    # the one daylight() hung
-        sun.rotation_euler = sun_from.to_track_quat("Z", "Y").to_euler()
+    RF.daylight(sun_from)
     bpy.context.scene["day_exposure"] = exposure or RF.EXPOSURE
+
+
+def under_the_air(got, exposure):
+    """The day's passes as the level leaves them: under its height fog and its
+    shadow floor (build_map_scenes.engine_post), from the scene's camera."""
+    import build_map_scenes as MS
+    return MS.engine_post(got, exposure, bpy.context.scene.camera, "world")
 
 
 def realistic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, aura=None, sysfx=None,
@@ -883,6 +894,8 @@ def street(out_dir, height, samples):
                 print("  --street: no camera %s in the scene (build_souq.py leaves one); skipped" % cam)
                 continue
             got, e = render_scene(camera=cam, height=height, samples=samples)
+            if AL._realistic():
+                got = under_the_air(got, e)
             pic, m = game_from(got, e)
             path = os.path.join(out_dir, name + "-anime.png")
             Image.fromarray(pic).save(path)
@@ -922,10 +935,23 @@ def sky_camera():
 
 
 def sky_preview(out_dir, height, samples):
-    """souq-sky-anime.png: the night over the souq toward the moon."""
+    """souq-sky-anime.png: the sky over the souq -- by day while the look is
+    realistic, the night toward the moon when not. The men are left out, as
+    in --street: tipped up, this camera cuts one off at the head."""
     from PIL import Image
     cam = sky_camera()
-    got, e = render_scene(camera=cam, height=height, samples=samples)
+    men = [o for o in bpy.data.objects
+           if o.type == "MESH" and any(md.type == "ARMATURE" for md in o.modifiers)]
+    was = [o.hide_render for o in men]
+    for o in men:
+        o.hide_render = True
+    try:
+        got, e = render_scene(camera=cam, height=height, samples=samples)
+    finally:
+        for o, hidden in zip(men, was):
+            o.hide_render = hidden
+    if AL._realistic():
+        got = under_the_air(got, e)
     pic, m = game_from(got, e)
     path = os.path.join(out_dir, "souq-sky-anime.png")
     Image.fromarray(pic).save(path)
@@ -1460,7 +1486,7 @@ def main():
     light = day if real else None
 
     if "--men" in sys.argv:
-        # A sheet: each man full length (Cam.002) over his face (Cam.003),
+        # A sheet: each man full length (Cam.002) over his face (the long lens),
         # from his rig file.
         i = sys.argv.index("--men")
         men = []
@@ -1476,7 +1502,7 @@ def main():
             blend = os.path.join(HERE, "rigs", man + ".blend")
             body, e = render_passes(blend, "Cam.002", height, samples, fit=True, light=light)
             b, mb = game_from(body, e)
-            face, e = render_passes(blend, "Cam.003", height // 2, samples, light=light)
+            face, e = render_passes(blend, "face", height // 2, samples, light=light)
             f, mf = game_from(face, e)
             if not real:
                 sb, sf = fighter_stats(mb), fighter_stats(mf)
@@ -1501,6 +1527,8 @@ def main():
 
     cache = _arg("--passes")
     got, exposure = render_passes(blend, _arg("--camera"), height, samples, cache=cache, light=light)
+    if real:
+        got = under_the_air(got, exposure)
     pic, m = game_from(got, exposure)
     stem = os.path.splitext(out)[0]
     saud, others = scene_rigs()

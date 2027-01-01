@@ -21,7 +21,7 @@ pitched iron roof over crates; a dock crane a lattice tower, a cab and a
 jib; and so on for all 21 kinds the seven themes use (KINDS).
 
 HOW. Every builder is pure Python: it returns primitives -- boxes, prisms,
-cylinders, rocks, mounds -- in the plot's own frame, centimetres, and
+cylinders, rocks, sand banks -- in the plot's own frame, centimetres, and
 check() runs on those without Blender. Inside Blender (`--build`), each
 district's primitives are merged, by sector (SECTORS round its middle, so
 the engine can cull them), into one static mesh per sector with a material
@@ -72,17 +72,67 @@ CITY = {
     "M_City_Concrete":  ("plaster", dict(hex=("#8d8a83", "#6f6c66"), soot=True)),
     "M_City_Brick":     ("brick", dict(hex=("#7a3e2b", "#5e2f22", "#8a8378"), soot=True)),
     "M_City_Plaster":   ("plaster", dict(hex=("#b9b6ac", "#9c988c"), soot=True)),
-    "M_City_Steel":     ("iron", dict(hex=("#4f5660", "#7a4a2a"))),
-    "M_City_Corrugated": ("iron", dict(hex=("#5d7476", "#7a4a2a"))),
-    "M_City_Glass":     ("window", dict(hex=("#1d2a3d", "#26364c"))),
+    "M_City_Steel":     ("iron", dict(hex=("#4f5660", "#5c4a40"))),          # patina, not leopard rust (2026-12-31)
+    "M_City_Rust":      ("iron", dict(hex=("#4a3a30", "#7a4a2a"))),          # a burnt-out car's
+    "M_City_Corrugated": ("corrug", dict(hex=("#5d7476", "#6b5446"))),
+    "M_City_Glass":     ("window", dict(hex=("#364d69", "#3c5673"))),       # lifted 2026-12-31: a day reflection
     "M_City_Lit":       ("lit", dict(hex=("#ffcf8a",))),
-    "M_City_Canvas":    ("cloth0", dict(hex=("#2c2622",))),
+    "M_City_Canvas":    ("cloth0", dict(hex=("#3f3833",))),                  # lifted to the ink floor 2026-12-31
     "M_City_Stone":     ("mud", dict(hex=("#8b7a63", "#6c5d4b"), soot=False)),
-    "M_City_Sand":      ("sand", dict(hex=(BW.THEME_GROUND["Desert"][0], BW.THEME_GROUND["Desert"][1], "#d1b386", "#7c6342"))),
+    "M_City_Dune":      ("dune", dict(hex=(BW.THEME_GROUND["Desert"][0], "#d1b386"))),
     "M_City_Seat":      ("plaster", dict(hex=("#3f4f73", "#34425f"), soot=False)),
     "M_City_Lamp":      ("lamp", dict(hex=("#fff2d6",))),
     "M_City_Wood":      ("wood", dict(hex=("#6b4f36", "#4e3826"))),
+    "M_City_Sadu":      ("cloth0", dict(hex=("#6e3427",))),                  # a Bedouin weave's muted red
 }
+
+
+def _hex_at(c, y):
+    """Linear colour c brought to luminance y, its hue kept, as an sRGB hex
+    rounded up so it never comes out under y."""
+    s = y / max(BS._luma(c), 1e-9)
+
+    def srgb(v):
+        v = min(1.0, v * s)
+        return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1.0 / 2.4) - 0.055
+    return "#%02x%02x%02x" % tuple(min(255, int(math.ceil(srgb(v) * 255.0 - 1e-6))) for v in c[:3])
+
+
+# THE STREET AND THE GROUND (2026-12-31, "improve visual"): each themed
+# district's paving and ground, drawn as real surfaces -- concrete slabs,
+# boards, asphalt, packed grit, sand -- in the theme's own pair
+# (build_world.THEME_GROUND, the browser's), the street at least 1.3 times its
+# ground. The browser paints five of them night-dark; by day their ground is
+# held at DAY_FLOOR and taken part of the way to grey. At the ink floor a
+# tower's or a stand's shadow went near-black (11.7 % of the Abraj Al-Malih map
+# view under L* 16, the rule allows 5 %).
+SURFACES = dict(Gym=("slab", "grit"), Fishmarket=("planks", "grit"), Towers=("slab", "grit"),
+                Marina=("planks", "grit"), Highway=("asphalt", "grit"), Desert=("sand", "sand"),
+                Arena=("planks", "grit"))
+TILE_M = dict(Street=4.0, Ground=8.0)          # metres a tile
+UNIT_M = dict(slab=2.0, planks=0.25)           # a slab's side, a board's width
+DAY_FLOOR = 0.145                              # linear luminance
+DAY_GREY = 0.45                                # ... so a lifted navy does not glow
+
+
+def _floor_rows():
+    out = {}
+    floor = BS.ink_hold()
+    for th, (street, ground) in SURFACES.items():
+        pave, soil = (BS._lin(BS._hex(h))[:3] for h in BW.THEME_GROUND[th])
+        if BS._luma(soil) < DAY_FLOOR:
+            pave, soil = ([v + (BS._luma(c) - v) * DAY_GREY for v in c] for c in (pave, soil))
+        g = max(BS._luma(soil), DAY_FLOOR)
+        p = max(BS._luma(pave), 1.3 * g)
+        for part, kind, c, y in (("Street", street, pave, p), ("Ground", ground, soil, g)):
+            # the body, its variation, the joints and dark patches, the light stones
+            k = (1.03, 0.86, 1.22, 0.72) if kind == "sand" else (1.08, 0.90, 0.68, 1.35)
+            out["M_City_%s%s" % (th, part)] = (kind, dict(hex=tuple(_hex_at(c, max(floor, y * m)) for m in k),
+                                                           tile=TILE_M[part], unit=UNIT_M.get(kind, 1.0)))
+    return out
+
+
+CITY.update(_floor_rows())
 MATS = tuple(CITY)
 
 _souq_tones = BS.tones
@@ -123,8 +173,10 @@ def rock(lx, ly, z0, rx, ry, rz, m, seed):
     return dict(t="rock", lx=lx, ly=ly, z0=z0, rx=rx, ry=ry, rz=rz, m=m, seed=seed)
 
 
-def mound(lx, ly, z0, rx, ry, h, m, yaw=0.0):
-    return dict(t="mound", lx=lx, ly=ly, z0=z0, rx=rx, ry=ry, h=h, m=m, yaw=yaw)
+def bank(lx, ly, z0, rx, ry, h, m, ph1, ph2):
+    """A sand bank along local Y: rx its half width across, ry its half length,
+    h its highest; `ph1` and `ph2` (0-1) set how its crest rises and wanders."""
+    return dict(t="bank", lx=lx, ly=ly, z0=z0, rx=rx, ry=ry, h=h, m=m, ph1=ph1, ph2=ph2)
 
 
 def bar(a, b, r, m):
@@ -183,9 +235,17 @@ def k_block(W, D, H, s):
     inset = 120.0
     bw, bd = W - 2 * inset, D - 2 * inset
     roof = H - 160.0
-    out = [box(0, 0, 0, bw, bd, roof, "M_City_Concrete")]
-    out += _facade(bw, bd, roof, 40.0, FLOOR_CM, "M_City_Concrete", s, balcony=0.35)
-    out += [box(0, 0, roof, bw, bd, 110.0, "M_City_Concrete")]          # parapet ring as a cap
+    # rendered, bare concrete or brick: a street is not one colour
+    wall = ("M_City_Plaster", "M_City_Concrete", "M_City_Brick")[int(h01(s, 7) * 2.999)]
+    out = [box(0, 0, 0, bw, bd, roof, wall)]
+    out += _facade(bw, bd, roof, 40.0, FLOOR_CM, wall, s, balcony=0.35)
+    out += [box(0, 0, roof, bw, bd, 110.0, wall)]          # parapet ring as a cap
+    # the ground floor: a plinth, a door on each long side under an awning
+    out.append(box(0, 0, 0, bw + 12.0, bd + 12.0, 45.0, "M_City_Stone"))
+    for side in (0, 2):
+        u = (h01(s, side) - 0.5) * bw * 0.4
+        out.append(_on_side(side, bw, bd, u, 130.0, 10.0, 0.0, 240.0, "M_City_Steel", proud=10.0))
+        out.append(_on_side(side, bw, bd, u, 260.0, 96.0, 262.0, 12.0, "M_City_Canvas", proud=96.0))
     out += [box(0, 0, roof + 110.0, bw - 60.0, bd - 60.0, 10.0, "M_City_Steel")]
     for i in range(2):
         out.append(cyl((i - 0.5) * bw * 0.4, bd * 0.15, roof + 120.0, 70.0, 40.0 if H < 300 else 150.0 - 110.0, "M_City_Steel"))
@@ -220,15 +280,16 @@ def k_tower(W, D, H, s):
 
 
 def k_hoarding(W, D, H, s):
-    """A building site's hoarding: posts and long panels, a top rail."""
+    """A building site's hoarding round the rim: posts and long panels along
+    it (local Y), the panels on the district's side (-X), a top rail."""
     out = []
-    n = max(2, int(W // 240.0))
+    n = max(2, int(D // 240.0))
     for i in range(n + 1):
-        out.append(box(-W / 2 + 6 + (W - 12) * i / n, 0, 0, 12.0, 12.0, H, "M_City_Wood"))
+        out.append(box(0, -D / 2 + 6 + (D - 12) * i / n, 0, 12.0, 12.0, H, "M_City_Wood"))
     for i in range(n):
-        x = -W / 2 + (i + 0.5) * W / n
-        out.append(box(x, D * 0.2, 10.0, W / n - 8.0, 4.0, H - 40.0, "M_City_Corrugated" if h01(s, i) < 0.5 else "M_City_Wood"))
-    out.append(box(0, 0, H - 10.0, W, 10.0, 10.0, "M_City_Steel"))
+        y = -D / 2 + (i + 0.5) * D / n
+        out.append(box(-8.0, y, 10.0, 4.0, D / n - 8.0, H - 20.0, "M_City_Corrugated" if h01(s, i) < 0.5 else "M_City_Wood"))
+    out.append(box(0, 0, H - 10.0, 10.0, D, 10.0, "M_City_Steel"))
     return out
 
 
@@ -270,11 +331,12 @@ def k_chimney(W, D, H, s):
 
 
 def k_wall(W, D, H, s):
-    """A yard wall: brick between piers, a concrete coping."""
-    out = [box(0, 0, 0, W, D * 0.6, H - 20.0, "M_City_Brick")]
-    n = max(2, int(W // 300.0))
+    """A yard wall round the rim (local Y): brick between piers, a concrete
+    coping."""
+    out = [box(0, 0, 0, W * 0.6, D, H - 20.0, "M_City_Brick")]
+    n = max(2, int(D // 300.0))
     for i in range(n + 1):
-        out.append(box(-W / 2 + 25 + (W - 50) * i / n, 0, 0, 50.0, D, H - 20.0, "M_City_Brick"))
+        out.append(box(0, -D / 2 + 25 + (D - 50) * i / n, 0, W, 50.0, H - 20.0, "M_City_Brick"))
     out.append(box(0, 0, H - 20.0, W, D, 20.0, "M_City_Concrete"))
     return out
 
@@ -322,13 +384,30 @@ def k_crane(W, D, H, s):
 
 
 def k_quay(W, D, H, s):
-    """A quay edge: a concrete wall, a timber fender, bollards."""
-    out = [box(0, 0, 0, W, D, H - 10.0, "M_City_Concrete"),
-           box(0, 0, H - 10.0, W, D, 10.0, "M_City_Steel"),
-           box(0, -D / 2 + 6, 20.0, W, 12.0, H * 0.5, "M_City_Wood")]
-    for i in range(max(1, int(W // 450.0))):
-        out.append(cyl(-W / 2 + 120 + i * 450.0, 0, H, 14.0, 0.0 + min(45.0, 0.0 + 45.0), "M_City_Steel", segs=10))
-    return [p for p in out if p["t"] != "cyl" or abs(p["lx"]) < W / 2 - 14]
+    """A quay edge round the rim (local Y): a concrete wall, a timber fender
+    on the district's side (-X), bollards along the top."""
+    out = [box(6.0, 0, 0, W - 12.0, D, H - 50.0, "M_City_Concrete"),
+           box(0, 0, H - 50.0, W, D, 10.0, "M_City_Steel"),
+           box(-W / 2 + 6, 0, 20.0, 12.0, D, H * 0.5, "M_City_Wood")]
+    n = max(1, int(D // 300.0))
+    for i in range(n):
+        out.append(cyl(0, -D / 2 + (i + 0.5) * D / n, H - 40.0, 14.0, 40.0, "M_City_Steel", segs=10))
+    return out
+
+
+def _framed(panes):
+    """A wide pane gets a bar down it and one across, so it reads as a window
+    and not as a hoarding (by day a single lit one looked like a screen)."""
+    bars = []
+    for q in panes:
+        if q["m"] not in ("M_City_Glass", "M_City_Lit") or max(q["w"], q["d"]) <= 140.0:
+            continue
+        x = q["w"] > q["d"]                             # on the front or the back
+        bars.append(box(q["lx"], q["ly"], q["z0"], 8.0 if x else q["w"] + 4.0, q["d"] + 4.0 if x else 8.0,
+                        q["h"], "M_City_Steel"))
+        bars.append(box(q["lx"], q["ly"], q["z0"] + q["h"] * 0.7, q["w"] if x else q["w"] + 4.0,
+                        q["d"] + 4.0 if x else q["d"], 7.0, "M_City_Steel"))
+    return panes + bars
 
 
 def k_front(W, D, H, s):
@@ -340,11 +419,30 @@ def k_front(W, D, H, s):
     for i in range(n):
         x = -W / 2 + 10 + (W - 20) * (i + 0.5) / n
         m = "M_City_Lit" if h01(s, i) < 0.45 else "M_City_Glass"
-        out.append(box(x, -D / 2 + 34, 20.0, (W - 20) / n * 0.8, 8.0, gf - 60.0, m))
+        pw = (W - 20) / n * 0.8
+        out.append(box(x, -D / 2 + 34, 20.0, pw, 8.0, gf - 60.0, m))
+        out.append(box(x, -D / 2 + 29, 20.0, 7.0, 4.0, gf - 60.0, "M_City_Steel"))                     # the shop front's
+        out.append(box(x, -D / 2 + 29, 20.0 + (gf - 60.0) * 0.72, pw, 4.0, 7.0, "M_City_Steel"))       # frame across it
     out.append(box(0, -D / 2 + 30, gf - 30.0, W - 20.0, 60.0, 50.0, "M_City_Steel"))     # the sign band
     out.append(box(0, -D / 2 + 30, gf - 70.0, W - 40.0, 60.0, 10.0, "M_City_Canvas"))   # the awning
-    out += _facade(W - 20.0, D - 60.0, H - 60.0, gf + 20.0, FLOOR_CM, "M_City_Plaster", s, sides=(0,))
-    out.append(box(0, 20, H - 60.0, W - 20.0, D - 60.0, 50.0, "M_City_Steel"))
+    # a low front still has one storey of windows: above its sign band where
+    # there is 1.5 m for one, and on its sides and back (the body stands 20
+    # back of the middle) -- from the street it is as often them that shows
+    body = H - 60.0
+    up = body - gf - 20.0
+    out += _framed(_facade(W - 20.0, D - 60.0, body, gf + 20.0, min(FLOOR_CM, up) if up >= 150.0 else FLOOR_CM,
+                           "M_City_Plaster", s, sides=(0,)))
+    around = [dict(q, ly=q["ly"] + 20.0) for q in
+              _facade(W - 20.0, D - 60.0, body, 10.0, min(FLOOR_CM, body - 10.0), "M_City_Plaster", s + 1,
+                      sides=(1, 2, 3))]
+    door = _on_side(2, W - 20.0, D - 60.0, -W * 0.2, 100.0, 9.0, 0.0, 220.0, "M_City_Steel", proud=9.0)
+    door = dict(door, ly=door["ly"] + 20.0)
+    # the back door takes the place of the window it would have cut across
+    out += _framed([q for q in around if not (q["m"] in ("M_City_Glass", "M_City_Lit") and q["z0"] < door["h"]
+                                              and abs(q["ly"] - door["ly"]) < 10.0
+                                              and abs(q["lx"] - door["lx"]) < (q["w"] + door["w"]) / 2.0)])
+    out.append(door)
+    out.append(box(0, 20, H - 60.0, W - 20.0, D - 60.0, 50.0, "M_City_Concrete"))
     # the door, between two panes, and the plant on the roof
     out.append(box(W * 0.12, -D / 2 + 33, 0.0, 110.0, 10.0, min(230.0, gf - 70.0), "M_City_Steel"))
     out.append(box(-W * 0.2, D * 0.1, H - 10.0, min(140.0, W * 0.3), 80.0, 10.0, "M_City_Steel"))
@@ -364,13 +462,14 @@ def k_mast(W, D, H, s):
 
 
 def k_rail(W, D, H, s):
-    """A quayside rail: posts, a top rail, two mid wires."""
+    """A quayside rail round the rim (local Y): posts, a top rail, two mid
+    wires."""
     out = []
-    n = max(2, int(W // 200.0))
+    n = max(2, int(D // 200.0))
     for i in range(n + 1):
-        out.append(box(-W / 2 + 4 + (W - 8) * i / n, 0, 0, 8.0, 8.0, H, "M_City_Steel"))
+        out.append(box(0, -D / 2 + 4 + (D - 8) * i / n, 0, 8.0, 8.0, H, "M_City_Steel"))
     for z, t in ((H - 6.0, 6.0), (H * 0.6, 2.0), (H * 0.3, 2.0)):
-        out.append(box(0, 0, z, W, t, t, "M_City_Steel"))
+        out.append(box(0, 0, z, t, D, t, "M_City_Steel"))
     return out
 
 
@@ -379,11 +478,16 @@ def k_wreck(W, D, H, s):
     the wheels gone to rims."""
     L, Wd = W, D * 0.55
     body = min(H * 0.55, 90.0)
-    out = [box(0, 0, 25.0, L * 0.92, Wd, body - 25.0, "M_City_Steel"),
-           box(-L * 0.05, 0, body, L * 0.45, Wd * 0.88, min(H - body, 60.0), "M_City_Steel", batter=8.0)]
+    cab = min(H - body, 60.0)
+    out = [box(0, 0, 25.0, L * 0.92, Wd, body - 25.0, "M_City_Rust"),
+           box(-L * 0.05, 0, body, L * 0.45, Wd * 0.88, cab, "M_City_Rust", batter=8.0)]
+    for side in (-1, 1):                    # the glass is gone: dark holes
+        out.append(box(-L * 0.05, side * (Wd * 0.44 - 2.0), body + 8.0, L * 0.45 - 30.0, 4.0, cab - 18.0, "M_City_Glass"))
+        out.append(box(-L * 0.05 + side * (L * 0.225 - 2.0), 0, body + 8.0, 4.0, Wd * 0.88 - 26.0, cab - 18.0, "M_City_Glass"))
     for ix in (-1, 1):
         for iy in (-1, 1):
-            out.append(box(ix * L * 0.3, iy * (Wd / 2 - 6), 0, 50.0, 14.0, 40.0, "M_City_Steel"))
+            x = ix * L * 0.3
+            out.append(bar((x, iy * (Wd / 2 - 12.0), 21.0), (x, iy * (Wd / 2 + 2.0), 21.0), 21.0, "M_City_Steel"))
     return out
 
 
@@ -407,23 +511,73 @@ def k_pylon(W, D, H, s):
 
 
 def k_barrier(W, D, H, s):
-    """A jersey barrier run: a wide foot, a tall stem, the joins."""
+    """A jersey barrier run round the rim (local Y): a wide foot, a narrow
+    stem, the joins."""
     out = []
-    n = max(1, int(W // 300.0))
+    n = max(1, int(D // 300.0))
     for i in range(n):
-        x = -W / 2 + (i + 0.5) * W / n
-        out.append(box(x, 0, 0, W / n - 6.0, D, H * 0.25, "M_City_Concrete"))
-        out.append(box(x, 0, H * 0.25, W / n - 6.0, D * 0.45, H * 0.75, "M_City_Concrete", batter=4.0))
+        y = -D / 2 + (i + 0.5) * D / n
+        out.append(box(0, y, 0, W * 0.7, D / n - 6.0, H * 0.25, "M_City_Concrete"))
+        out.append(box(0, y, H * 0.25, W * 0.35, D / n - 6.0, H * 0.75, "M_City_Concrete", batter=4.0))
     return out
 
 
 def k_tent(W, D, H, s):
-    """A Bedouin tent: poles, the ridge, a black canvas sloped to the
-    ground at the back and open at the front, the guy ropes."""
-    out = [prism(0, D * 0.05, 0.0, W * 0.94, D * 0.9, H * 0.96, "M_City_Canvas", ridge=0.42)]
+    """A Bedouin tent: goat-hair cloth on poles -- a pitched roof from the
+    eaves up, a back wall and two sides, the front open, a rug inside and the
+    guy ropes pegged out. It was one solid wedge until 2026-12-31."""
+    eaves, w, d = H * 0.52, W * 0.86, D * 0.80
+    out = [prism(0, 0, eaves, w, d, H * 0.96 - eaves, "M_City_Canvas", ridge=0.5),
+           box(0, d / 2 - 4.0, 0.0, w, 8.0, eaves, "M_City_Canvas"),
+           box(0, 0.0, 0.0, w * 0.8, d * 0.72, 3.0, "M_City_Seat")]          # the rug
+    for x in (-w / 2 + 4.0, w / 2 - 4.0):
+        out.append(box(x, d * 0.12, 0.0, 8.0, d * 0.76, eaves, "M_City_Canvas"))
     for i in range(3):
-        out.append(cyl(-W * 0.35 + i * W * 0.35, -D * 0.05, 0.0, 5.0, H, "M_City_Wood", segs=8))
-    out.append(box(0, -D * 0.05, H - 8.0, W * 0.8, 8.0, 8.0, "M_City_Wood"))
+        x = -w / 2 + 14.0 + i * (w - 28.0) / 2.0
+        out.append(cyl(x, -d / 2 + 8.0, 0.0, 5.0, eaves, "M_City_Wood", segs=8))
+        out.append(cyl(x, 0.0, 0.0, 5.0, H * 0.96, "M_City_Wood", segs=8))
+    for x in (-w / 2 + 14.0, w / 2 - 14.0):
+        out.append(bar((x, -d / 2 + 8.0, eaves - 6.0), (x, -D / 2 + 8.0, 2.0), 1.5, "M_City_Wood"))
+    # the sadu weave: a red band with a pale line round the walls, and a
+    # valance over the open front
+    out += [box(0, d / 2 + 1.0, eaves * 0.45, w - 2.0, 2.0, eaves * 0.22, "M_City_Sadu"),
+            box(0, d / 2 + 2.5, eaves * 0.54, w - 2.0, 1.0, eaves * 0.04, "M_City_Plaster"),
+            box(0, -d / 2 + 1.0, eaves - 24.0, w, 2.0, 24.0, "M_City_Sadu"),
+            box(0, -d / 2 - 0.5, eaves - 15.0, w, 1.0, 4.0, "M_City_Plaster")]
+    for side in (-1, 1):
+        x = side * (w / 2 + 1.0)
+        out += [box(x, d * 0.12, eaves * 0.45, 2.0, d * 0.76, eaves * 0.22, "M_City_Sadu"),
+                box(x + side * 1.5, d * 0.12, eaves * 0.54, 1.0, d * 0.76, eaves * 0.04, "M_City_Plaster")]
+    return out
+
+
+def k_lamp(W, D, H, s):
+    """A street lamp: a concrete foot, a steel post, an arm out over the
+    street (local +X) and a lamp head on it, unlit by day."""
+    r = W / 2.0
+    return [box(0, 0, 0, r * 1.5, r * 1.5, 16.0, "M_City_Concrete"),
+            cyl(0, 0, 16.0, r * 0.55, 40.0, "M_City_Steel", segs=12),
+            cyl(0, 0, 56.0, r * 0.36, H - 96.0, "M_City_Steel", r_top=r * 0.26, segs=10),
+            bar((0.0, 0.0, H - 42.0), (13.0, 0.0, H - 18.0), 2.5, "M_City_Steel"),
+            box(12.0, 0, H - 56.0, 15.0, 15.0, 5.0, "M_City_Steel"),
+            box(12.0, 0, H - 51.0, 13.0, 13.0, 30.0, "M_City_Plaster"),
+            box(12.0, 0, H - 21.0, 19.0, 19.0, 7.0, "M_City_Steel")]
+
+
+def k_lantern(W, D, H, s):
+    """The desert camp's lantern post: a wooden post footed in stones, a peg
+    out toward the path (local +X), a hurricane lantern hung from it."""
+    out = []
+    for i in range(3):
+        a = 2.0 * math.pi * (i + 0.4 * h01(s, i)) / 3.0
+        out.append(rock(8.0 * math.cos(a), 8.0 * math.sin(a), 0.0, 8.0, 8.0, 11.0, "M_City_Stone", s + i))
+    hang = H * 0.68
+    out += [cyl(0, 0, 0, 5.5, H * 0.78, "M_City_Wood", r_top=4.0, segs=8),
+            bar((0.0, 0.0, H * 0.74), (17.0, 0.0, H * 0.74), 2.5, "M_City_Wood"),
+            bar((14.0, 0.0, H * 0.74), (14.0, 0.0, hang), 0.8, "M_City_Steel"),
+            box(14.0, 0, hang - 6.0, 14.0, 14.0, 6.0, "M_City_Steel"),
+            box(14.0, 0, hang - 30.0, 11.0, 11.0, 24.0, "M_City_Plaster"),
+            box(14.0, 0, hang - 35.0, 14.0, 14.0, 5.0, "M_City_Steel")]
     return out
 
 
@@ -438,23 +592,36 @@ def k_rock(W, D, H, s):
 
 
 def k_dune(W, D, H, s):
-    """A drift of sand against the camp's edge."""
-    return [mound(0, 0, 0.0, W / 2.0, D / 2.0, H, "M_City_Sand")]
+    """A dune bank along the camp's edge (local Y): one ridge of sand the length
+    of the plot, its crest rising, falling and wandering, low at the ends so
+    neighbours read as one bank. (Until 2026-12-31 it was domes, which read as
+    loaves.)"""
+    return [bank(0.0, 0.0, 0.0, W * 0.5, D * 0.5, H * (0.55 + 0.3 * h01(s, 0)), "M_City_Dune",
+                 h01(s, 1), h01(s, 2))]
 
 
 def k_seating(W, D, H, s):
-    """Arena stands: tiers stepping up away from the floor (local -Y),
-    seat rows on each, a back wall, aisle stairs."""
+    """Arena stands: tiers stepping up away from the district's middle (local
+    +X faces it), a bench plank on each, split by an aisle of half steps, and
+    a back wall. (Until 2026-12-31 the tiers ran sideways, and the benches
+    were solid blue blocks with one block through the front: from the street
+    they read as cubes.)"""
     tiers = max(3, int(H // 60.0))
+    rise, run = H / tiers, W / tiers
+    gap = 90.0
+    half = (D - 20.0 - gap) / 2.0
     out = []
     for t in range(tiers):
-        y = -D / 2 + (t + 0.5) * D / tiers
-        z = H * t / tiers
-        out.append(box(0, y, 0.0, W, D / tiers, z + H / tiers * 0.6, "M_City_Concrete"))
-        out.append(box(0, y - D / tiers * 0.15, z + H / tiers * 0.6, W - 20.0, D / tiers * 0.35,
-                       min(30.0, 0.35 * H / tiers), "M_City_Seat"))
-    out.append(box(0, D / 2 - 10, 0, W, 20.0, H, "M_City_Concrete"))
-    out.append(box(0, 0, 0, 80.0, D, H * 0.55, "M_City_Concrete"))
+        x = W / 2 - (t + 0.5) * run
+        top = H * t / tiers + rise * 0.6
+        out.append(box(x, 0, 0.0, run, D, top, "M_City_Concrete"))
+        seat_x = x + run * 0.12
+        for side in (-1, 1):
+            y = side * (gap / 2 + half / 2)
+            out.append(box(seat_x, y, top, run * 0.12, half, 12.0, "M_City_Steel"))        # the bench's iron
+            out.append(box(seat_x, y, top + 12.0, run * 0.42, half, 7.0, "M_City_Seat"))   # its plank
+        out.append(box(x + run * 0.36, 0, top, run * 0.28, gap - 20.0, rise * 0.35, "M_City_Concrete"))   # the aisle's half step
+    out.append(box(-W / 2 + 10, 0, 0, 20.0, D, H, "M_City_Concrete"))
     return out
 
 
@@ -472,25 +639,35 @@ def k_floodlight(W, D, H, s):
 
 
 def k_bowl(W, D, H, s):
-    """A segment of the arena's bowl: an outer wall with ribs, the top
-    tier's lip, a lit band of the concourse."""
-    out = [box(0, 0, 0, W, D * 0.5, H - 40.0, "M_City_Concrete")]
-    n = max(2, int(W // 300.0))
+    """A segment of the arena's bowl round the rim (local Y): a wall with
+    ribs, a gate and a window in every bay, a lit band of the concourse on the
+    district's side (-X), the top tier's lip."""
+    out = [box(0, 0, 0, W * 0.5, D, H - 40.0, "M_City_Concrete")]
+    n = max(2, int(D // 300.0))
     for i in range(n + 1):
-        out.append(box(-W / 2 + 20 + (W - 40) * i / n, 0, 0, 40.0, D, H - 40.0, "M_City_Concrete"))
+        out.append(box(0, -D / 2 + 20 + (D - 40) * i / n, 0, W, 40.0, H - 40.0, "M_City_Concrete"))
     out.append(box(0, 0, H - 40.0, W, D, 40.0, "M_City_Steel"))
-    out.append(box(0, -D * 0.25 - 2.0, H * 0.45, W - 40.0, 4.0, 40.0, "M_City_Lit"))
+    bay = (D - 40.0) / n
+    face = W * 0.25 + 2.0
+    out.append(box(-face, 0, H * 0.45, 4.0, D - 40.0, 40.0, "M_City_Lit"))
+    for i in range(n):
+        y = -D / 2 + 20 + bay * (i + 0.5)
+        out.append(box(-face, y, 0.0, 4.0, bay * 0.45, H * 0.30, "M_City_Glass"))
+        out.append(box(-face, y, H * 0.62, 4.0, bay * 0.30, H * 0.14, "M_City_Glass"))
+        out.append(box(face, y, 0.0, 4.0, bay * 0.35, H * 0.24, "M_City_Glass"))
     return out
+
 
 
 KINDS = dict(block=k_block, tower=k_tower, hoarding=k_hoarding, hall=k_hall, chimney=k_chimney, wall=k_wall,
              shed=k_shed, crane=k_crane, quay=k_quay, front=k_front, mast=k_mast, rail=k_rail,
              wreck=k_wreck, pylon=k_pylon, barrier=k_barrier, tent=k_tent, rock=k_rock, dune=k_dune,
-             seating=k_seating, floodlight=k_floodlight, bowl=k_bowl)
+             seating=k_seating, floodlight=k_floodlight, bowl=k_bowl, lamp=k_lamp, lantern=k_lantern)
 THEMES = ("Gym", "Fishmarket", "Towers", "Marina", "Highway", "Desert", "Arena")
 # the least each kind is made of: one box is a cube, which is what this replaces
 DETAIL = dict(block=16, tower=20, hoarding=6, hall=14, chimney=3, wall=4, shed=7, crane=20, quay=3, front=8,
-              mast=4, rail=5, wreck=5, pylon=20, barrier=2, tent=4, rock=1, dune=1, seating=8, floodlight=6, bowl=4)
+              mast=4, rail=5, wreck=5, pylon=20, barrier=2, tent=12, rock=1, dune=1, seating=8, floodlight=6, bowl=4,
+              lamp=7, lantern=8)
 
 
 # ------------------------------------------------------------- the plan
@@ -513,6 +690,8 @@ def pieces_of(row):
         out = [dict(p, z0=p["z0"] + 80.0) if "z0" in p else p for p in out]
     if "unknown_mat" in _SAB and row["kind"] == "tower":
         out.append(box(0, 0, 0, 10, 10, 10, "M_City_Gold"))
+    if "fins" in _SAB and row["kind"] == "hoarding":
+        out = [dict(p, ly=p["ly"] * 0.05, d=min(p["d"], p["w"])) for p in out]
     if "dark_city" in _SAB:
         out = [dict(p, m="M_City_Glass") if p["m"] == "M_City_Lit" else p for p in out]
     return out
@@ -532,11 +711,9 @@ def _extent(p):
     if t == "cyl":
         R = max(p["r"], p["r_top"])
         return p["lx"] - R, p["lx"] + R, p["ly"] - R, p["ly"] + R, p["z0"], p["z0"] + p["h"]
-    if t in ("rock", "mound"):
+    if t in ("rock", "bank"):
         rx, ry = p["rx"], p["ry"]
         hz = p["rz"] if t == "rock" else p["h"]
-        if t == "mound" and p.get("yaw"):
-            rx = ry = max(rx, ry)
         return p["lx"] - rx, p["lx"] + rx, p["ly"] - ry, p["ly"] + ry, p["z0"], p["z0"] + hz
     a = math.radians(p.get("yaw", 0.0))
     c, s = abs(math.cos(a)), abs(math.sin(a))
@@ -575,6 +752,124 @@ def plan():
         r["sector"] = int(ang / (2 * math.pi) * SECTORS) % SECTORS
         r["pieces"] = pieces_of(r)
         dd["rows"].append(r)
+    out["floors"] = floor_rows(P, out["districts"])
+    return out
+
+
+def floor_rows(P, districts):
+    """Each themed district's ground disc and paving, which the city's ground
+    and street meshes replace (build_world hides them, collision kept), with
+    the street's own line and spurs on the district."""
+    floors = []
+    for idx, D in sorted(P["districts"].items()):
+        d = districts.get(D["stage"]["Name"])
+        if d is None or D["stage"]["Theme"] not in SURFACES:
+            continue
+        d["idx"] = idx
+        d["path"] = D["path"]
+        d["spurs"] = [s for s in D["night"]["street"] if s["width"] != BW.STREET_HALF_WIDTH * 2.0]
+        if "no_spurs" in _SAB:
+            d["spurs"] = []
+        for i, p in enumerate(P["scenery"]):
+            if p.get("district") != idx:
+                continue
+            part = ("Ground" if p["kind"] == "ground" else
+                    "Street" if p["kind"] == D["vocab"]["paving"] and not p["solid"] else None)
+            if part and not ("no_ground" in _SAB and part == "Ground"):
+                floors.append(dict(row=i, kind=p["kind"], district=idx, sector=part, p=p))
+    return floors
+
+
+def ribbon(pts):
+    """A polyline's cross-sections (x, y, mx, my, arc), cm: the point `off`
+    from the centre line is (x + mx off, y + my off), off > 0 to the left,
+    mitred so both edges run true through a bend."""
+    pts = [pts[0]] + [b for a, b in zip(pts, pts[1:]) if math.dist(a, b) > 1.0]
+    dirs = [((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)) for a, b in zip(pts, pts[1:])]
+    out, arc = [], 0.0
+    for i, (x, y) in enumerate(pts):
+        if i:
+            arc += math.dist(pts[i - 1], pts[i])
+        a, b = dirs[max(i - 1, 0)], dirs[min(i, len(dirs) - 1)]
+        mx, my = -(a[1] + b[1]), a[0] + b[0]
+        n = math.hypot(mx, my) or 1.0
+        mx, my = mx / n, my / n
+        k = 1.0 / max(0.5, -mx * a[1] + my * a[0])
+        out.append((x, y, mx * k, my * k, arc))
+    return out
+
+
+def along(sec, s):
+    """The cross-section at arc length s, between two of ribbon()'s."""
+    for a, b in zip(sec, sec[1:]):
+        if a[4] <= s <= b[4]:
+            t = (s - a[4]) / max(b[4] - a[4], 1e-9)
+            return tuple(u + (v - u) * t for u, v in zip(a, b))
+    return sec[-1]
+
+
+# the street, cm over the ground disc's top: the ground a hair over the roads'
+# own tops, the spurs under the street they leave, the paint over it
+Z_GROUND, Z_SPUR, Z_STREET, Z_PAINT = 0.4, 1.0, 1.5, 1.75
+EDGE = dict(slab=("M_City_Concrete", 16.0, 7.0), asphalt=("M_City_Concrete", 16.0, 7.0),
+            planks=("M_City_Wood", 12.0, 6.0))       # a kerb or an edge beam: (surface, width, height)
+
+
+def street_quads(d, kind):
+    """The street of a district as quads: (surface, [4 x (x, y, z) cm], [4 x
+    (u, v) tiles]). The path at STREET_HALF_WIDTH, its spurs, a kerb or an
+    edge beam along the path (none where a spur leaves it), and a highway's
+    lane paint. A board walk's boards run across it, everything else along."""
+    half = BW.STREET_HALF_WIDTH
+    tile = TILE_M["Street"] * 100.0
+    road = "M_City_%sStreet" % d["theme"]
+    out = []
+
+    def uv(arc, off):
+        return (-off / tile, arc / tile) if kind == "planks" else (arc / tile, off / tile)
+
+    def band(sec, lo, hi, z, surf):
+        for a, b in zip(sec, sec[1:]):
+            q = ((a, lo), (b, lo), (b, hi), (a, hi))                 # counter-clockwise from above
+            out.append((surf, [(s[0] + s[2] * o, s[1] + s[3] * o, z) for s, o in q], [uv(s[4], o) for s, o in q]))
+
+    def beam(a, b, lo, hi, h, surf):
+        band((a, b), lo, hi, h, surf)
+        for o, flip in ((lo, False), (hi, True)):
+            q = [(a, 0.0), (b, 0.0), (b, h), (a, h)]
+            if flip:
+                q.reverse()
+            out.append((surf, [(s[0] + s[2] * o, s[1] + s[3] * o, z) for s, z in q],
+                        [(s[4] / tile, z / tile) for s, z in q]))
+
+    sec = ribbon(d["path"])
+    band(sec, -half, half, Z_STREET, road)
+    for k, sp in enumerate(d["spurs"]):
+        band(ribbon([sp["a"], sp["b"]]), -sp["width"] / 2.0, sp["width"] / 2.0, Z_SPUR + 0.05 * k, road)
+
+    def mouth(a, b, off):
+        x = (a[0] + a[2] * off + b[0] + b[2] * off) / 2.0
+        y = (a[1] + a[3] * off + b[1] + b[3] * off) / 2.0
+        return any(BW.dist_to_path([sp["a"], sp["b"]], x, y) < sp["width"] / 2.0 + 20.0 for sp in d["spurs"])
+
+    if kind in EDGE:
+        surf, w, h = EDGE[kind]
+        for lo, hi in ((half - w, half), (-half, -half + w)):
+            for a, b in zip(sec, sec[1:]):
+                if not mouth(a, b, (lo + hi) / 2.0):
+                    beam(a, b, lo, hi, h, surf)
+    if kind == "asphalt":
+        end = sec[-1][4]
+        s = 150.0
+        while s < end:                                    # a dashed centre line, 3 m on 3 m off
+            s1 = min(s + 300.0, end)
+            sub_ = [along(sec, s)] + [c for c in sec if s < c[4] < s1] + [along(sec, s1)]
+            band(sub_, -7.0, 7.0, Z_PAINT, "M_City_Plaster")
+            s += 600.0
+        for off in (half - 45.0, -half + 45.0):            # and the edge lines
+            for a, b in zip(sec, sec[1:]):
+                if not mouth(a, b, off):
+                    band((a, b), off - 6.0, off + 6.0, Z_PAINT, "M_City_Plaster")
     return out
 
 
@@ -622,9 +917,28 @@ def check(C=None):
             if p["m"] not in CITY:
                 fails.append("a %s is made of %s, which is no city surface" % (r["kind"], p["m"]))
                 break
+        if BW.ROLE_OF_KIND.get(r["kind"]) == "rim" and D > W:          # its long side runs round the rim
+            ys = [v for p in ps for v in _extent(p)[2:4]]
+            if max(ys) - min(ys) < 0.8 * D:
+                fails.append("a %s stands across the rim like a fin (%.0f of its %.0f cm along it)"
+                             % (r["kind"], max(ys) - min(ys), D))
         if r["kind"] in ("block", "hall", "front", "tower"):
             lit_rooms += sum(p["m"] == "M_City_Lit" for p in ps)
             glass += sum(p["m"] in ("M_City_Lit", "M_City_Glass") for p in ps)
+    half = BW.STREET_HALF_WIDTH
+    for name, d in sorted(C["districts"].items()):
+        mine = [f for f in C["floors"] if f["district"] == d.get("idx")]
+        if not {"Ground", "Street"} <= {f["sector"] for f in mine}:
+            fails.append("%s has no ground or no street to lay" % name)
+            continue
+        for f in mine:                  # nothing hidden that the meshes do not cover
+            x, y = f["p"]["x"] - d["ox"], f["p"]["y"] - d["oy"]
+            if f["sector"] == "Ground" and f["p"]["sx"] / 2.0 > d["extent"] + SLACK_CM:
+                fails.append("%s's ground is wider than the disc laid over it" % name)
+            elif f["sector"] == "Street" and BW.dist_to_path(d["path"], x, y) > half + SLACK_CM and not any(
+                    BW.dist_to_path([s["a"], s["b"]], x, y) <= s["width"] / 2.0 + SLACK_CM for s in d["spurs"]):
+                fails.append("%s: a piece of paving lies off the street mesh" % name)
+                break
     share = lit_rooms / max(glass, 1)
     if not (LIT_SHARE[0] <= share <= LIT_SHARE[1]):
         fails.append("%.2f of the windows burn at night, outside %.2f-%.2f" % (share, LIT_SHARE[0], LIT_SHARE[1]))
@@ -641,7 +955,7 @@ def check(C=None):
     man = os.path.join(MODELS, "City_placement.json")
     if os.path.exists(man) and "skip_manifest" not in _SAB:
         built = {(c["row"], c["kind"]) for c in json.load(open(man))["plots"]}
-        planned = {(r["row"], r["kind"]) for r in C["rows"]}
+        planned = {(r["row"], r["kind"]) for r in C["rows"] + C["floors"]}
         if "moved_plot" in _SAB:
             planned = set(list(planned)[1:]) | {(10 ** 6, "block")}
         if built != planned:
@@ -653,7 +967,8 @@ def check(C=None):
 
 
 def bite():
-    cases = ["one_box", "overhang", "sunk", "floating", "unknown_mat", "dark_city", "no_builder"]
+    cases = ["one_box", "overhang", "sunk", "floating", "unknown_mat", "dark_city", "no_builder",
+             "no_ground", "no_spurs", "fins"]
     if os.path.exists(os.path.join(MODELS, "City_placement.json")):
         cases.append("moved_plot")
     caught = 0
@@ -699,6 +1014,7 @@ class City(BS.Souq):
         for name, (kind, row) in CITY.items():
             BS.PALETTE[name] = row
         self.P = dict(street_mesh="")
+        self.TILE_PX = {n: 512 for n in CITY if n.endswith("Ground")}     # seen from further, baked smaller
 
     def material(self, name, kind):
         bpy = self.bpy
@@ -715,7 +1031,8 @@ class City(BS.Souq):
                 b.inputs["Base Color"].default_value = c; b.inputs["Roughness"].default_value = 0.4
                 if "Emission Color" in b.inputs:
                     b.inputs["Emission Color"].default_value = c
-                    b.inputs["Emission Strength"].default_value = 4.0 if kind == "lit" else 12.0
+                    # by day a lit room is only a little brighter than its wall
+                    b.inputs["Emission Strength"].default_value = 0.8 if kind == "lit" else 12.0
             self.mats[name] = mat
             return mat
         return BS.Souq.material(self, name, kind)
@@ -755,18 +1072,32 @@ class City(BS.Souq):
             rot = Vector((0, 0, 1)).rotation_difference((b - a).normalized()).to_matrix().to_4x4()
             bmesh.ops.transform(bm, matrix=Matrix.Translation(a) @ rot, verts=new)
             lx = ly = 0.0
-        elif t in ("rock", "mound"):
-            segs, rings = (10, 6) if t == "rock" else (16, 6)
-            rx, ry = p["rx"] * cm, p["ry"] * cm
-            hz = (p["rz"] if t == "rock" else p["h"]) * cm
-            self._dome(bm, 0, 0, p["z0"] * cm, 1.0, m, segs=segs, rings=rings)
+        elif t == "rock":
+            rx, ry, hz = p["rx"] * cm, p["ry"] * cm, p["rz"] * cm
+            self._dome(bm, 0, 0, p["z0"] * cm, 1.0, m, segs=10, rings=6)
             new = [v for v in bm.verts if v not in before]
             for v in new:
-                k = 1.0
-                if t == "rock":
-                    k = 0.78 + 0.22 * BW.hash01(int((v.co.x * 97 + v.co.y * 57 + v.co.z * 31 + p["seed"]) * 1000) % 99991)
+                k = 0.78 + 0.22 * BW.hash01(int((v.co.x * 97 + v.co.y * 57 + v.co.z * 31 + p["seed"]) * 1000) % 99991)
                 v.co.x *= rx * k; v.co.y *= ry * k
                 v.co.z = p["z0"] * cm + (v.co.z - p["z0"] * cm) * hz
+            lx, ly = p["lx"], p["ly"]
+        elif t == "bank":
+            rx, ry, h, z0 = p["rx"] * cm, p["ry"] * cm, p["h"] * cm, p["z0"] * cm
+            rows = []
+            for i in range(23):
+                u = -1.0 + 2.0 * i / 22.0
+                end = 1.0 - 0.6 * (max(0.0, abs(u) - 0.6) / 0.4) ** 2
+                crest = h * end * (0.72 + 0.28 * math.sin(2.0 * math.pi * (0.8 * u + p["ph1"])))
+                off = 0.3 * rx * math.sin(2.0 * math.pi * (0.6 * u + p["ph2"]))
+                xs = [-rx + 2.0 * rx * j / 8.0 for j in range(9)]
+                up = [(x + rx) / (off + rx) if x < off else (rx - x) / (rx - off) for x in xs]
+                rows.append([bm.verts.new((x, u * ry, z0 + crest * math.sin(min(1.0, max(0.0, t)) * math.pi / 2.0) ** 1.6))
+                             for x, t in zip(xs, up)])
+            for a, b in zip(rows, rows[1:]):
+                for j in range(8):
+                    f = bm.faces.new((a[j], a[j + 1], b[j + 1], b[j])); f.material_index = m; f.smooth = True
+            for cap in (list(reversed(rows[0])), rows[-1]):        # the two ends, closed
+                bm.faces.new(cap).material_index = m
             lx, ly = p["lx"], p["ly"]
         else:
             raise KeyError(t)
@@ -797,6 +1128,56 @@ class City(BS.Souq):
                 self.kinds[mesh_name] = o
                 out[mesh_name] = dict(district=dname, sector=k, plots=len(rows), tris=sum(len(f.vertices) - 2 for f in o.data.polygons),
                                       materials=used)
+            if d["theme"] in SURFACES:
+                out.update(self.build_floor(dname, d))
+        return out
+
+    def build_floor(self, dname, d):
+        """The district's ground disc and street, about its middle:
+        SM_City_<district>_Ground and _Street."""
+        import bmesh
+        out = {}
+        ground = "M_City_%sGround" % d["theme"]
+        bm = bmesh.new()
+        E, ns = d["extent"] / 100.0, 96
+        nr = max(2, int(E // 20.0))
+        z = Z_GROUND / 100.0
+        mid = bm.verts.new((0.0, 0.0, z))
+        rings = [[bm.verts.new((E * j / nr * math.cos(2 * math.pi * i / ns), E * j / nr * math.sin(2 * math.pi * i / ns), z))
+                  for i in range(ns)] for j in range(1, nr + 1)]
+        for i in range(ns):
+            bm.faces.new((mid, rings[0][i], rings[0][(i + 1) % ns]))
+            for a, b in zip(rings, rings[1:]):
+                bm.faces.new((a[i], b[i], b[(i + 1) % ns], a[(i + 1) % ns]))
+        name = "SM_City_%s_Ground" % dname
+        o = self._new(name, bm, [self.mats[ground]], uv_tile=CITY[ground][1]["tile"])
+        self.kinds[name] = o
+        out[name] = dict(district=dname, sector="Ground", materials=[ground],
+                         plots=sum(f["district"] == d["idx"] and f["sector"] == "Ground" for f in self.C["floors"]),
+                         tris=sum(len(f.vertices) - 2 for f in o.data.polygons))
+
+        quads = street_quads(d, SURFACES[d["theme"]][0])
+        used = sorted({q[0] for q in quads})
+        bm = bmesh.new()
+        layer = bm.loops.layers.uv.new("UVMap")
+        for surf, pts, uvs in quads:
+            f = bm.faces.new([bm.verts.new((x / 100.0, y / 100.0, z / 100.0)) for x, y, z in pts])
+            f.material_index = used.index(surf)
+            for loop, uv in zip(f.loops, uvs):
+                loop[layer].uv = uv
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bm.normal_update()
+        name = "SM_City_%s_Street" % dname
+        me = self.bpy.data.meshes.new(name)
+        bm.to_mesh(me); bm.free(); me.update()
+        for m in used:
+            me.materials.append(self.mats[m])
+        o = self.bpy.data.objects.new(name, me)
+        self.bpy.context.scene.collection.objects.link(o)
+        self.kinds[name] = o
+        out[name] = dict(district=dname, sector="Street", materials=used,
+                         plots=sum(f["district"] == d["idx"] and f["sector"] == "Street" for f in self.C["floors"]),
+                         tris=sum(len(f.vertices) - 2 for f in me.polygons))
         return out
 
     def export_all(self, sectors):
@@ -820,7 +1201,7 @@ class City(BS.Souq):
                    districts={k: dict(theme=d["theme"], x=d["ox"], y=d["oy"], extent=d["extent"])
                               for k, d in self.C["districts"].items()},
                    sectors=sectors, plots=[dict(row=r["row"], kind=r["kind"], district=r["district"], sector=r["sector"])
-                                          for r in self.C["rows"]],
+                                          for r in self.C["rows"] + self.C["floors"]],
                    readback=dict(mesh=name, verts=got, height_m=max(zs) - min(zs)))
         with open(os.path.join(self.models, "City_placement.json"), "w", encoding="utf-8") as fh:
             json.dump(man, fh, indent=1)
@@ -836,15 +1217,6 @@ class City(BS.Souq):
             o.hide_render = not vis; o.hide_viewport = not vis
             o.location = (0, 0, 0)
         E = d["extent"] / 100.0
-        if "CityGround" not in bpy.data.objects:
-            bpy.ops.mesh.primitive_circle_add(vertices=64, radius=1.0, fill_type="NGON")
-            g = bpy.context.object; g.name = "CityGround"
-            g.data.materials.append(self.mats.get("M_City_Concrete"))
-        g = bpy.data.objects["CityGround"]; g.scale = (E, E, 1.0)
-        if dname.startswith("Mukhayyam"):
-            g.data.materials[0] = self.mats["M_City_Sand"]
-        else:
-            g.data.materials[0] = self.mats["M_City_Concrete"]
         sc = bpy.context.scene
         cam = bpy.data.objects.get("CityCam")
         if cam is None:
@@ -873,6 +1245,45 @@ class City(BS.Souq):
         return out
 
 
+def viewpoint(d):
+    """Where a district's preview stands: on its street, a little over a man's
+    height, looking along it -- the spot and way with the most building in
+    view, sunlit faces first, and at least 90 m of road still ahead, or the
+    street seems to stop short. (2026-12-31; it stood off the district's
+    biggest building before, with no street in the picture.) District metres."""
+    yaw = math.radians(BW.DAY_RIG["yaw"])
+    sun = (math.cos(yaw), math.sin(yaw))            # the way the light travels
+    sec = ribbon(d["path"])
+    plots = [(r["x"] - d["ox"], r["y"] - d["oy"], max(r["sx"], r["sy"]), r["sz"]) for r in d["rows"]]
+    best, s = None, 0.0
+    while s <= sec[-1][4]:
+        here = along(sec, s)
+        for way in (1.0, -1.0):
+            if (sec[-1][4] - s if way > 0 else s) < 9000.0:
+                continue
+            there = along(sec, min(max(s + way * 2500.0, 0.0), sec[-1][4]))
+            n = math.hypot(there[0] - here[0], there[1] - here[1])
+            if n < 1500.0:
+                continue
+            ux, uy = (there[0] - here[0]) / n, (there[1] - here[1]) / n
+            score = 0.0
+            for px, py, w, h in plots:
+                ahead = (px - here[0]) * ux + (py - here[1]) * uy
+                side = abs((py - here[1]) * ux - (px - here[0]) * uy)
+                if -w < ahead < 800.0 and side < w / 2 + 150.0:
+                    break                               # something in the eye's face
+                if 800.0 <= ahead < 9000.0 and side - w / 2 < 0.75 * ahead:     # inside the lens
+                    score += min(0.02, w * h / (ahead * ahead + side * side))
+            else:
+                score *= 0.3 + 0.7 * max(0.0, ux * sun[0] + uy * sun[1])
+                if best is None or score > best[0]:
+                    best = (score, here, (ux, uy))
+        s += 500.0
+    _, here, (ux, uy) = best
+    eye = (here[0] / 100.0, here[1] / 100.0, 3.0)
+    return eye, (eye[0] + ux * 25.0, eye[1] + uy * 25.0, 4.2)
+
+
 def render(samples=32, height=720):
     """Each district from the saved scene (scenes/City.blend), as the game
     draws it (anime_preview.render_scene and game_from: by day while it is
@@ -894,31 +1305,19 @@ def render(samples=32, height=720):
                 vis = o.name.startswith("SM_City_%s_" % dname)
                 o.hide_render = not vis; o.hide_viewport = not vis
         E = d["extent"] / 100.0
-        g = bpy.data.objects.get("CityGround")
-        if g is None:
-            bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type="NGON")
-            g = bpy.context.object; g.name = "CityGround"
-        g.scale = (E, E, 1.0)
-        g.data.materials.clear()
-        want = "M_City_Sand" if d["theme"] == "Desert" else "M_City_Concrete"
-        # the baked material (the bake renames; Blender may have suffixed it)
-        g.data.materials.append(next(m for m in bpy.data.materials
-                                     if m.name.split(".")[0] == want and "procedural" not in m.name))
+        old = bpy.data.objects.get("CityGround")       # the flat disc of before 2026-12-31
+        if old is not None:
+            bpy.data.objects.remove(old, do_unlink=True)
+        # the baked ground material (the bake renames; Blender may have suffixed it)
+        want = "M_City_%sGround" % d["theme"]
+        gmat = next(m for m in bpy.data.materials if m.name.split(".")[0] == want and "procedural" not in m.name)
         cam = bpy.data.objects.get("CityCam") or bpy.data.objects.new("CityCam", bpy.data.cameras.new("CityCam"))
         if cam.name not in sc.collection.objects:
             sc.collection.objects.link(cam)
-        # the district's biggest building, seen from the street side at a
-        # man's height and a little over: where the eye goes first
-        big = [r for r in d["rows"] if BW.ROLE_OF_KIND.get(r["kind"]) == "block"]
-        sub = max(big, key=lambda r: r["sz"] * r["sx"] * r["sy"])
-        sx_, sy_ = (sub["x"] - d["ox"]) / 100.0, (sub["y"] - d["oy"]) / 100.0
-        to_mid = Vector((-sx_, -sy_, 0.0)).normalized()
-        side = Vector((-to_mid.y, to_mid.x, 0.0))
-        dist = max(14.0, 2.4 * max(sub["sx"], sub["sy"]) / 100.0, 0.9 * sub["sz"] / 100.0)
-        cam.data.lens = 26
-        cam.location = Vector((sx_, sy_, 0.0)) + to_mid * dist + side * dist * 0.45 + Vector((0, 0, 4.0))
-        aim = Vector((sx_, sy_, 0.3 * sub["sz"] / 100.0))
-        cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+        eye, aim = viewpoint(d)
+        cam.data.lens = 24
+        cam.location = Vector(eye)
+        cam.rotation_euler = (Vector(aim) - cam.location).to_track_quat("-Z", "Y").to_euler()
         # the night, the world's own (build_map_scenes): WORLD_RIG's moon --
         # its bearing, colour and disc -- the world preview's sky, and each of
         # the district's fires sized against that moon on open ground (4 pi I
@@ -957,7 +1356,12 @@ def render(samples=32, height=720):
             if far is None:
                 bpy.ops.mesh.primitive_circle_add(vertices=96, radius=3000.0, fill_type="NGON", location=(0.0, 0.0, -0.02))
                 far = bpy.context.object; far.name = "CityFar"
-            far.data.materials.clear(); far.data.materials.append(g.data.materials[0])
+            far.data.materials.clear(); far.data.materials.append(gmat)
+            uv = far.data.uv_layers.get("UVMap") or far.data.uv_layers.new(name="UVMap")
+            tile = CITY[want][1]["tile"]                    # repeated, not stretched over 6 km
+            for loop, co in zip(far.data.loops, uv.data):
+                v = far.data.vertices[loop.vertex_index].co
+                co.uv = (v.x / tile, v.y / tile)
             cam.data.clip_end = 4000.0
         got, exposure = AP.render_scene(camera=cam, height=height, samples=samples)
         pic, m = AP.game_from(got, exposure)
@@ -975,7 +1379,11 @@ def render(samples=32, height=720):
 
 def build(fast=False):
     C = plan()
-    fails = check(C)
+    _SAB.add("skip_manifest")          # the manifest is what this writes: a stale one must not stop it
+    try:
+        fails = check(C)
+    finally:
+        _SAB.discard("skip_manifest")
     assert not fails, "the city plan fails its own checks: %s" % fails[0]
     city = City(C, fast=fast)
     sectors = city.build_sectors()

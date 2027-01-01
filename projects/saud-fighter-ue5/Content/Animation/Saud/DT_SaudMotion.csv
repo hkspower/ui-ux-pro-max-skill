@@ -4,6 +4,9 @@ A_Saud_Cross,Saud,Cross,A_Saud_Cross.fbx,0.360,11,3,rear_arm,false,false,Attack,
 A_Saud_Hook,Saud,Hook,A_Saud_Hook.fbx,0.480,14,4,rear_arm,false,false,Attack,,
 A_Saud_Kick,Saud,Kick,A_Saud_Kick.fbx,0.530,16,5,rear_leg,false,false,Attack,,
 A_Saud_Knee,Saud,Knee,A_Saud_Knee.fbx,0.470,14,4,rear_leg,false,false,Attack,,
+A_Saud_Uppercut,Saud,Uppercut,A_Saud_Uppercut.fbx,0.480,14,4,lead_arm,false,false,Attack,,
+A_Saud_Elbow,Saud,Elbow,A_Saud_Elbow.fbx,0.360,11,3,rear_arm,false,false,Attack,,
+A_Saud_LowKick,Saud,LowKick,A_Saud_LowKick.fbx,0.420,13,4,rear_leg,false,false,Attack,,
 A_Saud_Special,Saud,Special,A_Saud_Special.fbx,0.780,23,5,rear_leg,false,false,Attack,,
 A_Saud_Guard,Saud,,A_Saud_Guard.fbx,2.618,79,-1,,true,false,Idle,,
 A_Saud_Walk_Fwd,Saud,,A_Saud_Walk_Fwd.fbx,0.533,16,-1,,true,false,Walk,Fwd,
@@ -40,6 +43,7 @@ A_Saud_Hit_Head_Straight,Saud,,A_Saud_Hit_Head_Straight.fbx,0.340,10,-1,,false,f
 A_Saud_Hit_Head_Side,Saud,,A_Saud_Hit_Head_Side.fbx,0.340,10,-1,,false,false,Hit,,Head_Side
 A_Saud_Hit_Body_Front,Saud,,A_Saud_Hit_Body_Front.fbx,0.340,10,-1,,false,false,Hit,,Body_Front
 A_Saud_Hit_Body_Side,Saud,,A_Saud_Hit_Body_Side.fbx,0.340,10,-1,,false,false,Hit,,Body_Side
+A_Saud_Hit_Leg,Saud,,A_Saud_Hit_Leg.fbx,0.220,7,-1,,false,false,Hit,,Leg
 A_Saud_Down_Side,Saud,,A_Saud_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
 A_Saud_Down_Fold,Saud,,A_Saud_Down_Fold.fbx,0.850,26,-1,,false,false,Down,,Down_Fold
 A_Saud_Death,Saud,,A_Saud_Death.fbx,1.050,32,-1,,false,false,Dead,,

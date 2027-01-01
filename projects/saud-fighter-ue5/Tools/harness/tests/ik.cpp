@@ -836,7 +836,7 @@ static void Hands()
             std::fclose(F);
         }
         std::printf("  %d attack rows in the motion table\n", Rows);
-        Check(Rows == 6 && Wrong == 0, "StrikingLimb agrees with DT_SaudMotion's Limb for every attack");
+        Check(Rows == 9 && Wrong == 0, "StrikingLimb agrees with DT_SaudMotion's Limb for every attack");
     }
     {
         // every set's attack clips, men and Island: the table StrikeOf(Row, Set) reads is their Limb
@@ -905,7 +905,7 @@ static void Hands()
             const bool bMulti = Line.find("true", Line.size() - 6) != std::string::npos;
             if (ContactAlpha(Su + Ac + Rc - 1e-4f, Su, Ac, ContactLeadIn, bMulti) > 0.f) { ++Bad; std::printf("  %s still pulls as it ends\n", Name); }
         }
-        Check(Rows == 6 && Bad == 0, "every strike's pull is gone before its recovery ends");
+        Check(Rows == 9 && Bad == 0, "every strike's pull is gone before its recovery ends");
     }
 }
 
@@ -956,7 +956,7 @@ static void Contact()
 
     // ---- the table against motion_hits.py, read from the file
     std::map<std::string, FHitRow> Hits;
-    Check(ReadHitTable(Hits) && Hits.size() == 6, "motion_hits.py's TARGET and TIP read, six strikes");
+    Check(ReadHitTable(Hits) && Hits.size() == 9, "motion_hits.py's TARGET and TIP read, nine strikes");
     int BadMark = 0, BadTip = 0, BadCover = 0;
     for (const auto& It : Hits)
     {
@@ -965,13 +965,15 @@ static void Contact()
         const FVector Want(-H.Y * 100.f, -H.X * 100.f, H.Z * 100.f);   // Blender: facing -Y, +X his left, metres
         const bool BoneOk = (H.Bone == "head" && K.Bone == EMarkBone::Head)
                          || (H.Bone == "spine_02" && K.Bone == EMarkBone::Spine02)
-                         || (H.Bone == "spine_03" && K.Bone == EMarkBone::Spine03);
+                         || (H.Bone == "spine_03" && K.Bone == EMarkBone::Spine03)
+                         || (H.Bone == "thigh_l" && K.Bone == EMarkBone::ThighL);
         if (!BoneOk || FVector::Dist(K.Mark, Want) > 0.01f) { ++BadMark; std::printf("  %s: mark off motion_hits\n", It.first.c_str()); }
         const char Sd = H.Tip.empty() ? 0 : H.Tip.back();
         const bool TipOk = K.Side == Sd && (
             (H.Tip.rfind("hand_end_", 0) == 0 && K.Tip == ETip::Knuckles && K.Limb == ELimb::Arm)
          || (H.Tip.rfind("ball_", 0) == 0 && K.Tip == ETip::Ball && K.Limb == ELimb::Leg)
-         || (H.Tip.rfind("calf_", 0) == 0 && K.Tip == ETip::Knee && K.Limb == ELimb::Leg));   // the calf's joint is the knee
+         || (H.Tip.rfind("calf_", 0) == 0 && K.Tip == ETip::Knee && K.Limb == ELimb::Leg)     // the calf's joint is the knee
+         || (H.Tip.rfind("lowerarm_", 0) == 0 && K.Tip == ETip::Elbow && K.Limb == ELimb::Arm));  // the lowerarm's the elbow
         if (!TipOk) { ++BadTip; std::printf("  %s: tip off motion_hits (%s)\n", It.first.c_str(), H.Tip.c_str()); }
         if (H.X > 0.01f && CoverSide(K.Side) != 'l') ++BadCover;
         if (H.X < -0.01f && CoverSide(K.Side) != 'r') ++BadCover;
@@ -983,7 +985,7 @@ static void Contact()
 
     // ---- which way each strike is going as it lands (StrikeWay): the sparks and the fire are thrown that way
     {
-        const char* Rows[] = {"Jab", "Cross", "Hook", "Kick", "Knee", "Special"};
+        const char* Rows[] = {"Jab", "Cross", "Hook", "Kick", "Knee", "Special", "Uppercut", "Elbow", "LowKick"};
         const char* Sets[] = {"Saud", "Street", "Boss", "Saqr", "Zayos", "Monkey", "Gorilla"};
         int NotUnit = 0;
         for (const char* S : Sets)
@@ -994,19 +996,38 @@ static void Contact()
         Check(StrikeWay("Hook", "Saud").Y < -0.3 && StrikeWay("Hook", "Monkey").Y > 0.3,
               "a hook comes round from its own side: the right hand's to his left, the Monkey's left hand's to his right");
         // Saud's round kick and finisher: their clips' own last step into contact, forward, right, up
-        // (A_Saud_Kick and A_Saud_Special, measured off the baked clips 2026-12-23; measure again if they change)
-        const FVector ClipKick = FVector(0.48f, -0.83f, 0.28f).GetSafeNormal(), ClipSpecial = FVector(0.56f, -0.80f, 0.20f).GetSafeNormal();
+        // (A_Saud_Kick and A_Saud_Special, measured off the baked clips 2027-01-01; measure again if they change)
+        const FVector ClipKick = FVector(0.65f, -0.69f, 0.31f).GetSafeNormal(), ClipSpecial = FVector(0.57f, -0.79f, 0.23f).GetSafeNormal();
         const FVector SK = StrikeWay("Kick", "Saud"), SS = StrikeWay("Special", "Saud");
         Check(FVector::DotProduct(SK, ClipKick) > 0.985 && FVector::DotProduct(SS, ClipSpecial) > 0.985,
               "Saud's round kick and his finisher throw their sparks the way their clips land (within 10 degrees)");
         Check(-SK.Y > 2.0 * SK.Z && -SS.Y > 2.0 * SS.Z && SK.X > 0.3 && SS.X > 0.3,
               "... across to his left more than twice as far as up, and into the man");
-        const FVector MK = StrikeWay("Kick", "Street"), MS = StrikeWay("Special", "Boss");
-        Check(Near(static_cast<float>(MK.Z / MK.X), 0.70f / 0.55f) && Near(static_cast<float>(MK.Y / MK.X), -0.45f / 0.55f)
-              && Near(static_cast<float>(MS.Z / MS.X), 1.f) && Near(static_cast<float>(MS.Y / MS.X), -0.75f / 0.45f),
-              "the other sets' kick and spinning kick are as they were");
-        Check(FVector::Dist(StrikeWay("Kick"), MK) < 1e-6 && FVector::Dist(StrikeWay("Kick", "Saqr"), MK) < 1e-6,
-              "no set named, or any set but Saud's: the men's rows");
+        // his uppercut, elbow and low kick the same way (2027-01-01, measured off the baked clips)
+        const FVector ClipUpper = FVector(0.16f, 0.32f, 0.93f).GetSafeNormal(), ClipElbow = FVector(0.13f, -0.98f, -0.13f).GetSafeNormal(),
+                      ClipLow = FVector(0.64f, -0.76f, 0.10f).GetSafeNormal();
+        Check(FVector::DotProduct(StrikeWay("Uppercut", "Saud"), ClipUpper) > 0.985
+              && FVector::DotProduct(StrikeWay("Elbow", "Saud"), ClipElbow) > 0.985
+              && FVector::DotProduct(StrikeWay("LowKick", "Saud"), ClipLow) > 0.985,
+              "the uppercut throws its sparks up, the elbow and the low kick across, as their clips land");
+        // the other men's round kicks since 2027-01-01: their clips' own last step (A_<Set>_Kick and _Special)
+        const char* Kickers[] = {"Street", "Boss", "Saqr"};
+        const FVector Kicks[] = {FVector(0.65f, -0.69f, 0.31f), FVector(0.54f, -0.79f, 0.29f), FVector(0.65f, -0.74f, 0.17f)};
+        const FVector Spins[] = {FVector(0.56f, -0.80f, 0.23f), FVector(0.56f, -0.80f, 0.23f), FVector(0.52f, -0.85f, 0.12f)};
+        int Astray = 0;
+        for (int I = 0; I < 3; ++I)
+            Astray += (FVector::DotProduct(StrikeWay("Kick", Kickers[I]), Kicks[I].GetSafeNormal()) > 0.985
+                       && FVector::DotProduct(StrikeWay("Special", Kickers[I]), Spins[I].GetSafeNormal()) > 0.985) ? 0 : 1;
+        Check(Astray == 0, "every man's round kick throws its sparks the way his clip lands (within 10 degrees)");
+        // AL-SAQR's two rows are within 10 degrees of the men's, so they are held closer than that
+        Check(FVector::DotProduct(StrikeWay("Kick", "Saqr"), Kicks[2].GetSafeNormal()) > 0.998
+              && FVector::DotProduct(StrikeWay("Special", "Saqr"), Spins[2].GetSafeNormal()) > 0.998,
+              "AL-SAQR's kicks come across flatter, on rows of their own");
+        Check(FVector::Dist(StrikeWay("Kick"), SK) < 1e-6 && FVector::Dist(StrikeWay("Kick", "Kicker"), SK) < 1e-6,
+              "no set named, or a street man's own: the men's rows");
+        const FVector MK = StrikeWay("Kick", "Monkey");
+        Check(Near(static_cast<float>(MK.Z / MK.X), 0.70f / 0.55f) && Near(static_cast<float>(MK.Y / MK.X), -0.45f / 0.55f),
+              "the Monkey's kick is as it was");
         const FVector GS = StrikeWay("Special", "Gorilla");
         Check(GS.Z < -0.8 && GS.Y == 0.0 && StrikeWay("Nothing", "Saud").X == 1.0, "the Gorilla's Special is his fist brought down; a row with no limb goes straight in");
     }
@@ -1031,11 +1052,12 @@ static void Contact()
             I = Body.find(')', Body.find(')', D) + 1) + 1;
             ++Read;
             const FStrike K = OnVictim(StrikeOf(Row.c_str()), Row.c_str(), "Saqr");
-            const bool BoneOk = (Bone == "neck_01" && K.Bone == EMarkBone::Neck01) || (Bone == "spine_02" && K.Bone == EMarkBone::Spine02);
+            const bool BoneOk = (Bone == "neck_01" && K.Bone == EMarkBone::Neck01) || (Bone == "spine_02" && K.Bone == EMarkBone::Spine02)
+                             || (Bone == "thigh_l" && K.Bone == EMarkBone::ThighL);
             if (!BoneOk || FVector::Dist(K.Mark * His, FVector(-Y * 100.f, -X * 100.f, Z * 100.f)) > 0.5f) { ++Off; std::printf("  %s: not on his glove where ON_GLOVE puts it\n", Row.c_str()); }
         }
         const FStrike Man = OnVictim(StrikeOf("Jab"), "Jab", "Saud"), None = OnVictim(StrikeOf("Guard"), "Guard", "Saqr");
-        Check(Read == 6 && Off == 0 && Man.Bone == EMarkBone::Head && FVector::Dist(Man.Mark, StrikeOf("Jab").Mark) < 0.01f && None.Limb == ELimb::None,
+        Check(Read == 9 && Off == 0 && Man.Bone == EMarkBone::Head && FVector::Dist(Man.Mark, StrikeOf("Jab").Mark) < 0.01f && None.Limb == ELimb::None,
               "a blow on AL-SAQR lands on his glove, at motion_glove.py's marks; on a man it lands where it did");
         FTurn S; S.Chest = 30.f; S.Head = 70.f; S.Pitch = 20.f; S.Weight.Lin = 1.f;
         const FChainTurn Full = ShareTurn(S), His2 = ShareTurn(S, HeadGive("Saqr"));
@@ -1047,8 +1069,9 @@ static void Contact()
               "a knee at AL-SAQR meets the front of his glove, further out than a man's belt");
     }
     Check(Near(StrikeOf("Jab").Skin, 2.f) && Near(StrikeOf("Hook").Skin, 2.f) && Near(StrikeOf("Kick").Skin, 2.5f)
-          && Near(StrikeOf("Special").Skin, 2.5f) && Near(StrikeOf("Knee").Skin, 5.f),
-          "a blow lands its skin on the mark: the joint stops 2 cm short for the knuckles, 2.5 the ball, 5 the knee");
+          && Near(StrikeOf("Special").Skin, 2.5f) && Near(StrikeOf("Knee").Skin, 5.f)
+          && Near(StrikeOf("Uppercut").Skin, 2.f) && Near(StrikeOf("Elbow").Skin, 3.f) && Near(StrikeOf("LowKick").Skin, 2.5f),
+          "a blow lands its skin on the mark: the joint stops 2 cm short for the knuckles, 2.5 the ball, 3 the elbow, 5 the knee");
     {
         Check(Near(SkinOf(StrikeOf("Jab"), 1.5f), 3.f, 1e-4f) && Near(SkinOf(StrikeOf("Knee"), 1.48f), 7.4f, 1e-3f),
               "...grown with the man who throws it");

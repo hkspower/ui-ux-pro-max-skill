@@ -84,6 +84,48 @@
       "StaminaCost": 0,
       "bHeavy": true,
       "bMultiHit": true
+    },
+    {
+      "Name": "Uppercut",
+      "Family": "Box",
+      "Damage": 21,
+      "Startup": 0.12,
+      "Active": 0.08,
+      "Recovery": 0.28,
+      "Reach": 125,
+      "DepthTolerance": 80,
+      "Knockback": 456,
+      "StaminaCost": 12,
+      "bHeavy": true,
+      "bMultiHit": false
+    },
+    {
+      "Name": "Elbow",
+      "Family": "Box",
+      "Damage": 15,
+      "Startup": 0.1,
+      "Active": 0.06,
+      "Recovery": 0.2,
+      "Reach": 96,
+      "DepthTolerance": 80,
+      "Knockback": 264,
+      "StaminaCost": 9,
+      "bHeavy": true,
+      "bMultiHit": false
+    },
+    {
+      "Name": "LowKick",
+      "Family": "Kick",
+      "Damage": 13,
+      "Startup": 0.12,
+      "Active": 0.08,
+      "Recovery": 0.22,
+      "Reach": 163,
+      "DepthTolerance": 80,
+      "Knockback": 216,
+      "StaminaCost": 9,
+      "bHeavy": false,
+      "bMultiHit": false
     }
   ],
   "Fighters": [
@@ -105,7 +147,10 @@
         "Cross",
         "Hook",
         "Kick",
-        "Knee"
+        "Knee",
+        "Uppercut",
+        "Elbow",
+        "LowKick"
       ],
       "FightStyle": ""
     },
@@ -5013,6 +5058,6 @@
       "Description": "The roofs. The stage loop opened out: wind, wide reverb, oud and qanun high above the street."
     }
   ],
-  "Revision": "a05cf12f95575fd0",
-  "GeneratedAt": "2026-12-31T11:44:36.631Z"
+  "Revision": "602eff19e0e31090",
+  "GeneratedAt": "2027-01-01T08:02:33.297Z"
 }

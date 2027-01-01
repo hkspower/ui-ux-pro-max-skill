@@ -12,10 +12,13 @@ namespace SaudTags
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Box_Jab, "Saud.Attack.Box.Jab");
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Box_Cross, "Saud.Attack.Box.Cross");
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Box_Hook, "Saud.Attack.Box.Hook");
+	UE_DEFINE_GAMEPLAY_TAG(Attack_Box_Uppercut, "Saud.Attack.Box.Uppercut");
+	UE_DEFINE_GAMEPLAY_TAG(Attack_Box_Elbow, "Saud.Attack.Box.Elbow");
 	/** Any kick. A steel shutter asks for this. */
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Kick, "Saud.Attack.Kick");
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Kick_Roundhouse, "Saud.Attack.Kick.Roundhouse");
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Kick_Knee, "Saud.Attack.Kick.Knee");
+	UE_DEFINE_GAMEPLAY_TAG(Attack_Kick_Low, "Saud.Attack.Kick.Low");
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Rage, "Saud.Attack.Rage");
 	/** HAWK FIST is lit and this strike carries fire. */
 	UE_DEFINE_GAMEPLAY_TAG(Attack_Modifier_Burning, "Saud.Attack.Modifier.Burning");

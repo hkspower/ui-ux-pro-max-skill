@@ -1161,11 +1161,11 @@ brain|Source/SaudFighter/Combat/SaudBrain.h|s#constexpr float ComboHoldSeconds =
 ik|Source/SaudFighter/Combat/SaudIK.h|s#ShuffleShareOfSwing = 0.85f#ShuffleShareOfSwing = 0.60f#|a shuffle step is quicker than any walk's own swing
 
 # Which way a strike is going as it lands (StrikeWay, 2026-12-23): Saud's round kick and finisher have their own rows
-ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = SetIs("Saud");#const bool bRound = SetIs("Nobody");#|Saud's round kick and his finisher throw their sparks the way their clips land
-ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.48f, 0.83f \* Across, 0.28f)#W = FVector(0.48f, 0.83f * Across, 0.90f)#|across to his left more than twice as far as up
-ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.56f, 0.80f \* Across, 0.20f)#W = FVector(0.56f, -0.80f * Across, 0.20f)#|Saud's round kick and his finisher throw their sparks the way their clips land
-ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = SetIs("Saud");#const bool bRound = !SetIs("Nobody");#|the other sets' kick and spinning kick are as they were
-ik|Source/SaudFighter/Combat/SaudIK.h|s#while (Set\[I\] .. S\[I\] .. Set\[I\] == S\[I\]) ++I;#while (Set[I] \&\& S[I]) ++I;#|no set named, or any set but Saud's: the men's rows
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = !SetIs("Monkey") \&\& !SetIs("Gorilla");#const bool bRound = false;#|Saud's round kick and his finisher throw their sparks the way their clips land
+ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.65f, 0.69f \* Across, 0.31f)#W = FVector(0.65f, 0.69f * Across, 0.90f)#|across to his left more than twice as far as up
+ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.57f, 0.79f \* Across, 0.23f)#W = FVector(0.57f, -0.79f * Across, 0.23f)#|Saud's round kick and his finisher throw their sparks the way their clips land
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = !SetIs("Monkey") \&\& !SetIs("Gorilla");#const bool bRound = true;#|the Monkey's kick is as it was
+ik|Source/SaudFighter/Combat/SaudIK.h|s#while (Set\[I\] .. S\[I\] .. Set\[I\] == S\[I\]) ++I;#while (Set[I] \&\& S[I]) ++I;#|no set named, or a street man's own: the men's rows
 ik|Source/SaudFighter/Combat/SaudIK.h|s#const float Across = K.Side == 'l' ? 1.f : -1.f;#const float Across = -1.f;#|a hook comes round from its own side
 ik|Source/SaudFighter/Combat/SaudIK.h|s#return W.GetSafeNormal();#return W;#|every strike's way is a unit vector, in every set
 ik|Source/SaudFighter/Combat/SaudIK.h|s#W = FVector(0.55f, 0.f, -0.84f)#W = FVector(0.55f, 0.f, 0.84f)#|the Gorilla's Special is his fist brought down
@@ -1244,3 +1244,5 @@ feel|Source/SaudFighter/Combat/SaudFeel.h|s#return InWave > 0 && Standing == 0;#
 feel|Source/SaudFighter/Combat/SaudFeel.h|s#bool Slowed() const { return !Frozen() && Slow > 0.f; }#bool Slowed() const { return Slow > 0.f; }#|the killing blow freezes before it slows
 feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (HitStop <= 0.f)#if (true)#|then the whole 0.55 s of slow motion
 fire|Source/SaudFighter/Combat/SaudFire.h|s#return Was == 0 && bLit;#return Was != 1 \&\& bLit;#|the fist catching is heard once
+ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = !SetIs("Monkey") \&\& !SetIs("Gorilla");#const bool bRound = SetIs("Saud");#|every man's round kick throws its sparks the way his clip lands
+ik|Source/SaudFighter/Combat/SaudIK.h|s#Is("Kick") \&\& SetIs("Saqr")#false#|AL-SAQR's kicks come across flatter, on rows of their own

@@ -167,9 +167,11 @@ bool USaudAttackAbility::IsBurning() const
 	{
 		return false;
 	}
-	// Punches only. A kick with HAWK FIST is still a kick.
+	// Punches only. A kick with HAWK FIST is still a kick, and so is an
+	// elbow no punch (SaudFire::IsPunch).
 	return ASC->HasMatchingGameplayTag(SaudTags::Talent_HawkFist)
-		&& Attack->AttackTag.MatchesTag(SaudTags::Attack_Box);
+		&& Attack->AttackTag.MatchesTag(SaudTags::Attack_Box)
+		&& !Attack->AttackTag.MatchesTag(SaudTags::Attack_Box_Elbow);
 }
 
 float USaudAttackAbility::FamilyMultiplier() const

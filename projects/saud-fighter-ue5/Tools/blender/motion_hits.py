@@ -13,6 +13,8 @@ WHAT IT ADDS, per motion set (Saud, the street men, AL-WAHSH, AL-SAQR, ZAYOS):
              Hit_Head_Side              a hook on his left jaw: the face turned
                                         to his right, the body after it
              Hit_Body_Front             a knee: he folds over it, hands to the belly
+             Hit_Leg                    a low kick into his left thigh: that
+                                        knee gives, he dips over it
              Hit_Body_Side              a kick to the left ribs: he curls round
                                         it, the left elbow comes down on them
              Each is as long as the engine holds the hit (0.34 s, 0.22 light),
@@ -42,8 +44,9 @@ B = None        # build_motion, bound by it (it runs as __main__)
 
 # which reaction each attack row lands as; the finisher puts him down
 BLOW = {"Jab": "Head_Straight_Light", "Cross": "Head_Straight", "Hook": "Head_Side",
-        "Kick": "Body_Side", "Knee": "Body_Front", "Special": "Down_Side"}
-REACTS = ("Head_Straight_Light", "Head_Straight", "Head_Side", "Body_Front", "Body_Side")
+        "Kick": "Body_Side", "Knee": "Body_Front", "Special": "Down_Side",
+        "Uppercut": "Head_Straight", "Elbow": "Head_Side", "LowKick": "Leg"}
+REACTS = ("Head_Straight_Light", "Head_Straight", "Head_Side", "Body_Front", "Body_Side", "Leg")
 FALLS = ("Down_Side", "Down_Fold")
 
 # A reaction at its peak, as numbers that add: two blows landing on top of
@@ -69,11 +72,15 @@ REACT = {
     # hips pushed away from it, the left elbow down to cover
     "Body_Side": dict(lean=0.22, hx=-0.075, hy=0.020, hz=-0.085, side=0.32, twist=-0.18,
                       pitch=-0.10, roll=0.38, ribs=1.0),
+    # a low kick into his left (lead) thigh: the knee gives and he sinks
+    # over it, the head dipping after
+    "Leg": dict(lean=0.16, hx=0.040, hy=0.010, hz=-0.095, side=0.18, twist=0.08,
+                pitch=-0.20, roll=0.12, throw=0.15),
 }
 # clip -> (shape, peak, heavy)
 PEAK = {"Head_Straight_Light": ("Head_Straight", 0.6, False), "Head_Straight": ("Head_Straight", 1.0, True),
         "Head_Side": ("Head_Side", 1.0, True), "Body_Front": ("Body_Front", 1.0, True),
-        "Body_Side": ("Body_Side", 1.0, True)}
+        "Body_Side": ("Body_Side", 1.0, True), "Leg": ("Leg", 1.0, False)}
 RISE, HOLD = 0.04, 0.06
 # How far a blow moves a man goes down as he gets heavier (2026-10-03):
 # the browser's `sc` x `look.build` is his bulk, and a reaction's
@@ -126,9 +133,13 @@ TARGET = {"Jab": ("head", (0.0, -0.10, -0.10), 0.08), "Cross": ("head", (0.0, -0
           "Hook": ("head", (0.05, -0.06, -0.09), 0.08),              # the point of his left jaw
           "Kick": ("spine_03", (0.13, -0.02, -0.06), 0.12),          # his left ribs, under the arm
           "Knee": ("spine_02", (0.0, -0.14, 0.02), 0.12),            # the solar plexus
-          "Special": ("spine_02", (0.0, -0.14, 0.08), 0.13)}         # the chest, low
+          "Special": ("spine_02", (0.0, -0.14, 0.08), 0.13),         # the chest, low
+          "Uppercut": ("head", (0.0, -0.10, -0.10), 0.08),           # under the chin
+          "Elbow": ("head", (0.05, -0.06, -0.09), 0.08),             # the point of his left jaw
+          "LowKick": ("thigh_l", (0.07, -0.10, -0.26), 0.12)}        # the outside of his lead thigh
 TIP = {"Jab": "hand_end_l", "Cross": "hand_end_r", "Hook": "hand_end_r", "Kick": "ball_r",
-       "Knee": "calf_r", "Special": "ball_r"}
+       "Knee": "calf_r", "Special": "ball_r",
+       "Uppercut": "hand_end_l", "Elbow": "lowerarm_r", "LowKick": "ball_r"}
 MISS_MORE = 0.02        # a later blow of a combo may land this much wider:
                         # the man it lands on is already reeling
 CHESTS = 0.33           # two chests never closer than this (spine_03 to spine_03, across the floor).
@@ -1052,6 +1063,18 @@ def verify(rig, made, fails):
             if shape == "Body_Side" and (rel.x < 0.025 or dp.x > -0.02):
                 why = "he does not curl round the ribs: the chest %.1f cm to his left of the hips, the hips %.1f to his right, want 2.5 and 2" % (
                     rel.x * 100, -dp.x * 100)
+            if shape == "Leg":
+                # his left knee gives: bent further than in his guard, and the
+                # hips down over it
+                def bend(p):
+                    th, kn, an = p["thigh_l"], p["calf_l"], p["foot_l"]
+                    return math.degrees((kn - th).angle(an - kn))
+                names = ("thigh_l", "calf_l", "foot_l")
+                more = bend(pose(act, peak, names)) - bend(pose(act, 1, names))
+                c["react"]["knee_deg"] = more
+                if more < 8.0 or dp.z > -0.035:
+                    why = "the leg does not give: the left knee bends %.0f deg more (want 8) and the hips drop %.1f cm (want 3.5)" % (
+                        more, -dp.z * 100)
             if why:
                 fails.append("%s: %s" % (c["name"], why))
             if shape.startswith("Head"):

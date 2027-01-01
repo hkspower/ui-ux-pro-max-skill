@@ -78,6 +78,10 @@ static void Rules()
     Check(!Lit(true, ManaCost - 0.01f), "under the cost, no fire");
     Check(Lit(true, ManaCost), "at the cost, lit");
     Check(Burning(true, true) && !Burning(true, false) && !Burning(false, true), "only a lit punch burns");
+    Check(IsPunch(true, "Jab") && IsPunch(true, "Cross") && IsPunch(true, "Hook") && IsPunch(true, "Uppercut")
+          && !IsPunch(true, "Elbow") && !IsPunch(false, "Kick") && !IsPunch(false, "LowKick")
+          && IsPunch(true, "Elbows") && IsPunch(true, "Elb"),
+          "every boxing row is a punch but the elbow: it stays cold");
     Check(FlameHand(false, 0) == 'l' && FlameHand(false, 'r') == 'l', "standing, the lead fist");
     Check(FlameHand(true, 'r') == 'r' && FlameHand(true, 'l') == 'l', "punching, the fist that punches");
     Check(FlameHand(true, 0) == 'l', "a strike with no arm (a kick) leaves it on the lead fist");

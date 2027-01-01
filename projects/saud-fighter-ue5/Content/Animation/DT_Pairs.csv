@@ -2,31 +2,34 @@ Name,Victim,Attacker,AttackerClip,VictimClip,ForwardCm,RightCm,Yaw,ContactFrames
 Street_Pair_Saud_Jab,Street,Saud,A_Saud_Jab,A_Street_Pair_Saud_Jab,98.1,-0.1,180.0,2,Jab,,0.8
 Street_Pair_Saud_Cross,Street,Saud,A_Saud_Cross,A_Street_Pair_Saud_Cross,103.0,0.0,180.0,3,Cross,,0.8
 Street_Pair_Saud_Hook,Street,Saud,A_Saud_Hook,A_Street_Pair_Saud_Hook,90.3,0.1,-179.9,4,Hook,,1.8
-Street_Pair_Saud_Kick,Street,Saud,A_Saud_Kick,A_Street_Pair_Saud_Kick,158.8,-2.8,179.0,5,Kick,,3.7
+Street_Pair_Saud_Kick,Street,Saud,A_Saud_Kick,A_Street_Pair_Saud_Kick,155.3,-12.9,175.2,5,Kick,,8.6
 Street_Pair_Saud_Knee,Street,Saud,A_Saud_Knee,A_Street_Pair_Saud_Knee,68.4,22.7,-161.6,4,Knee,,0.0
-Street_Pair_Saud_Special,Street,Saud,A_Saud_Special,A_Street_Pair_Saud_Special,168.6,15.8,-174.6,5,Special,Down_Side,0.4
+Street_Pair_Saud_Uppercut,Street,Saud,A_Saud_Uppercut,A_Street_Pair_Saud_Uppercut,86.3,0.0,180.0,4,Uppercut,,0.8
+Street_Pair_Saud_Elbow,Street,Saud,A_Saud_Elbow,A_Street_Pair_Saud_Elbow,61.2,-11.8,169.1,3,Elbow,,3.2
+Street_Pair_Saud_LowKick,Street,Saud,A_Saud_LowKick,A_Street_Pair_Saud_LowKick,144.9,-17.9,173.0,4,LowKick,,9.4
+Street_Pair_Saud_Special,Street,Saud,A_Saud_Special,A_Street_Pair_Saud_Special,165.6,4.0,-178.6,5,Special,Down_Side,5.3
 Street_Pair_Saud_Combo_Jab_Cross,Street,Saud,A_Saud_Combo_Jab_Cross,A_Street_Pair_Saud_Combo_Jab_Cross,100.0,0.1,180.0,2 8,Jab Cross,,2.2
 Street_Pair_Saud_Combo_Jab_Cross_Hook,Street,Saud,A_Saud_Combo_Jab_Cross_Hook,A_Street_Pair_Saud_Combo_Jab_Cross_Hook,96.8,0.0,180.0,2 8 17,Jab Cross Hook,,6.8
 Saud_Pair_Street_Jab,Saud,Street,A_Street_Jab,A_Saud_Pair_Street_Jab,105.7,-0.1,180.0,2,Jab,,0.0
 Saud_Pair_Street_Cross,Saud,Street,A_Street_Cross,A_Saud_Pair_Street_Cross,105.6,0.0,180.0,3,Cross,,0.0
 Saud_Pair_Street_Hook,Saud,Street,A_Street_Hook,A_Saud_Pair_Street_Hook,97.8,0.2,-179.9,4,Hook,,0.9
-Saud_Pair_Street_Kick,Saud,Street,A_Street_Kick,A_Saud_Pair_Street_Kick,103.7,-76.4,143.6,5,Kick,,9.0
+Saud_Pair_Street_Kick,Saud,Street,A_Street_Kick,A_Saud_Pair_Street_Kick,163.2,-20.6,172.8,5,Kick,,1.3
 Saud_Pair_Street_Knee,Saud,Street,A_Street_Knee,A_Saud_Pair_Street_Knee,73.4,14.7,-168.7,4,Knee,,5.1
-Saud_Pair_Street_Special,Saud,Street,A_Street_Special,A_Saud_Pair_Street_Special,129.2,-97.2,143.0,5,Special,Down_Side,2.0
+Saud_Pair_Street_Special,Saud,Street,A_Street_Special,A_Saud_Pair_Street_Special,172.1,-3.8,178.7,5,Special,Down_Side,1.9
 Saud_Pair_Street_Combo_Jab_Cross,Saud,Street,A_Street_Combo_Jab_Cross,A_Saud_Pair_Street_Combo_Jab_Cross,105.1,0.1,180.0,2 8,Jab Cross,,0.6
 Saud_Pair_Street_Combo_Jab_Cross_Hook,Saud,Street,A_Street_Combo_Jab_Cross_Hook,A_Saud_Pair_Street_Combo_Jab_Cross_Hook,102.7,0.0,180.0,2 8 17,Jab Cross Hook,,4.9
 Saud_Pair_Boss_Jab,Saud,Boss,A_Boss_Jab,A_Saud_Pair_Boss_Jab,107.4,-0.1,180.0,2,Jab,,0.0
 Saud_Pair_Boss_Cross,Saud,Boss,A_Boss_Cross,A_Saud_Pair_Boss_Cross,108.7,-0.0,180.0,3,Cross,,0.0
 Saud_Pair_Boss_Hook,Saud,Boss,A_Boss_Hook,A_Saud_Pair_Boss_Hook,100.3,0.2,-179.9,4,Hook,,0.9
-Saud_Pair_Boss_Kick,Saud,Boss,A_Boss_Kick,A_Saud_Pair_Boss_Kick,102.6,-83.7,140.8,5,Kick,,5.1
+Saud_Pair_Boss_Kick,Saud,Boss,A_Boss_Kick,A_Saud_Pair_Boss_Kick,163.4,-33.6,168.4,5,Kick,,0.5
 Saud_Pair_Boss_Knee,Saud,Boss,A_Boss_Knee,A_Saud_Pair_Boss_Knee,68.7,11.6,-170.4,4,Knee,,9.6
-Saud_Pair_Boss_Special,Saud,Boss,A_Boss_Special,A_Saud_Pair_Boss_Special,122.4,-99.2,141.0,5,Special,Down_Side,12.6
+Saud_Pair_Boss_Special,Saud,Boss,A_Boss_Special,A_Saud_Pair_Boss_Special,170.0,-0.7,179.8,5,Special,Down_Side,4.1
 Saud_Pair_Boss_Combo_Jab_Cross_Hook,Saud,Boss,A_Boss_Combo_Jab_Cross_Hook,A_Saud_Pair_Boss_Combo_Jab_Cross_Hook,105.1,0.0,180.0,2 8 17,Jab Cross Hook,,5.0
-Saud_Pair_Saqr_Kick,Saud,Saqr,A_Saqr_Kick,A_Saud_Pair_Saqr_Kick,143.4,-82.2,150.2,5,Kick,,6.2
+Saud_Pair_Saqr_Kick,Saud,Saqr,A_Saqr_Kick,A_Saud_Pair_Saqr_Kick,201.7,-43.4,167.8,5,Kick,,5.4
 Saud_Pair_Saqr_Jab,Saud,Saqr,A_Saqr_Jab,A_Saud_Pair_Saqr_Jab,165.3,0.0,180.0,2,Jab,,1.7
 Saud_Pair_Saqr_Cross,Saud,Saqr,A_Saqr_Cross,A_Saud_Pair_Saqr_Cross,165.5,0.0,180.0,3,Cross,,2.3
 Saud_Pair_Saqr_Knee,Saud,Saqr,A_Saqr_Knee,A_Saud_Pair_Saqr_Knee,165.5,0.0,180.0,4,Knee,,2.3
-Saud_Pair_Saqr_Special,Saud,Saqr,A_Saqr_Special,A_Saud_Pair_Saqr_Special,161.3,-115.5,144.4,5,Special,Down_Side,0.0
+Saud_Pair_Saqr_Special,Saud,Saqr,A_Saqr_Special,A_Saud_Pair_Saqr_Special,211.4,-12.3,176.7,5,Special,Down_Side,9.0
 Saud_Pair_Zayos_Jab,Saud,Zayos,A_Zayos_Jab,A_Saud_Pair_Zayos_Jab,100.3,-0.1,180.0,2,Jab,,0.0
 Saud_Pair_Zayos_Cross,Saud,Zayos,A_Zayos_Cross,A_Saud_Pair_Zayos_Cross,110.9,-0.0,180.0,3,Cross,,0.0
 Saud_Pair_Zayos_Hook,Saud,Zayos,A_Zayos_Hook,A_Saud_Pair_Zayos_Hook,97.2,0.2,-179.9,4,Hook,,0.9
@@ -35,24 +38,33 @@ Saud_Pair_Zayos_Combo_Hook_Cross,Saud,Zayos,A_Zayos_Combo_Hook_Cross,A_Saud_Pair
 Boss_Pair_Saud_Jab,Boss,Saud,A_Saud_Jab,A_Boss_Pair_Saud_Jab,103.9,-0.1,180.0,2,Jab,,4.2
 Boss_Pair_Saud_Cross,Boss,Saud,A_Saud_Cross,A_Boss_Pair_Saud_Cross,108.8,0.0,180.0,3,Cross,,4.2
 Boss_Pair_Saud_Hook,Boss,Saud,A_Saud_Hook,A_Boss_Pair_Saud_Hook,96.1,0.1,-179.9,4,Hook,,3.3
-Boss_Pair_Saud_Kick,Boss,Saud,A_Saud_Kick,A_Boss_Pair_Saud_Kick,162.2,-2.9,179.0,5,Kick,,1.1
+Boss_Pair_Saud_Kick,Boss,Saud,A_Saud_Kick,A_Boss_Pair_Saud_Kick,158.7,-13.2,175.2,5,Kick,,3.9
 Boss_Pair_Saud_Knee,Boss,Saud,A_Saud_Knee,A_Boss_Pair_Saud_Knee,69.6,23.1,-161.6,4,Knee,,4.4
-Boss_Pair_Saud_Special,Boss,Saud,A_Saud_Special,A_Boss_Pair_Saud_Special,169.8,15.9,-174.6,5,Special,Down_Side,4.0
+Boss_Pair_Saud_Uppercut,Boss,Saud,A_Saud_Uppercut,A_Boss_Pair_Saud_Uppercut,92.1,0.0,180.0,4,Uppercut,,4.2
+Boss_Pair_Saud_Elbow,Boss,Saud,A_Saud_Elbow,A_Boss_Pair_Saud_Elbow,66.9,-12.9,169.1,3,Elbow,,1.9
+Boss_Pair_Saud_LowKick,Boss,Saud,A_Saud_LowKick,A_Boss_Pair_Saud_LowKick,144.9,-17.9,173.0,4,LowKick,,5.2
+Boss_Pair_Saud_Special,Boss,Saud,A_Saud_Special,A_Boss_Pair_Saud_Special,166.9,4.0,-178.6,5,Special,Down_Side,0.9
 Boss_Pair_Saud_Combo_Jab_Cross,Boss,Saud,A_Saud_Combo_Jab_Cross,A_Boss_Pair_Saud_Combo_Jab_Cross,105.9,0.1,180.0,2 8,Jab Cross,,4.6
 Boss_Pair_Saud_Combo_Jab_Cross_Hook,Boss,Saud,A_Saud_Combo_Jab_Cross_Hook,A_Boss_Pair_Saud_Combo_Jab_Cross_Hook,102.6,0.0,180.0,2 8 17,Jab Cross Hook,,7.3
 Saqr_Pair_Saud_Jab,Saqr,Saud,A_Saud_Jab,A_Saqr_Pair_Saud_Jab,124.2,-3.0,178.6,2,Jab,,0.4
 Saqr_Pair_Saud_Cross,Saqr,Saud,A_Saud_Cross,A_Saqr_Pair_Saud_Cross,129.1,-2.9,178.7,3,Cross,,0.4
 Saqr_Pair_Saud_Hook,Saqr,Saud,A_Saud_Hook,A_Saqr_Pair_Saud_Hook,118.7,-7.3,176.5,4,Hook,,0.5
-Saqr_Pair_Saud_Kick,Saqr,Saud,A_Saud_Kick,A_Saqr_Pair_Saud_Kick,151.6,-23.7,171.1,5,Kick,,6.2
+Saqr_Pair_Saud_Kick,Saqr,Saud,A_Saud_Kick,A_Saqr_Pair_Saud_Kick,146.6,-33.3,167.2,5,Kick,,1.3
 Saqr_Pair_Saud_Knee,Saqr,Saud,A_Saud_Knee,A_Saqr_Pair_Saud_Knee,87.0,28.9,-161.6,4,Knee,,4.6
-Saqr_Pair_Saud_Special,Saqr,Saud,A_Saud_Special,A_Saqr_Pair_Saud_Special,188.1,17.7,-174.6,5,Special,Down_Side,5.0
+Saqr_Pair_Saud_Uppercut,Saqr,Saud,A_Saud_Uppercut,A_Saqr_Pair_Saud_Uppercut,112.3,-3.1,178.4,4,Uppercut,,0.4
+Saqr_Pair_Saud_Elbow,Saqr,Saud,A_Saud_Elbow,A_Saqr_Pair_Saud_Elbow,87.1,-25.7,163.5,3,Elbow,,1.0
+Saqr_Pair_Saud_LowKick,Saqr,Saud,A_Saud_LowKick,A_Saqr_Pair_Saud_LowKick,153.1,-30.6,168.7,4,LowKick,,0.3
+Saqr_Pair_Saud_Special,Saqr,Saud,A_Saud_Special,A_Saqr_Pair_Saud_Special,185.1,4.4,-178.6,5,Special,Down_Side,9.9
 Saqr_Pair_Saud_Combo_Jab_Cross,Saqr,Saud,A_Saud_Combo_Jab_Cross,A_Saqr_Pair_Saud_Combo_Jab_Cross,126.1,-2.9,178.7,2 8,Jab Cross,,2.0
 Saqr_Pair_Saud_Combo_Jab_Cross_Hook,Saqr,Saud,A_Saud_Combo_Jab_Cross_Hook,A_Saqr_Pair_Saud_Combo_Jab_Cross_Hook,123.7,-4.4,178.0,2 8 17,Jab Cross Hook,,5.2
 Zayos_Pair_Saud_Jab,Zayos,Saud,A_Saud_Jab,A_Zayos_Pair_Saud_Jab,99.4,-0.1,180.0,2,Jab,,0.3
 Zayos_Pair_Saud_Cross,Zayos,Saud,A_Saud_Cross,A_Zayos_Pair_Saud_Cross,104.3,0.0,180.0,3,Cross,,0.3
 Zayos_Pair_Saud_Hook,Zayos,Saud,A_Saud_Hook,A_Zayos_Pair_Saud_Hook,91.6,0.1,-179.9,4,Hook,,0.6
-Zayos_Pair_Saud_Kick,Zayos,Saud,A_Saud_Kick,A_Zayos_Pair_Saud_Kick,158.7,-2.8,179.0,5,Kick,,2.7
+Zayos_Pair_Saud_Kick,Zayos,Saud,A_Saud_Kick,A_Zayos_Pair_Saud_Kick,155.1,-12.9,175.2,5,Kick,,7.6
 Zayos_Pair_Saud_Knee,Zayos,Saud,A_Saud_Knee,A_Zayos_Pair_Saud_Knee,68.3,22.7,-161.6,4,Knee,,1.0
-Zayos_Pair_Saud_Special,Zayos,Saud,A_Saud_Special,A_Zayos_Pair_Saud_Special,168.4,15.8,-174.6,5,Special,Down_Side,0.6
+Zayos_Pair_Saud_Uppercut,Zayos,Saud,A_Saud_Uppercut,A_Zayos_Pair_Saud_Uppercut,87.6,0.0,180.0,4,Uppercut,,0.3
+Zayos_Pair_Saud_Elbow,Zayos,Saud,A_Saud_Elbow,A_Zayos_Pair_Saud_Elbow,62.5,-12.0,169.1,3,Elbow,,2.1
+Zayos_Pair_Saud_LowKick,Zayos,Saud,A_Saud_LowKick,A_Zayos_Pair_Saud_LowKick,142.6,-18.3,172.7,4,LowKick,,8.5
+Zayos_Pair_Saud_Special,Zayos,Saud,A_Saud_Special,A_Zayos_Pair_Saud_Special,165.5,4.0,-178.6,5,Special,Down_Side,4.3
 Zayos_Pair_Saud_Combo_Jab_Cross,Zayos,Saud,A_Saud_Combo_Jab_Cross,A_Zayos_Pair_Saud_Combo_Jab_Cross,101.4,0.1,180.0,2 8,Jab Cross,,2.0
 Zayos_Pair_Saud_Combo_Jab_Cross_Hook,Zayos,Saud,A_Saud_Combo_Jab_Cross_Hook,A_Zayos_Pair_Saud_Combo_Jab_Cross_Hook,98.1,0.0,180.0,2 8 17,Jab Cross Hook,,6.6

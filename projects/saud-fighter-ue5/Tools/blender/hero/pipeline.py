@@ -689,7 +689,10 @@ def build_fighter(spec, argv=None):
                 # the hair's roughness matches the skin's: the material edge
                 # is a staircase of faces, and a roughness step would show it
                 "hair": F.shader("%s_Hair" % name, "hair", 0.52, pores=PORES["hair"]),
-                "shoe": F.shader("%s_Shoe" % name, "shoe", 0.45, coat=0.2, weave=0.15)}
+                # no clear coat (2026-12-31): the game's surface has none, and
+                # with it every shoe rendered as patent leather (finish.matte
+                # sets the maps' leather and rubber)
+                "shoe": F.shader("%s_Shoe" % name, "shoe", 0.45, weave=0.15)}
         if gloves:
             # ZAYOS: leather/vinyl, not skin or fabric -- a step glossier
             # than the shoe's own coat, no weave (a boxing glove has no weft).
@@ -1045,6 +1048,15 @@ def build_fighter(spec, argv=None):
     for k, m in mats.items():
         if k in baked: F.wire_textures(m, baked[k])
     for o in hi.values(): bpy.data.objects.remove(o, do_unlink=True)
+    # ---- the finish (2026-12-31): the cloth's own occlusion in its colour,
+    # the shoes matte leather and rubber, the skin and tricot less shiny
+    for key, obj, cut in (("tee", tee, top), ("pants", pants, bottom)):
+        if key in baked:
+            F.occlude(obj, {mats[key].name: baked[key]["albedo"]}, [body, tee, pants] + soles + eyes)
+    for key, cut in (("skin", None), ("tee", top), ("pants", bottom), ("shoe", None)):
+        if key in baked:
+            F.matte(key, cut, baked[key])
+    stamp("finish: cloth occlusion, matte shoes and skin")
 
     # ---- his own size. Everything above ran at Saud's coordinates; from
     # here on the mesh and the joints are the man's.

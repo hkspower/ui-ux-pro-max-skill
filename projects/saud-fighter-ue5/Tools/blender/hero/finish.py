@@ -1098,6 +1098,162 @@ def _dilate(a, cov, rounds=3):
     return out
 
 
+# ------------------------------------------------------------ the finish pass
+# 2026-12-31 ("improve visual use blender render", the fighters: cloth,
+# skin and shoes, less plastic shine). The shoes shipped at one flat
+# roughness, 0.38, under a clear coat in the rig -- patent leather; the
+# track tricot's 0.55 read as leather; the skin caught hard spots under a
+# day sun; and the cloth, one dark colour, showed its folds only where the
+# light happened to fall on them. After every bake and repaint:
+MATTE = dict(
+    skin=0.04,          # added to the skin's roughness, face and body
+    track=0.11,         # added to the track tricot (the stripe and band with it)
+    compression=0.05,   # added to the compression tank
+    shoe_upper=0.62, shoe_sole=0.85,     # leather and rubber, absolute
+    grain=0.05,         # the leather's roughness grain
+    grain_height=0.55,  # its relief, as a slope on the normal
+    ao=0.35,            # how much of the cloth's own occlusion its colour takes
+    ao_distance=0.12,   # metres
+)
+SOLE_UV = (0.5, 0.5)    # the soles' charts: u over this, v under it
+
+
+def _value_noise(h, w, period, seed):
+    """Smooth value noise, `period` texels a cell."""
+    g = np.random.default_rng(seed).random((int(h / period) + 3, int(w / period) + 3))
+    ty, tx = np.arange(h) / period, np.arange(w) / period
+    iy, ix = ty.astype(int), tx.astype(int)
+    fy, fx = ty - iy, tx - ix
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    a, b = g[np.ix_(iy, ix)], g[np.ix_(iy, ix + 1)]
+    c, d = g[np.ix_(iy + 1, ix)], g[np.ix_(iy + 1, ix + 1)]
+    fx, fy = fx[None, :], fy[:, None]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def matte(key, cut, imgs):
+    """One garment's or the skin's maps made less shiny. `key` is the
+    material's (skin, tee, pants, shoe), `cut` the man's top or bottom
+    (pipeline.TOPS, BOTTOMS). Images are bpy images in their bake layout
+    (row 0 = v 0). Returns True if anything changed."""
+    if "roughness" not in imgs:
+        return False
+    a = _img_array(imgs["roughness"])
+    H, W = a.shape[:2]
+    if key == "shoe":
+        def soles(h, w):
+            m = np.zeros((h, w), bool)
+            m[: int(h * SOLE_UV[1]), int(w * SOLE_UV[0]):] = True
+            return m
+        sole = soles(H, W)
+        fine = _value_noise(H, W, W / 260.0, 7)
+        coarse = _value_noise(H, W, W / 60.0, 11)
+        rough = np.where(sole, MATTE["shoe_sole"], MATTE["shoe_upper"])
+        rough = rough + MATTE["grain"] * ((fine - 0.5) * 1.4 + (coarse - 0.5))
+        a[..., :3] = np.clip(rough, 0.45, 0.95)[..., None]
+        if "normal" in imgs:
+            # a pebbled grain on the uppers, in the map's own tangent space;
+            # the normal map is half the roughness's size, so the same 260
+            # cells across are laid at its own size
+            n = _img_array(imgs["normal"])
+            Hn, Wn = n.shape[:2]
+            h = np.where(soles(Hn, Wn), 0.0, _value_noise(Hn, Wn, Wn / 260.0, 7))
+            dv, du = np.gradient(h)
+            k = MATTE["grain_height"] * (Wn / 260.0)
+            v = n[..., :3] * 2.0 - 1.0
+            v[..., 0] -= du * k; v[..., 1] -= dv * k
+            v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)
+            n[..., :3] = v * 0.5 + 0.5
+            _img_write(imgs["normal"], n)
+    else:
+        add = (MATTE["skin"] if key == "skin" else
+               MATTE["track"] if (key, cut) == ("pants", "track") else
+               MATTE["compression"] if (key, cut) == ("tee", "compression") else 0.0)
+        if not add:
+            return False
+        a[..., :3] = np.where(a[..., :3] > 0.02, np.clip(a[..., :3] + add, 0.0, 0.9), a[..., :3])
+    _img_write(imgs["roughness"], a)
+    return True
+
+
+def _resize(a, h, w):
+    """A 2-D array at h x w, bilinear."""
+    if a.shape == (h, w):
+        return a
+    y = np.clip((np.arange(h) + 0.5) * a.shape[0] / h - 0.5, 0, a.shape[0] - 1)
+    x = np.clip((np.arange(w) + 0.5) * a.shape[1] / w - 0.5, 0, a.shape[1] - 1)
+    y0, x0 = y.astype(int), x.astype(int)
+    y1, x1 = np.minimum(y0 + 1, a.shape[0] - 1), np.minimum(x0 + 1, a.shape[1] - 1)
+    fy, fx = (y - y0)[:, None].astype(np.float32), (x - x0)[None, :].astype(np.float32)
+    top = a[np.ix_(y0, x0)] * (1 - fx) + a[np.ix_(y0, x1)] * fx
+    bot = a[np.ix_(y1, x0)] * (1 - fx) + a[np.ix_(y1, x1)] * fx
+    return top * (1 - fy) + bot * fy
+
+
+def occlude(obj, targets, occluders, size=None):
+    """Each target material's colour (`targets`: material name -> albedo
+    image) multiplied by MATTE['ao'] of the ambient occlusion baked on
+    `obj`, with only `occluders` (and `obj`) in the way. The folds, the
+    armpits and the hems keep a soft shade under any light."""
+    sc = bpy.context.scene
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new("Occlusion")
+    sc.world.light_settings.distance = MATTE["ao_distance"]
+    keep = set(occluders) | {obj}
+    hidden = [o for o in bpy.data.objects if o.type == "MESH" and o not in keep and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
+    nodes, imgs = [], {}
+    spare = bpy.data.images.new("ao_spare", 4, 4)
+    for slot in obj.material_slots:
+        m = slot.material
+        if m is None:
+            continue
+        t = m.node_tree.nodes.new("ShaderNodeTexImage")
+        if m.name in targets:
+            w, h = targets[m.name].size
+            # half the colour's size is plenty for a soft shade, and 4x faster
+            img = bpy.data.images.new("ao_" + m.name, size or min(w, 2048), size or min(h, 2048), float_buffer=True)
+            img.colorspace_settings.name = "Non-Color"
+            img.pixels.foreach_set(np.ones(len(img.pixels), np.float32))
+            imgs[m.name] = img
+            t.image = img
+        else:
+            t.image = spare
+        m.node_tree.nodes.active = t
+        nodes.append((m.node_tree, t))
+    sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"
+    samples, sc.cycles.samples = sc.cycles.samples, 64
+    active = bpy.context.view_layer.objects.active
+    if active is not None and active.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")      # a rig file saved in pose mode
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True); bpy.context.view_layer.objects.active = obj
+    # a rig file can have "selected to active" saved on (ZAYOS's does), which
+    # wants a second object and stops the bake: "No valid selected objects"
+    s2a, sc.render.bake.use_selected_to_active = sc.render.bake.use_selected_to_active, False
+    bpy.ops.object.bake(type="AO", margin=4, use_clear=False)
+    sc.render.bake.use_selected_to_active = s2a
+    sc.cycles.samples = samples
+    out = {}
+    for name, img in imgs.items():
+        ao = _img_array(img)[..., 0]
+        alb = _img_array(targets[name])
+        ao = _resize(ao, alb.shape[0], alb.shape[1])
+        k = MATTE["ao"]
+        lin_ = _srgb_to_linear(alb[..., :3]) * (1.0 - k + k * ao)[..., None]
+        alb[..., :3] = _linear_to_srgb(lin_)
+        _img_write(targets[name], alb)
+        out[name] = float(ao[ao < 0.999].mean()) if (ao < 0.999).any() else 1.0
+    for tree, t in nodes:
+        tree.nodes.remove(t)
+    for img in list(imgs.values()) + [spare]:
+        bpy.data.images.remove(img)
+    for o in hidden:
+        o.hide_render = False
+    return out
+
+
 def _past_edge(me, size, slot=None):
     """The texels each triangle reaches past the edge of a `size` texture,
     with 2 more round it for the filter: (X, Y) in unwrapped coordinates."""

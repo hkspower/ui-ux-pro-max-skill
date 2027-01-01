@@ -275,7 +275,9 @@ namespace SaudFeel
 		// defence (2026-12-23, motion_guard.py): his guard gives under a blow it
 		// stops, light or heavy; the parry; and the man parried, thrown off his
 		// own strike
-		BlockHitLight, BlockHitHeavy, Parry, Parried
+		BlockHitLight, BlockHitHeavy, Parry, Parried,
+		// a low kick into his leg (2027-01-01)
+		HitLeg
 	};
 
 	// ------------------------------------------------ the eight ways, two tiers
@@ -419,6 +421,7 @@ namespace SaudFeel
 		case EClip::BlockHitHeavy:        return "Block_Hit_Heavy";
 		case EClip::Parry:                return "Parry";
 		case EClip::Parried:              return "Parried";
+		case EClip::HitLeg:               return "Hit_Leg";
 		default:               return "";
 		}
 	}
@@ -458,7 +461,8 @@ namespace SaudFeel
 	{
 		switch (C)
 		{
-		case EClip::HitHeadStraightLight: return EClip::HitLight;
+		case EClip::HitHeadStraightLight:
+		case EClip::HitLeg:               return EClip::HitLight;
 		case EClip::HitHeadStraight:
 		case EClip::HitHeadSide:
 		case EClip::HitBodyFront:
@@ -538,9 +542,10 @@ namespace SaudFeel
 	    table build_motion.py's motion_hits.BLOW is: a jab snaps the head
 	    back a little, a cross all the way, a hook turns it on the jaw, a
 	    kick takes the ribs from the side, a knee folds him, and the
-	    finisher spins him down. A row this does not know is None, which
+	    finisher spins him down; an uppercut is a cross's head back, an elbow
+	    a hook's, a low kick buckles his leg. A row this does not know is None, which
 	    plays the old light / heavy hit. */
-	enum class EBlow : unsigned char { None, HeadStraightLight, HeadStraight, HeadSide, BodyFront, BodySide, Spin };
+	enum class EBlow : unsigned char { None, HeadStraightLight, HeadStraight, HeadSide, BodyFront, BodySide, Spin, Leg };
 
 	inline EBlow BlowOf(const char* Row)
 	{
@@ -552,6 +557,9 @@ namespace SaudFeel
 		if (Is("Kick"))    return EBlow::BodySide;
 		if (Is("Knee"))    return EBlow::BodyFront;
 		if (Is("Special")) return EBlow::Spin;
+		if (Is("Uppercut")) return EBlow::HeadStraight;
+		if (Is("Elbow"))   return EBlow::HeadSide;
+		if (Is("LowKick")) return EBlow::Leg;
 		return EBlow::None;
 	}
 
@@ -757,6 +765,7 @@ namespace SaudFeel
 			case EBlow::BodyFront:         return EClip::HitBodyFront;
 			case EBlow::BodySide:          return EClip::HitBodySide;
 			case EBlow::Spin:              return EClip::HitHeadSide;   // a spin that did not put him down
+			case EBlow::Leg:               return EClip::HitLeg;
 			default: return In.bLastHitHeavy ? EClip::HitHeavy : EClip::HitLight;
 			}
 		case SDead:   return EClip::Death;    // its last frame holds
@@ -828,7 +837,7 @@ namespace SaudFeel
 		case EClip::Attack: return EKind::Strike;
 		case EClip::HitLight: case EClip::HitHeavy:
 		case EClip::HitHeadStraightLight: case EClip::HitHeadStraight: case EClip::HitHeadSide:
-		case EClip::HitBodyFront: case EClip::HitBodySide: return EKind::Reel;
+		case EClip::HitBodyFront: case EClip::HitBodySide: case EClip::HitLeg: return EKind::Reel;
 		// a body answering a blow, as a reel is: in at once, from its first frame
 		case EClip::BlockHitLight: case EClip::BlockHitHeavy: case EClip::Parry: case EClip::Parried: return EKind::Reel;
 		case EClip::Down: case EClip::DownSide: case EClip::DownFold: case EClip::Death: return EKind::Fall;

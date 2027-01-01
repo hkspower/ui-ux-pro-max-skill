@@ -247,7 +247,7 @@ static void Clips()
     Check(Pick(In) == EClip::Death, "dead holds Death");
 
     // By the blow (2026-09-27): the row that landed it picks the reaction
-    // and the fall -- motion_hits.BLOW's table, the same six rows.
+    // and the fall -- motion_hits.BLOW's table, the same rows.
     {
         struct { const char* Row; EClip Hit; EClip Fall; } Rows[] = {
             { "Jab",     EClip::HitHeadStraightLight, EClip::Down },
@@ -255,7 +255,10 @@ static void Clips()
             { "Hook",    EClip::HitHeadSide,          EClip::DownSide },
             { "Kick",    EClip::HitBodySide,          EClip::Down },
             { "Knee",    EClip::HitBodyFront,         EClip::DownFold },
-            { "Special", EClip::HitHeadSide,          EClip::DownSide } };
+            { "Special", EClip::HitHeadSide,          EClip::DownSide },
+            { "Uppercut", EClip::HitHeadStraight,     EClip::Down },
+            { "Elbow",   EClip::HitHeadSide,          EClip::DownSide },
+            { "LowKick", EClip::HitLeg,               EClip::Down } };
         int Wrong = 0;
         for (const auto& R : Rows)
         {
@@ -280,7 +283,8 @@ static void Clips()
               && Fallback(EClip::HitHeadSide) == EClip::HitHeavy && Fallback(EClip::HitBodyFront) == EClip::HitHeavy
               && Fallback(EClip::HitBodySide) == EClip::HitHeavy && Fallback(EClip::DownSide) == EClip::Down
               && Fallback(EClip::DownFold) == EClip::Down && Fallback(EClip::Guard) == EClip::Guard
-              && Fallback(EClip::HitLight) == EClip::HitLight,
+              && Fallback(EClip::HitLight) == EClip::HitLight && Fallback(EClip::HitLeg) == EClip::HitLight
+              && std::strcmp(ClipSuffix(EClip::HitLeg), "Hit_Leg") == 0 && KindOf(EClip::HitLeg) == EKind::Reel,
               "a set without a reaction by blow plays the old hit, or Down");
         // every attack row in the table lands as some blow
         FILE* F = std::fopen("Content/Data/DT_Attacks.csv", "rb");
@@ -400,7 +404,7 @@ static void Clips()
                           EClip::Block, EClip::HitLight, EClip::HitHeavy, EClip::Down, EClip::GetUp,
                           EClip::HitHeadStraightLight, EClip::HitHeadStraight, EClip::HitHeadSide,
                           EClip::HitBodyFront, EClip::HitBodySide, EClip::DownSide, EClip::DownFold,
-                          EClip::Death, EClip::Victory };
+                          EClip::Death, EClip::Victory, EClip::HitLeg };
     int Missing = 0;
     for (const char* Set : { "Saud", "Street" })
     {
@@ -734,7 +738,7 @@ static const EClip EveryClip[] = { EClip::Guard, EClip::WalkFwd, EClip::WalkBack
     EClip::WalkFwdLeft, EClip::WalkBackLeft, EClip::WalkBackRight, EClip::WalkFwdRight,
     EClip::RunFwd, EClip::RunFwdLeft, EClip::RunLeft, EClip::RunBackLeft, EClip::RunBack, EClip::RunBackRight, EClip::RunRight, EClip::RunFwdRight,
     EClip::TurnL90, EClip::TurnR90, EClip::Turn180, EClip::Pivot180, EClip::Stand,
-    EClip::BlockHitLight, EClip::BlockHitHeavy, EClip::Parry, EClip::Parried };
+    EClip::BlockHitLight, EClip::BlockHitHeavy, EClip::Parry, EClip::Parried, EClip::HitLeg };
 
 static std::vector<std::vector<std::string>> CsvRows(const char* Path)
 {

@@ -410,6 +410,23 @@ PALETTE = {
     "M_Souq_Cloth0":    dict(hex=(BROWSER_ART["banners"][0],), chroma="blood_chroma"),
     "M_Souq_Cloth1":    dict(hex=(BROWSER_ART["banners"][1],), chroma="cloth_chroma"),
     "M_Souq_Cloth2":    dict(hex=(BROWSER_ART["banners"][2],), chroma="cloth_chroma"),
+    # 2026-12-31 ("improve visual"): the stalls' goods, the rugs and the
+    # palms; all Unreal-only
+    "M_Souq_Sack":      dict(hex=("#a89368", "#8a7550")),
+    "M_Souq_Clay":      dict(hex=("#9e6a50", "#83533d")),
+    "M_Souq_Rug":       dict(hex=("#7c4a3e", "#cbb996", "#3a3330"), chroma="cloth_chroma"),
+    "M_Souq_PalmLeaf":  dict(hex=("#66743c", "#4b5c2e"), chroma="cloth_chroma"),
+}
+# 2026-12-31 ("improve visual"; while the game is realistic only): the souq's
+# stone, sand and wood as a Gulf sun leaves them -- paler and less coloured
+# than the browser's flat paint, which is orange under a low sun -- by CIELAB
+# chroma x and lightness +; the hue stays the browser's. He asked for less
+# warm colour and saturation in December: this only ever takes colour out.
+BLEACH = {
+    "M_Souq_Mud": (0.75, 6.0), "M_Souq_Plaster": (0.65, 9.0), "M_Souq_MudBrick": (0.78, 4.0),
+    "M_Souq_GateWall": (0.85, 4.0), "M_Souq_Flagstone": (0.55, 10.0), "M_Souq_Sand": (0.72, 7.0),
+    "M_Souq_Wood": (0.85, 0.0), "M_Souq_Damp": (0.75, 4.0), "M_Souq_Cloth0": (0.85, 0.0),
+    "M_Souq_Cloth1": (0.85, 0.0), "M_Souq_Cloth2": (0.80, -2.0),
 }
 # Grime, all of it a colour to mix toward, never a multiply: a multiply
 # of the darkest stone would take it under the ink floor. Soot streaks run
@@ -430,7 +447,8 @@ WEAR = dict(flagstone=0.35, brick=0.25)      # how far the grime noise takes a s
 # roughness, per material; flagstone's is a range, low in the hollows,
 # where water stands, so a fire streaks across a wet street
 ROUGH = dict(flagstone=(0.55, 0.85), puddle=0.04, damp=0.95, iron=0.45, rust=0.90, metallic=0.55,
-             ember=0.80, brick=0.88, mud=0.92, plaster=0.85, sand=0.95, cloth=0.72, wood=0.62, gatewall=0.90)
+             ember=0.80, brick=0.88, mud=0.92, plaster=0.85, sand=0.95, cloth=0.72, wood=0.62, gatewall=0.90,
+             sack=0.95, clay=0.70, rug=0.92, leaf=0.70, slab=0.82, planks=0.72, asphalt=0.88, grit=0.95)
 EMBER = dict(base=(0.02, 0.01, 0.005), emission=(1.0, 0.30, 0.06), strength=8.0)   # what burns: exempt from the floor
 
 # The night: where fire stands, and how bright. A fire's intensity comes
@@ -495,6 +513,12 @@ TATTER = dict(strips=7, cut=(0.0, 0.38), slit=0.01, tip=0.04)
 AWNING = dict(out=1.10, drop=0.35, tongues=9, tongue=(0.0, 0.30), tip=0.03, share=0.40, below_top=0.10,
               min_clear_cm=220.0, variant_h=380.0, clear_street_cm=30.0)
 PLINTH = dict(h=0.40, proud=0.012)
+# 2026-12-31 ("improve visual"; all Unreal-only): roof beam ends over the
+# stalls and along the warehouses, shuttered windows, goods standing in the
+# stalls' bays, and date palms in the plots the market left empty
+BEAM = dict(r=0.055, out=0.30, every=0.62)
+PALM = dict(trunks=(5.2, 6.2, 7.2), trunk_r=0.23, crown_r=2.2, fronds=12, leaflets=16, share=0.75,
+            clear_street_cm=100.0, clear_fire_cm=100.0, clear_wall_cm=40.0, rim_cm=260.0, least=8)
 
 
 def _load_gates():
@@ -1134,6 +1158,11 @@ def plan(bearing=None, street_mesh="SM_Souq_Street"):
     meshes["SM_Souq_Brazier"] = dict(kind="brazier", w=NIGHT["brazier"]["half"] * 2.0, d=NIGHT["brazier"]["half"] * 2.0, h=95.0)
     meshes["SM_Souq_Cresset"] = dict(kind="cresset", w=NIGHT["pyre"]["half"] * 2.0, d=NIGHT["pyre"]["half"] * 2.0, h=290.0)
     meshes["SM_Souq_Puddle"] = dict(kind="puddle", w=100.0, d=100.0, h=0.0)
+    for i, th in enumerate(PALM["trunks"]):
+        meshes["SM_Souq_PalmTrunk%d" % i] = dict(kind="palm_trunk", w=PALM["trunk_r"] * 200.0, d=PALM["trunk_r"] * 200.0,
+                                                 h=th * 100.0, variant=i)
+        meshes["SM_Souq_PalmCrown%d" % i] = dict(kind="palm_crown", w=PALM["crown_r"] * 200.0, d=PALM["crown_r"] * 200.0,
+                                                 h=100.0, variant=i)
     for p in props:
         p["mesh"] = {"crate": "SM_Souq_Crate", "crate_broken": "SM_Souq_CrateBroken"}.get(p["kind"], "SM_Souq_Barrel")
         p["scale"] = (1.0, 1.0, 1.0)
@@ -1163,8 +1192,65 @@ def plan(bearing=None, street_mesh="SM_Souq_Street"):
     P["props"] = props + fires
     P["props"] += _dress(P)
     P["puddles"] = _puddles(P)
+    P["palms"] = _palms(P)
     P["rim_rects"] = [(w["x"], w["y"], w["yaw"], RIM_SEGMENT * 0.92, WALL_THICK * 100.0) for w in rim]
     return P
+
+
+def palm_fault(P, q, others=()):
+    """Why a palm may not stand here, or None -- the one rule set: _palms
+    places by it and check() holds every palm to it. Centimetres. Its crown
+    hangs over nothing a man walks on or fights in."""
+    E, R = P["E"], PALM["crown_r"] * 100.0
+    x, y = q["x"], q["y"]
+    if math.hypot(x, y) > E - PALM["rim_cm"]:
+        return "into the rim"
+    for s in P["street"]:
+        if _seg_dist(x, y, s["a"], s["b"]) < s["width"] * 0.5 + R + PALM["clear_street_cm"]:
+            return "over the street"
+    for s in P["sites"]:
+        if math.hypot(s["x"] - x, s["y"] - y) < s["r"] + R:
+            return "over a fight"
+    for f in [p for p in P["props"] if p["kind"] in FIRE_KINDS] + P.get("door_fires", []):
+        if math.hypot(f["x"] - x, f["y"] - y) < R + f["half"] + PALM["clear_fire_cm"]:
+            return "over a fire"
+    for dx, dy in P["doors"].values():
+        if math.hypot(dx - x, dy - y) < RIM_GAP * 0.5 + R:
+            return "in a way out"
+    for b in P["blocks"]:
+        # the trunk clear of the plot's corners; a tall building clear of the crown too
+        clear = math.hypot(b["w"], b["dep"]) * 0.5 + (PALM["clear_wall_cm"] if b["kind"] == "stall" else R * 0.8)
+        if math.hypot(b["x"] - x, b["y"] - y) < clear:
+            return "in a %s" % b["kind"]
+    g = P["gate"]
+    if g and math.hypot(g["x"] - x, g["y"] - y) < max(GATE_BOX[0], GATE_BOX[1]) * 0.5 + R:
+        return "on the gate"
+    for o in others:
+        if o is not q and math.hypot(o["x"] - x, o["y"] - y) < 1.6 * R:
+            return "on another palm"
+    return None
+
+
+def _palms(P):
+    """Date palms in the lattice's empty plots (the ones the density left
+    out), their own salts, three heights."""
+    E, v, idx = P["E"], P["vocab"], P["idx"]
+    out = []
+    ring, r = 0, E * 0.13
+    while r < E * 0.99:
+        n = max(6, int(round(2.0 * math.pi * r / v["spacing"])))
+        for k in range(n):
+            salt = idx * 7919 + ring * 131 + k * 17
+            if hash01(salt + 2) <= v["density"] or hash01(salt + 11) > PALM["share"]:
+                continue
+            angle = k * 2.0 * math.pi / n + (hash01(salt + 12) - 0.5) * (2.0 * math.pi / n)
+            radius = r + (hash01(salt + 13) - 0.5) * v["spacing"] * 0.6
+            q = dict(x=math.cos(angle) * radius, y=math.sin(angle) * radius, yaw=hash01(salt + 14) * 360.0,
+                     variant=int(hash01(salt + 15) * 3.0) % 3)
+            if palm_fault(P, q, out) is None:
+                out.append(q)
+        r += v["spacing"]; ring += 1
+    return out
 
 
 def instances(P):
@@ -1184,6 +1270,11 @@ def instances(P):
         out.append(dict(slot="Rim", mesh=w["mesh"], x=w["x"], y=w["y"], z=0.0, yaw=w["yaw"], scale=w["scale"], kind="wall"))
     for p in P["props"] + P.get("door_fires", []):
         out.append(dict(slot="Props", mesh=p["mesh"], x=p["x"], y=p["y"], z=p["z"], yaw=p["yaw"], scale=p["scale"], kind=p["kind"]))
+    for q in P.get("palms", []):
+        out.append(dict(slot="Trees", mesh="SM_Souq_PalmTrunk%d" % q["variant"], x=q["x"], y=q["y"], z=0.0,
+                        yaw=q["yaw"], scale=(1.0, 1.0, 1.0), kind="palm_trunk"))
+        out.append(dict(slot="Canopy", mesh="SM_Souq_PalmCrown%d" % q["variant"], x=q["x"], y=q["y"],
+                        z=PALM["trunks"][q["variant"]] * 100.0, yaw=q["yaw"], scale=(1.0, 1.0, 1.0), kind="palm_crown"))
     for q in P.get("puddles", []):
         out.append(dict(slot=q.get("slot", "Wet"), mesh=q["mesh"], x=q["x"], y=q["y"], z=q["z"], yaw=q["yaw"], scale=q["scale"], kind="puddle"))
     if P["gate"]:
@@ -1337,6 +1428,12 @@ def check(P, against_levels=True):
     # 34. the System's portals (build_gates): the gate wears its kind's, the
     #     arena's door its own and no street exit one, the door's portal
     #     across its way clear of every fight and of the fires beside it
+    # 37. (2026-12-31) the palms stand in the empty plots, their crowns over
+    #     nothing a man walks on or fights in: the rules that place them
+    assert len(P["palms"]) >= PALM["least"], "only %d palms stand" % len(P["palms"])
+    for q in P["palms"]:
+        why = palm_fault(P, q, P["palms"])
+        assert why is None, "a palm stands %s at (%.0f, %.0f)" % (why, q["x"], q["y"])
     miss = GATES.placement_misses(P["actors"], load()[0], middle=lambda a: (0.0, 0.0),
                                   fights=lambda a: [(s["x"], s["y"], s["r"]) for s in sites if s["kind"] == "wave"],
                                   solids=lambda a: [(f["x"], f["y"], f["half"]) for f in P["door_fires"]],
@@ -1385,7 +1482,8 @@ def check_palette():
                 assert red >= LOOK["ACCENT_FROM"], "the red banner is %.2f pure: red is no longer the look's accent (%.2f)" \
                     % (red, LOOK["ACCENT_FROM"])
             elif "chroma" in row:
-                assert pur <= 0.55, "the %s banner shouts (purity %.2f)" % (("red", "green", "gold")[BROWSER_ART["banners"].index(h)], pur)
+                assert pur <= 0.55, "the %s banner shouts (purity %.2f)" % (
+                    ("red", "green", "gold")[BROWSER_ART["banners"].index(h)] if h in BROWSER_ART["banners"] else h, pur)
             else:
                 if h != RUST:
                     why = stone_miss(c, what, row.get("family", "warm"))
@@ -1551,6 +1649,9 @@ def bite(verbose=True):
     case("crate sized by distance", crate_by_distance, "browser's crate")
     case("crate in a fight", crate_in_fight, "in a fight")
     case("crate under the street", crate_sunk, "under the street")
+    def palm_in_street(P):
+        q = P["palms"][0]; q["x"], q["y"] = nearest_on_path(P["path"], q["x"], q["y"])
+    case("a palm over the street", palm_in_street, "over the street")
     # --- the night, 2026-09-28
     W, N, G = WEATHER, NIGHT, globals()
     none = lambda P: None
@@ -1760,6 +1861,7 @@ def describe(P):
           % (len(kerb), sum(1 for p in kerb if not p.get("dressing")), sum(p["kind"] == "crate" for p in kerb),
              sum(p["kind"] == "crate_broken" for p in kerb), sum(p["kind"] == "barrel" for p in kerb), len(P["puddles"]),
              sum(1 for b in P["blocks"] if b.get("awning"))))
+    print("  %d date palms in the empty plots" % len(P["palms"]))
     if P["minaret"]:
         print("  minaret at (%.0f, %.0f), %.1f m" % (P["minaret"]["x"], P["minaret"]["y"], P["minaret"]["h"] / 100.0))
     if P["gate"]:
@@ -1793,6 +1895,9 @@ def draw(P, path):
     for q in P.get("puddles", []):
         # a puddle is the wet rose-umber of the palette's ground #63494D (99, 73, 77); it was a slate (90, 110, 130) until 2026-11-19
         x, y = to(q["x"], q["y"]); r = max(1.5, q["scale"][0] * 50.0 * sc); g.ellipse([x - r, y - r, x + r, y + r], fill=(99, 73, 77))
+    for q in P.get("palms", []):
+        x, y = to(q["x"], q["y"]); r = PALM["crown_r"] * 100.0 * sc
+        g.ellipse([x - r, y - r, x + r, y + r], outline=(104, 128, 64))
     for p in P["props"] + P.get("door_fires", []):
         x, y = to(p["x"], p["y"])
         if p["kind"] in FIRE_KINDS:
@@ -1888,7 +1993,25 @@ def palette(name):
     """A material's weathered colours, in PALETTE's order: linear RGBA."""
     row = PALETTE[name]
     k = WEATHER[row["chroma"]] if "chroma" in row else None
-    return [_worn(h, k, cast="chroma" not in row) for h in row["hex"]]       # a row with its own chroma is a dye
+    cols = [_worn(h, k, cast="chroma" not in row) for h in row["hex"]]       # a row with its own chroma is a dye
+    if REALISTIC and name in BLEACH:
+        cols = [_bleach(c, *BLEACH[name]) for c in cols]
+    return cols
+
+
+def _bleach(c, chroma, lift):
+    """A browser colour as the sun has left it: CIELAB chroma x `chroma`,
+    lightness + `lift`. The hue is the browser's."""
+    L, a, b = _lab(c[:3])
+    L, a, b = min(95.0, L + lift), a * chroma, b * chroma
+    fy = (L + 16.0) / 116.0
+    fx, fz = fy + a / 500.0, fy - b / 200.0
+    inv = lambda f: f ** 3 if f ** 3 > 216.0 / 24389.0 else (116.0 * f - 16.0) * 27.0 / 24389.0
+    X, Y, Z = 0.95047 * inv(fx), inv(fy), 1.08883 * inv(fz)
+    rgb = (3.2404542 * X - 1.5371385 * Y - 0.4985314 * Z,
+           -0.9692660 * X + 1.8760108 * Y + 0.0415560 * Z,
+           0.0556434 * X - 0.2040259 * Y + 1.0572252 * Z)
+    return tuple(min(1.0, max(0.0, v)) for v in rgb) + (1.0,)
 
 
 def tones(name):
@@ -2005,67 +2128,138 @@ class Souq:
         def bump(height, strength, dist=0.004):
             b = nt.nodes.new("ShaderNodeBump"); b.inputs["Strength"].default_value = strength; b.inputs["Distance"].default_value = dist
             nt.links.new(height, b.inputs["Height"]); nt.links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
-        if kind in ("brick", "flagstone"):
+        def node(op, a, b=None):
+            m = nt.nodes.new("ShaderNodeMath"); m.operation = op
+            for i, v in enumerate((a, b)):
+                if v is None: continue
+                if isinstance(v, (int, float)): m.inputs[i].default_value = v
+                else: nt.links.new(v, m.inputs[i])
+            return m.outputs[0]
+        def smooth(v, lo, hi):
+            r = nt.nodes.new("ShaderNodeMapRange"); r.interpolation_type = "SMOOTHSTEP"; r.clamp = True
+            r.inputs["From Min"].default_value = lo; r.inputs["From Max"].default_value = hi
+            nt.links.new(v, r.inputs["Value"]); return r.outputs["Result"]
+        def voronoi(scale, feature="F1"):
+            vec, w = self._periodic(nt, uv.outputs["UV"])
+            v = nt.nodes.new("ShaderNodeTexVoronoi"); v.voronoi_dimensions = "4D"; v.feature = feature
+            v.inputs["Scale"].default_value = scale
+            nt.links.new(vec, v.inputs["Vector"]); nt.links.new(w, v.inputs["W"])
+            return v
+        def mxy():
+            """(x, y) in metres on the tile."""
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(metres.outputs[0], sep.inputs[0])
+            return sep.outputs[0], sep.outputs[1]
+        def bond(W, H, x, y, joint):
+            """A running bond of W x H stones that repeats with the tile:
+            (the joint's mask, a random number per stone, how far in from the
+            nearest joint in metres). Counted here rather than by the brick
+            texture, whose tones do not close across the tile's edge."""
+            row = node("FLOOR", node("DIVIDE", y, H))
+            odd = node("FLOORED_MODULO", row, 2.0)
+            xx = node("ADD", x, node("MULTIPLY", odd, W * 0.5))
+            col = node("FLOOR", node("DIVIDE", xx, W))
+            fx = node("MULTIPLY", node("FRACT", node("DIVIDE", xx, W)), W)
+            fy = node("MULTIPLY", node("FRACT", node("DIVIDE", y, H)), H)
+            edge = node("MINIMUM", node("MINIMUM", fx, node("SUBTRACT", W, fx)), node("MINIMUM", fy, node("SUBTRACT", H, fy)))
+            jm = node("SUBTRACT", 1.0, smooth(edge, joint * 0.5, joint * 1.5))
+            key = node("ADD", node("MULTIPLY", node("FLOORED_MODULO", col, round(TILE / W)), 12.9898),
+                       node("MULTIPLY", node("FLOORED_MODULO", row, round(TILE / H)), 78.233))
+            rnd = node("FRACT", node("MULTIPLY", node("SINE", key), 437.5453))
+            return jm, rnd, edge
+        def crack(scale, width, gate):
+            """Thin wandering lines, only where a noise is over `gate`."""
+            v = voronoi(scale, "DISTANCE_TO_EDGE")
+            line = node("SUBTRACT", 1.0, smooth(v.outputs["Distance"], width * 0.4, width))
+            where = smooth(self._noise(nt, uv.outputs["UV"], 1.7, 3.0), gate, gate + 0.06)
+            return node("MULTIPLY", line, where)
+
+        if kind == "brick":
             br = nt.nodes.new("ShaderNodeTexBrick")
             nt.links.new(metres.outputs[0], br.inputs["Vector"])
             br.inputs["Scale"].default_value = 1.0
-            if kind == "brick":
-                br.inputs["Brick Width"].default_value = BRICK[0]; br.inputs["Row Height"].default_value = BRICK[1]
-                br.inputs["Mortar Size"].default_value = 0.012; br.offset = 0.5; br.offset_frequency = 2
-                c1, c2, mortar = T["colour0"], T["colour1"], T["mortar"]
-            else:
-                br.inputs["Brick Width"].default_value = SLAB; br.inputs["Row Height"].default_value = SLAB
-                br.inputs["Mortar Size"].default_value = 0.016; br.offset = 0.0; br.offset_frequency = 2
-                c1, c2, mortar = T["colour0"], T["colour1"], T["mortar"]
-            br.inputs["Color1"].default_value = c1; br.inputs["Color2"].default_value = c2; br.inputs["Mortar"].default_value = mortar
-            br.inputs["Bias"].default_value = 0.0
+            br.inputs["Brick Width"].default_value = BRICK[0]; br.inputs["Row Height"].default_value = BRICK[1]
+            br.inputs["Mortar Size"].default_value = 0.012; br.offset = 0.5; br.offset_frequency = 2
+            br.inputs["Color1"].default_value = T["colour0"]; br.inputs["Color2"].default_value = T["colour1"]
+            br.inputs["Mortar"].default_value = T["mortar"]; br.inputs["Bias"].default_value = 0.0
             grime = self._noise(nt, uv.outputs["UV"], 6.0)
-            # wear: toward the soot tone where the grime noise is low (it was
-            # a multiply until 2026-09-28, which took the mortar under the floor)
-            inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
-            nt.links.new(ramp(grime, 0.3, 0.7), inv.inputs[1])
-            col = mix(br.outputs["Color"], T["soot"], scaled(inv.outputs[0], WEAR[kind] if kind in WEAR else 0.25))
-            if kind == "brick":
-                col = soot(col)
-            nt.links.new(col, bsdf.inputs["Base Color"])
-            if kind == "flagstone":
-                # wet in the hollows: roughness low where the grime is low, so a fire streaks across the street
-                rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True
-                rr.inputs["To Min"].default_value = ROUGH["flagstone"][0]; rr.inputs["To Max"].default_value = ROUGH["flagstone"][1]
-                nt.links.new(ramp(grime, 0.3, 0.7), rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
-            else:
-                bsdf.inputs["Roughness"].default_value = ROUGH["brick"]
-            # the mortar is recessed; the grime is bumpy
-            add = nt.nodes.new("ShaderNodeMath"); add.operation = "ADD"; nt.links.new(br.outputs["Fac"], add.inputs[0])
+            inv = node("SUBTRACT", 1.0, ramp(grime, 0.3, 0.7))
+            nt.links.new(soot(mix(br.outputs["Color"], T["soot"], scaled(inv, WEAR["brick"]))), bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["brick"]
             fine = self._noise(nt, uv.outputs["UV"], 40.0, 2.0)
-            nt.links.new(scaled(fine, 0.15), add.inputs[1])
-            inv2 = nt.nodes.new("ShaderNodeMath"); inv2.operation = "SUBTRACT"; inv2.inputs[0].default_value = 1.0; nt.links.new(add.outputs[0], inv2.inputs[1])
-            bump(inv2.outputs[0], 0.9, 0.006)
+            bump(node("SUBTRACT", 1.0, node("ADD", br.outputs["Fac"], scaled(fine, 0.15))), 0.9, 0.006)
+        elif kind == "flagstone":
+            # 2026-12-31: dressed limestone flags, hand-cut -- 2/3 by 1/2 m in a
+            # running bond, their joints wandering, each stone its own tone,
+            # worn at the edges, a crack here and there; the square dark-mortared
+            # slabs before it read as bathroom tile
+            x, y = mxy()
+            x = node("ADD", x, node("MULTIPLY", node("SUBTRACT", self._noise(nt, uv.outputs["UV"], 3.0, 4.0), 0.5), 0.07))
+            y = node("ADD", y, node("MULTIPLY", node("SUBTRACT", self._noise(nt, uv.outputs["UV"], 3.3, 4.0), 0.5), 0.07))
+            joint, rnd, edge = bond(TILE / 3.0, TILE / 4.0, x, y, 0.010)
+            col = mix(T["colour0"], T["colour1"], rnd)
+            worn = node("SUBTRACT", 1.0, smooth(edge, 0.012, 0.09))
+            col = mix(col, T["colour2"], scaled(worn, 0.16))
+            grime = self._noise(nt, uv.outputs["UV"], 5.0, 6.0)
+            col = mix(col, T["soot"], scaled(node("SUBTRACT", 1.0, ramp(grime, 0.3, 0.62)), WEAR["flagstone"]))
+            speck = smooth(self._noise(nt, uv.outputs["UV"], 22.0, 2.0), 0.56, 0.72)
+            col = mix(col, T["colour2"], scaled(speck, 0.22))
+            line = crack(1.3, 0.022, 0.56)
+            col = mix(col, T["mortar"], node("MAXIMUM", joint, scaled(line, 0.8)))
+            nt.links.new(col, bsdf.inputs["Base Color"])
+            # wet in the hollows: roughness low where the grime is low, so a fire streaks across the street
+            rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True
+            rr.inputs["To Min"].default_value = ROUGH["flagstone"][0]; rr.inputs["To Max"].default_value = ROUGH["flagstone"][1]
+            nt.links.new(ramp(grime, 0.3, 0.7), rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
+            fine = self._noise(nt, uv.outputs["UV"], 30.0, 3.0)
+            h = node("SUBTRACT", scaled(fine, 0.25), node("ADD", joint, scaled(line, 0.5)))
+            bump(node("ADD", h, scaled(smooth(edge, 0.0, 0.05), 0.35)), 0.8, 0.008)
         elif kind == "mud":
             n = self._noise(nt, uv.outputs["UV"], 5.0)
-            nt.links.new(soot(mix(T["colour0"], T["colour1"], n)), bsdf.inputs["Base Color"])
+            col = mix(T["colour0"], T["colour1"], n)
+            # where the render has fallen away, the mud brick under it
+            x, y = mxy()
+            joint, rnd, _ = bond(BRICK[0], BRICK[1], x, y, 0.010)
+            MB = tones("M_Souq_MudBrick")
+            bricks = mix(mix(MB["colour0"], MB["colour1"], rnd), MB["mortar"], joint)
+            hole = self._noise(nt, uv.outputs["UV"], 1.25, 5.0)
+            patch = smooth(hole, 0.620, 0.632)
+            rim = node("MULTIPLY", smooth(hole, 0.600, 0.620), node("SUBTRACT", 1.0, patch))
+            col = mix(col, T["colour1"], rim)
+            col = mix(col, bricks, patch)
+            line = crack(1.1, 0.014, 0.55)
+            col = mix(col, T["soot"] if "soot" in T else T["colour1"], scaled(line, 0.9))
+            nt.links.new(soot(col), bsdf.inputs["Base Color"])
             bsdf.inputs["Roughness"].default_value = ROUGH["mud"]
-            # a rendered wall: coarse trowel marks and a fine grit
+            # a rendered wall: coarse trowel marks and a fine grit, the brick sunk under it
             coarse = self._noise(nt, uv.outputs["UV"], 14.0, 2.0); fine = self._noise(nt, uv.outputs["UV"], 90.0, 2.0)
-            mixh = nt.nodes.new("ShaderNodeMath"); mixh.operation = "ADD"; nt.links.new(coarse, mixh.inputs[0])
-            nt.links.new(scaled(fine, 0.35), mixh.inputs[1])
-            bump(mixh.outputs[0], 0.45, 0.004)
+            h = node("ADD", coarse, scaled(fine, 0.35))
+            h = node("SUBTRACT", h, scaled(patch, 1.6))
+            h = node("SUBTRACT", h, node("ADD", node("MULTIPLY", joint, patch), scaled(line, 0.8)))
+            bump(h, 0.45, 0.008)
         elif kind == "plaster":
             n = self._noise(nt, uv.outputs["UV"], 9.0)
-            nt.links.new(soot(mix(T["colour0"], T["colour1"], n)), bsdf.inputs["Base Color"])
+            col = mix(T["colour0"], T["colour1"], n)
+            line = crack(1.6, 0.012, 0.58)
+            nt.links.new(soot(mix(col, T["soot"], scaled(line, 0.8))), bsdf.inputs["Base Color"])
             bsdf.inputs["Roughness"].default_value = ROUGH["plaster"]; bump(self._noise(nt, uv.outputs["UV"], 30.0, 2.0), 0.35, 0.003)
         elif kind == "sand":
-            # THEME.souq.floor: sun-bleached stones (#e0b077) and trodden dark
-            # patches (#4a2c10) over the ground colour, as two blotch layers
-            n = self._noise(nt, uv.outputs["UV"], 4.0)
-            base = mix(T["colour0"], T["colour1"], n)
-            light = self._noise(nt, uv.outputs["UV"], 2.5); lr = nt.nodes.new("ShaderNodeMath"); lr.operation = "GREATER_THAN"; lr.inputs[1].default_value = 0.62
-            nt.links.new(light, lr.inputs[0])
-            dark = self._noise(nt, uv.outputs["UV"], 3.5); dr = nt.nodes.new("ShaderNodeMath"); dr.operation = "GREATER_THAN"; dr.inputs[1].default_value = 0.66
-            nt.links.new(dark, dr.inputs[0])
-            m1 = mix(base, T["colour2"], lr.outputs[0])
-            nt.links.new(mix(m1, T["colour3"], dr.outputs[0]), bsdf.inputs["Base Color"])
-            bsdf.inputs["Roughness"].default_value = ROUGH["sand"]; bump(self._noise(nt, uv.outputs["UV"], 60.0, 2.0), 0.25, 0.002)
+            # 2026-12-31: pale drifts, trodden patches and a few pebbles, soft-
+            # edged; two hard-edged blotch layers over the ground read as dirt noise
+            col = mix(T["colour0"], T["colour1"], ramp(self._noise(nt, uv.outputs["UV"], 1.1, 6.0), 0.38, 0.62))
+            drift = smooth(self._noise(nt, uv.outputs["UV"], 0.8, 6.0), 0.50, 0.72)
+            col = mix(col, T["colour2"], scaled(drift, 0.30))
+            trod = smooth(self._noise(nt, uv.outputs["UV"], 1.9, 5.0), 0.54, 0.74)
+            col = mix(col, T["colour3"], scaled(trod, 0.22))
+            grain = self._noise(nt, uv.outputs["UV"], 24.0, 2.0)
+            col = mix(col, T["colour3"], scaled(smooth(grain, 0.55, 0.75), 0.14))
+            v = voronoi(9.0)
+            rgb = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(v.outputs["Color"], rgb.inputs[0])
+            peb = node("MULTIPLY", node("GREATER_THAN", rgb.outputs[0], 0.62),
+                       node("SUBTRACT", 1.0, smooth(v.outputs["Distance"], 0.17, 0.25)))
+            col = mix(col, mix(T["colour3"], T["colour2"], rgb.outputs[1]), scaled(peb, 0.85))
+            nt.links.new(col, bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["sand"]
+            bump(node("ADD", scaled(grain, 0.35), node("ADD", peb, scaled(drift, 0.4))), 0.45, 0.012)
         elif kind.startswith("cloth"):
             wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "X"
             wave.inputs["Scale"].default_value = 240.0 / TILE; nt.links.new(uv.outputs["UV"], wave.inputs["Vector"])
@@ -2077,11 +2271,57 @@ class Souq:
             if "Sheen Weight" in bsdf.inputs: bsdf.inputs["Sheen Weight"].default_value = 0.4
             bump(weave.outputs[0], 0.25, 0.0008)
         elif kind == "wood":
-            wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "Y"
-            wave.inputs["Scale"].default_value = 18.0 / TILE; wave.inputs["Distortion"].default_value = 1.4; wave.inputs["Detail"].default_value = 2.0
+            # planks a sixth of a metre wide, their joints shadowed, the grain
+            # running down them
+            x, y = mxy()
+            W = TILE / 12.0
+            col_i = node("FLOORED_MODULO", node("FLOOR", node("DIVIDE", x, W)), 12.0)
+            rnd = node("FRACT", node("MULTIPLY", node("SINE", node("MULTIPLY", col_i, 12.9898)), 437.5453))
+            fx = node("FRACT", node("DIVIDE", x, W))
+            gap = node("SUBTRACT", 1.0, smooth(node("MINIMUM", fx, node("SUBTRACT", 1.0, fx)), 0.02, 0.07))
+            wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "X"
+            wave.inputs["Scale"].default_value = 30.0 / TILE; wave.inputs["Distortion"].default_value = 9.0
+            wave.inputs["Detail"].default_value = 3.0; wave.inputs["Detail Scale"].default_value = 0.6
             nt.links.new(uv.outputs["UV"], wave.inputs["Vector"])
-            nt.links.new(mix(T["colour0"], T["colour1"], wave.outputs["Fac"]), bsdf.inputs["Base Color"])
-            bsdf.inputs["Roughness"].default_value = ROUGH["wood"]; bump(wave.outputs["Fac"], 0.3, 0.0015)
+            col = mix(T["colour0"], T["colour1"], node("MULTIPLY", wave.outputs["Fac"], 0.55))
+            col = mix(col, T["colour1"], scaled(rnd, 0.45))
+            col = mix(col, T["colour1"], gap)
+            nt.links.new(col, bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["wood"]
+            bump(node("SUBTRACT", scaled(wave.outputs["Fac"], 0.3), gap), 0.6, 0.004)
+        elif kind == "sack":
+            wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "X"
+            wave.inputs["Scale"].default_value = 90.0 / TILE; nt.links.new(uv.outputs["UV"], wave.inputs["Vector"])
+            wave2 = nt.nodes.new("ShaderNodeTexWave"); wave2.wave_type = "BANDS"; wave2.bands_direction = "Y"
+            wave2.inputs["Scale"].default_value = 90.0 / TILE; nt.links.new(uv.outputs["UV"], wave2.inputs["Vector"])
+            weave = node("MULTIPLY", wave.outputs["Fac"], wave2.outputs["Fac"])
+            n = self._noise(nt, uv.outputs["UV"], 8.0, 4.0)
+            col = mix(T["colour0"], T["colour1"], ramp(n, 0.35, 0.65))
+            nt.links.new(mix(col, T["colour1"], scaled(weave, 0.5)), bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["sack"]; bump(weave, 0.5, 0.003)
+        elif kind == "clay":
+            n = self._noise(nt, uv.outputs["UV"], 10.0, 4.0)
+            nt.links.new(mix(T["colour0"], T["colour1"], ramp(n, 0.35, 0.65)), bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["clay"]; bump(self._noise(nt, uv.outputs["UV"], 50.0, 2.0), 0.2, 0.002)
+        elif kind == "rug":
+            # a woven rug: bands of dyed wool, a row of small points in the pale one
+            x, y = mxy()
+            v_ = node("FRACT", node("DIVIDE", y, TILE / 4.0))
+            def band(lo, hi):
+                return node("MULTIPLY", node("GREATER_THAN", v_, lo), node("LESS_THAN", v_, hi))
+            col = mix(T["colour0"], T["colour1"], node("MAXIMUM", band(0.10, 0.16), band(0.56, 0.60)))
+            col = mix(col, T["colour2"], node("MAXIMUM", band(0.0, 0.10), band(0.60, 0.70)))
+            tri = node("MULTIPLY", node("ABSOLUTE", node("SUBTRACT", node("FRACT", node("DIVIDE", x, TILE / 24.0)), 0.5)), 2.0)
+            up = node("DIVIDE", node("SUBTRACT", v_, 0.70), 0.10)
+            teeth = node("MULTIPLY", band(0.70, 0.80), node("GREATER_THAN", node("SUBTRACT", 1.0, tri), up))
+            col = mix(col, T["colour1"], teeth)
+            nt.links.new(col, bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["rug"]
+            bump(self._noise(nt, uv.outputs["UV"], 60.0, 2.0), 0.4, 0.004)
+        elif kind == "leaf":
+            n = self._noise(nt, uv.outputs["UV"], 7.0, 3.0)
+            nt.links.new(mix(T["colour0"], T["colour1"], ramp(n, 0.35, 0.65)), bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["leaf"]
         elif kind == "iron":
             # rust where a noise is over RUST_AT above; one metallic value,
             # since the bake carries one (0.85 -> ROUGH metallic 0.55)
@@ -2093,6 +2333,29 @@ class Souq:
             nt.links.new(rm, rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
             bsdf.inputs["Metallic"].default_value = ROUGH["metallic"]
             bump(rn, 0.3, 0.002)
+        elif kind == "corrug":
+            # 2026-12-31: corrugated sheet -- twelve ribs to the tile running
+            # down it, rust in runs. The city's blotchy iron read as camouflage.
+            x, _ = mxy()
+            rib = node("SINE", node("MULTIPLY", x, 2.0 * math.pi * 12.0 / TILE))
+            rust = smooth(self._streaks(nt, uv.outputs["UV"], 2.0, 0.35), 0.52, 0.66)
+            col = mix(T["colour0"], T["colour1"], rust)
+            trough = smooth(node("MULTIPLY", rib, -1.0), 0.0, 1.0)
+            nt.links.new(mix(col, (0.0, 0.0, 0.0, 1.0), scaled(trough, 0.35)), bsdf.inputs["Base Color"])
+            rr = nt.nodes.new("ShaderNodeMapRange"); rr.clamp = True
+            rr.inputs["To Min"].default_value = ROUGH["iron"]; rr.inputs["To Max"].default_value = ROUGH["rust"]
+            nt.links.new(rust, rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], bsdf.inputs["Roughness"])
+            bsdf.inputs["Metallic"].default_value = ROUGH["metallic"]
+            bump(rib, 0.8, 0.012)
+        elif kind == "dune":
+            # 2026-12-31: a drift's face -- wind ripples along it, no pebbles
+            _, y = mxy()
+            warp = scaled(self._noise(nt, uv.outputs["UV"], 1.3, 2.0), 5.0)
+            rip = node("SINE", node("ADD", node("MULTIPLY", y, 2.0 * math.pi * 9.0 / TILE), warp))
+            col = mix(T["colour0"], T["colour1"], ramp(self._noise(nt, uv.outputs["UV"], 0.7, 3.0), 0.35, 0.65))
+            nt.links.new(mix(col, T["colour1"], scaled(smooth(rip, 0.2, 1.0), 0.3)), bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH["sand"]
+            bump(rip, 0.25, 0.01)
         elif kind == "damp":
             # the wall's wet foot: the pier's stone, darker, with a salt bloom
             n = self._noise(nt, uv.outputs["UV"], 12.0)
@@ -2122,6 +2385,74 @@ class Souq:
             nt.links.new(soot(br.outputs["Color"]), bsdf.inputs["Base Color"]); bsdf.inputs["Roughness"].default_value = ROUGH["gatewall"]
             inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0; nt.links.new(br.outputs["Fac"], inv.inputs[1])
             bump(inv.outputs[0], 0.9, 0.006)
+        elif kind in ("slab", "planks", "asphalt", "grit"):
+            # the open world's streets and ground (build_city.FLOORS), 2026-12-31:
+            # laid on their own UVs at the row's tile (metres a tile), so every
+            # size below is in metres and repeats with the tile
+            row = PALETTE[name]; tm = row["tile"]
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(uv.outputs["UV"], sep.inputs[0])
+            x = node("MULTIPLY", sep.outputs[0], tm); y = node("MULTIPLY", sep.outputs[1], tm)
+            def nz(size, detail=3.0):
+                """Periodic noise whose features are about `size` metres."""
+                return self._noise(nt, uv.outputs["UV"], tm / (2.0 * math.pi * size), detail)
+            def hashed(a, b):
+                key = node("ADD", node("MULTIPLY", a, 12.9898), node("MULTIPLY", b, 78.233))
+                return node("FRACT", node("MULTIPLY", node("SINE", key), 437.5453))
+            def cells(v, size):
+                """(the index of v's cell, how far in from its nearest edge), the
+                cells about `size` metres, a whole number of them to the tile."""
+                n = max(1, round(tm / size)); s = tm / n
+                i = node("FLOORED_MODULO", node("FLOOR", node("DIVIDE", v, s)), float(n))
+                f = node("MULTIPLY", node("FRACT", node("DIVIDE", v, s)), s)
+                return i, node("MINIMUM", f, node("SUBTRACT", s, f))
+            c0, c1, c2, c3 = (T["colour%d" % i] for i in range(4))
+            col = mix(c0, c1, ramp(nz(1.6, 5.0), 0.38, 0.62))
+            if kind == "slab":            # cast concrete: saw-cut joints, a crack here and there
+                ci, ex = cells(x, row["unit"]); ri, ey = cells(y, row["unit"])
+                col = mix(col, c1, scaled(hashed(ci, ri), 0.7))
+                grain = smooth(nz(0.02, 2.0), 0.55, 0.75)
+                col = mix(col, c3, scaled(grain, 0.30))
+                col = mix(col, c3, scaled(smooth(nz(0.7, 4.0), 0.56, 0.72), 0.25))
+                line = crack(tm / (2.0 * math.pi * 1.2), 0.02, 0.57)
+                joint = node("SUBTRACT", 1.0, smooth(node("MINIMUM", ex, ey), 0.006, 0.016))
+                col = mix(col, c2, node("MAXIMUM", joint, scaled(line, 0.8)))
+                h = node("SUBTRACT", scaled(grain, 0.2), node("ADD", joint, scaled(line, 0.5)))
+                strength, dist = 0.5, 0.006
+            elif kind == "planks":        # boards `unit` wide, their butt joints staggered
+                ri, ey = cells(y, row["unit"])
+                si, ex = cells(node("ADD", x, node("MULTIPLY", hashed(ri, 3.0), tm / 2.0)), tm / 2.0)
+                col = mix(c0, c1, hashed(ri, si))
+                grain = smooth(self._streaks(nt, uv.outputs["UV"], tm / (2.0 * math.pi * 0.9),
+                                             tm / (2.0 * math.pi * 0.03)), 0.50, 0.66)
+                col = mix(col, c2, scaled(grain, 0.35))
+                col = mix(col, c3, scaled(smooth(nz(0.8, 4.0), 0.55, 0.74), 0.30))
+                gap = node("SUBTRACT", 1.0, smooth(node("MINIMUM", ex, ey), 0.004, 0.012))
+                col = mix(col, c2, gap)
+                h = node("SUBTRACT", scaled(grain, 0.2), gap)
+                strength, dist = 0.6, 0.006
+            elif kind == "asphalt":       # stones in tar, a repair patch, cracks
+                stones = smooth(nz(0.015, 2.0), 0.56, 0.70)
+                col = mix(col, c3, scaled(stones, 0.45))
+                col = mix(col, c2, scaled(smooth(nz(0.6, 3.0), 0.56, 0.72), 0.35))   # soft: a hard patch repeats to the eye
+                line = crack(tm / (2.0 * math.pi * 0.9), 0.012, 0.54)
+                col = mix(col, c2, scaled(line, 0.85))
+                h = node("SUBTRACT", scaled(stones, 0.6), scaled(line, 0.8))
+                strength, dist = 0.45, 0.006
+            else:                         # grit: packed earth and small stones
+                col = mix(col, c3, scaled(smooth(nz(0.6, 4.0), 0.55, 0.75), 0.35))
+                col = mix(col, c2, scaled(smooth(nz(0.3, 3.0), 0.60, 0.70), 0.6))
+                v = voronoi(tm / (2.0 * math.pi * 0.06))
+                rgb = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(v.outputs["Color"], rgb.inputs[0])
+                peb = node("MULTIPLY", node("GREATER_THAN", rgb.outputs[0], 0.72),
+                           node("SUBTRACT", 1.0, smooth(v.outputs["Distance"], 0.25, 0.35)))
+                col = mix(col, mix(c3, c2, rgb.outputs[1]), scaled(peb, 0.8))
+                grain = smooth(nz(0.02, 2.0), 0.55, 0.75)
+                col = mix(col, c2, scaled(grain, 0.20))
+                h = node("ADD", scaled(grain, 0.3), peb)
+                strength, dist = 0.5, 0.012
+            nt.links.new(col, bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = ROUGH[kind]
+            bump(h, strength, dist * TILE / tm)      # the bake's plane is one tile wide
         elif kind == "crack":
             # a hole, not a surface: as dark as the browser paints it
             bsdf.inputs["Base Color"].default_value = _lin(_hex(CRACK)); bsdf.inputs["Roughness"].default_value = 1.0
@@ -2144,8 +2475,9 @@ class Souq:
             nt = mat.node_tree; bsdf = nt.nodes["Principled BSDF"]
             tex = nt.nodes.new("ShaderNodeTexImage"); nt.nodes.active = tex
             imgs = {}
+            px_ = min(size, getattr(self, "TILE_PX", {}).get(name, size))
             for m, suffix in (("albedo", "BaseColor"), ("normal", "Normal"), ("roughness", "Roughness")):
-                img = bpy.data.images.new("%s_%s" % (name, m), size, size, alpha=False, float_buffer=False)
+                img = bpy.data.images.new("%s_%s" % (name, m), px_, px_, alpha=False, float_buffer=False)
                 img.colorspace_settings.name = "sRGB" if m == "albedo" else "Non-Color"
                 img.filepath_raw = os.path.join(self.textures, "T_%s_%s.png" % (name.replace("M_", ""), suffix)); img.file_format = "PNG"
                 tex.image = img
@@ -2314,6 +2646,134 @@ class Souq:
                     f.material_index = mat
             prev = ring
 
+    def _rod(self, bm, p0, p1, r, mat, segs=8):
+        """A capped cylinder from p0 to p1, whichever way it points."""
+        from mathutils import Vector
+        p0, p1 = Vector(p0), Vector(p1); d = (p1 - p0).normalized()
+        a = d.orthogonal().normalized(); b = d.cross(a)
+        lo, hi = [[bm.verts.new(p + (a * math.cos(2 * math.pi * i / segs) + b * math.sin(2 * math.pi * i / segs)) * r)
+                   for i in range(segs)] for p in (p0, p1)]
+        for i in range(segs):
+            f = bm.faces.new((lo[i], lo[(i + 1) % segs], hi[(i + 1) % segs], hi[i])); f.material_index = mat
+        f = bm.faces.new(list(reversed(lo))); f.material_index = mat
+        f = bm.faces.new(hi); f.material_index = mat
+
+    def _lathe(self, bm, cx, cy, z0, profile, mat, segs=10):
+        """A body of revolution standing at (cx, cy): rings (r, z above z0)
+        from the bottom up, the bottom closed."""
+        rings = [[bm.verts.new((cx + math.cos(2 * math.pi * i / segs) * r, cy + math.sin(2 * math.pi * i / segs) * r, z0 + z))
+                  for i in range(segs)] for r, z in profile]
+        f = bm.faces.new(list(reversed(rings[0]))); f.material_index = mat
+        for lo, hi in zip(rings, rings[1:]):
+            for i in range(segs):
+                f = bm.faces.new((lo[i], lo[(i + 1) % segs], hi[(i + 1) % segs], hi[i])); f.material_index = mat
+
+    def _window(self, bm, side, u, z0, face, wood, sill, dark):
+        """A shuttered window on a wall `face` metres out from the middle,
+        on side "front" (-Y), "left" (-X) or "right" (+X), `u` along it:
+        a dark opening, two shutter leaves, a lintel and a sill."""
+        yaw = {"front": 0.0, "left": -90.0, "right": 90.0}[side]
+        a = math.radians(yaw)
+        def put(du, z, w, t, h, mat, out):
+            lx, ly = u + du, -(face + out)
+            self._box(bm, lx * math.cos(a) - ly * math.sin(a), lx * math.sin(a) + ly * math.cos(a), z, w, t, h, mat, yaw=yaw)
+        put(0.0, z0, 0.70, 0.04, 0.95, dark, 0.0)
+        for s_ in (-1, 1):
+            put(s_ * 0.17, z0 + 0.02, 0.31, 0.05, 0.91, wood, 0.03)
+        put(0.0, z0 + 0.95, 0.90, 0.10, 0.12, wood, 0.02)
+        put(0.0, z0 - 0.07, 0.86, 0.10, 0.07, sill, 0.02)
+
+    def _goods(self, bm, name, w, d, pier_w, pier_h, mats):
+        """What the stall sells, standing in its bay (between the piers, in
+        front of the shutter, never over the plot's front): clay pots, sacks
+        of spice, a rolled rug, and on some stalls a rug hung on a pier. Each
+        variant its own, from its name."""
+        sack, clay, rug, leaf, sand, crack, wood = [mats.index(m) for m in (
+            self.material("M_Souq_Sack", "sack"), self.material("M_Souq_Clay", "clay"),
+            self.material("M_Souq_Rug", "rug"), self.material("M_Souq_PalmLeaf", "leaf"),
+            self.material("M_Souq_Sand", "sand"), self.material("M_Souq_Crack", "crack"),
+            self.material("M_Souq_Wood", "wood"))]
+        seed = sum((i + 1) * ord(c) for i, c in enumerate(name))
+        y = -d * 0.5 + 0.28
+        x0, x1 = -w * 0.5 + pier_w + 0.08, w * 0.5 - pier_w - 0.08
+        n = max(1, int((x1 - x0) / 0.55))
+        step = (x1 - x0) / n
+        jar = ((0.09, 0.0), (0.17, 0.12), (0.19, 0.30), (0.14, 0.45), (0.08, 0.52), (0.11, 0.58))
+        def pot(cx, cy, k):
+            self._lathe(bm, cx, cy, 0.0, [(r * k, z * k) for r, z in jar], clay)
+            self._disc(bm, cx, cy, 0.565 * k, 0.09 * k, crack, segs=10)
+        for i in range(n):
+            h = hash01(seed + i * 7)
+            cx = x0 + step * (i + 0.5) + (hash01(seed + i * 7 + 1) - 0.5) * 0.08
+            if h < 0.20:
+                pot(cx, y + 0.02, 1.0 + (hash01(seed + i * 7 + 2) - 0.5) * 0.3)
+            elif h < 0.36:
+                pot(cx - 0.12, y - 0.06, 0.62); pot(cx + 0.11, y + 0.08, 0.72)
+            elif h < 0.68:
+                self._lathe(bm, cx, y, 0.0, ((0.18, 0.0), (0.23, 0.10), (0.22, 0.30), (0.17, 0.42), (0.21, 0.47)), sack)
+                spice = (clay, leaf, sand)[int(hash01(seed + i * 7 + 3) * 3.0) % 3]
+                self._lathe(bm, cx, y, 0.43, ((0.18, 0.0), (0.12, 0.08), (0.02, 0.13)), spice)
+            elif h < 0.78:
+                self._rod(bm, (cx - 0.05, y + 0.14, 0.02), (cx + 0.05, y + 0.18, 1.22), 0.085, rug, segs=10)
+        if hash01(seed + 101) < 0.45:
+            side = -1.0 if hash01(seed + 102) < 0.5 else 1.0
+            rw = max(0.55, pier_w * 1.4)
+            cx = side * (w * 0.5 - rw * 0.5 - 0.02)
+            top = pier_h - 0.05
+            self._box(bm, cx, -d * 0.5 - 0.035, top - 1.40, rw, 0.02, 1.40, rug)
+            self._rod(bm, (cx - rw * 0.5, -d * 0.5 - 0.05, top), (cx + rw * 0.5, -d * 0.5 - 0.05, top), 0.018, wood, segs=6)
+
+    def build_palm_trunk(self, name, h):
+        """A date palm's trunk: rings of old leaf bases, each stepping in and
+        out again, tapering to the crown."""
+        import bmesh
+        wood = self.material("M_Souq_Wood", "wood")
+        bm = bmesh.new()
+        r0, n = PALM["trunk_r"], int(h / 0.45)
+        s = h / n
+        profile = [(r0, 0.0)]
+        for i in range(n):
+            r = r0 * (1.0 - 0.28 * i / n)
+            profile.append((r * 0.84, (i + 1) * s - 0.02))
+            profile.append((r0 * (1.0 - 0.28 * (i + 1) / n), (i + 1) * s))
+        self._lathe(bm, 0.0, 0.0, 0.0, profile, 0, segs=8)
+        o = self._new(name, bm, [wood]); self.kinds[name] = o; return o
+
+    def build_palm_crown(self, name, variant):
+        """The crown at the trunk's top: the cut leaf bases and fronds that
+        arch up and droop, each a rib with leaflets down both sides, faced
+        both ways (a one-sided engine material culls the back). The fronds at
+        0 and 180 degrees reach exactly crown_r."""
+        import bmesh
+        from mathutils import Vector
+        leaf = self.material("M_Souq_PalmLeaf", "leaf"); wood = self.material("M_Souq_Wood", "wood")
+        bm = bmesh.new()
+        R, N, M = PALM["crown_r"], PALM["fronds"], PALM["leaflets"]
+        self._lathe(bm, 0.0, 0.0, -0.40, ((0.17, 0.0), (0.29, 0.30), (0.20, 0.50)), 1, segs=8)
+        def face(pts):
+            f = bm.faces.new([bm.verts.new(p) for p in pts]); f.material_index = 0
+            g = bm.faces.new([bm.verts.new(p - Vector((0.0, 0.0, 0.004))) for p in reversed(pts)]); g.material_index = 0
+        for k in range(N):
+            seed = 5000 + variant * 97 + k * 13
+            az = 2.0 * math.pi * k / N + ((hash01(seed) - 0.5) * 0.2 if k % (N // 2) else 0.0)
+            up = k % 2 == 0
+            a, b = (1.9, 2.4) if up else (1.0 + 0.3 * hash01(seed + 1), 2.8)
+            fwd = Vector((math.cos(az), math.sin(az), 0.0)); left = Vector((-math.sin(az), math.cos(az), 0.0))
+            rib = lambda t: fwd * (R * t) + Vector((0.0, 0.0, 0.1 + a * t - b * t * t))
+            for i in range(8):
+                t0, t1 = i / 8.0, (i + 1) / 8.0
+                w0, w1 = 0.045 * (1.0 - t0) + 0.008, 0.045 * (1.0 - t1) + 0.008
+                face([rib(t0) + left * w0, rib(t0) - left * w0, rib(t1) - left * w1, rib(t1) + left * w1])
+            for i in range(M):
+                t = (i + 1.0) / (M + 1.0)
+                L = max(0.16, 0.62 * (1.0 - 2.2 * (t - 0.45) ** 2))
+                p0, p1 = rib(t), rib(min(1.0, t + 0.05))
+                for side in (1.0, -1.0):
+                    d = (left * side * 0.85 + fwd * 0.5).normalized()
+                    tip = p0 + d * L + Vector((0.0, 0.0, -0.28 * L - 0.04))
+                    face([p0, p1, tip] if side > 0 else [p0, tip, p1])
+        o = self._new(name, bm, [leaf, wood]); self.kinds[name] = o; return o
+
     def _crenels(self, bm, w, d, z0, mat, batter):
         cw, gap, ch = CRENEL
         hw, hd = w * 0.5 - batter, d * 0.5 - batter
@@ -2355,7 +2815,10 @@ class Souq:
         mud = self.material("M_Souq_Mud", "mud"); plaster = self.material("M_Souq_Plaster", "plaster")
         wood = self.material("M_Souq_Wood", "wood"); iron = self.material("M_Souq_Iron", "iron"); glass = self.material("M_Souq_Glass", "glass")
         damp = self.material("M_Souq_Damp", "damp")
-        mats = [mud, plaster, wood, iron, glass, damp]
+        crack = self.material("M_Souq_Crack", "crack")
+        mats = [mud, plaster, wood, iron, glass, damp, crack] + [self.material("M_Souq_Sack", "sack"),
+            self.material("M_Souq_Clay", "clay"), self.material("M_Souq_Rug", "rug"),
+            self.material("M_Souq_PalmLeaf", "leaf"), self.material("M_Souq_Sand", "sand")]
         bm = bmesh.new()
         pier_w, pier_h, arch = self._arch_profile(w, h)
         # the body, its front pulled back by the recess; the parapet lip on top
@@ -2394,6 +2857,15 @@ class Souq:
         self._cyl(bm, lx, yb2, apex - LANTERN_DROP, 0.008, LANTERN_DROP, 3, segs=8)
         self._cyl(bm, lx, yb2, gz - lr * 1.1, lr * 0.75, lr * 2.2, 4, segs=12, r_top=lr)
         self._cyl(bm, lx, yb2, gz - lr * 1.1 - 0.02, lr * 0.5, 0.02, 3, segs=12)
+        # 2026-12-31: the roof's beam ends through the parapet, a small window
+        # on each side wall, and the goods in the bay
+        n = max(3, int(w / BEAM["every"]))
+        for i in range(n):
+            x = -w * 0.5 + 0.30 + (w - 0.60) * i / (n - 1)
+            self._rod(bm, (x, -d * 0.5 + 0.02, h - 0.02), (x, -d * 0.5 - BEAM["out"], h - 0.02), BEAM["r"], 2)
+        for side, u in (("left", -RECESS * 0.5), ("right", RECESS * 0.5)):
+            self._window(bm, side, u, h * 0.55, w * 0.5 - BATTER * 0.75, 2, 1, 6)
+        self._goods(bm, name, w, d, pier_w, pier_h, mats)
         o = self._new(name, bm, mats)
         self.kinds[name] = o
         return o
@@ -2414,7 +2886,21 @@ class Souq:
             self._crenels(bm, w, d, h, 0, BATTER * 1.5)
         # a door on the front
         self._box(bm, 0, -d * 0.5 + 0.03, 0.02, 1.2, 0.08, 2.2, 2)
-        o = self._new(name, bm, [mud, plaster, wood, damp]); self.kinds[name] = o; return o
+        # 2026-12-31: shuttered windows in two rows, and beam ends under the
+        # roof front and back (none on the sides: the plot is the width)
+        crack = self.material("M_Souq_Crack", "crack")
+        face = lambda span, z: span * 0.5 - BATTER * 1.5 * z / h
+        for z0, ux in ((3.1, (-w * 0.25, w * 0.25)), (5.4, (-w * 0.25, 0.0, w * 0.25) if w >= 4.9 else (-w * 0.25, w * 0.25))):
+            for u in ux:
+                self._window(bm, "front", u, z0, face(d, z0 + 0.5), 2, 1, 4)
+            for side in ("left", "right"):
+                self._window(bm, side, 0.0 if d < 4.0 else (d * 0.2 if z0 > 4.0 else -d * 0.2), z0, face(w, z0 + 0.5), 2, 1, 4)
+        z, n = h - 0.45, max(3, int(w / BEAM["every"]))
+        for sy in (-1.0, 1.0):
+            for i in range(n):
+                x = -w * 0.5 + 0.35 + (w - 0.70) * i / (n - 1)
+                self._rod(bm, (x, sy * (face(d, z) - 0.04), z), (x, sy * (face(d, z) + BEAM["out"]), z), BEAM["r"], 2)
+        o = self._new(name, bm, [mud, plaster, wood, damp, crack]); self.kinds[name] = o; return o
 
     def build_wall(self, name, L, thick, h):
         import bmesh
@@ -2721,6 +3207,8 @@ class Souq:
             elif k == "brazier":   self.build_brazier(name)
             elif k == "cresset":   self.build_cresset(name)
             elif k == "puddle":    self.build_puddle(name)
+            elif k == "palm_trunk": self.build_palm_trunk(name, h)
+            elif k == "palm_crown": self.build_palm_crown(name, m["variant"])
             else: raise KeyError(k)
         return self.kinds
 
@@ -2876,7 +3364,7 @@ class Souq:
         import bmesh
         budget = {"ground": 400, "street": 2000, "stall": 6000, "warehouse": 6000, "wall": 1500, "minaret": 4000, "banner": 32,
                   "gate": 200, "crate": 400, "barrel": 600, "awning": 64, "brazier": 600, "cresset": 400, "crate_broken": 500,
-                  "puddle": 260}
+                  "puddle": 260, "palm_trunk": 600, "palm_crown": 2400}
         report = {}
         for name, m in self.P["meshes"].items():
             o = self.kinds[name]; me = o.data
@@ -3157,7 +3645,7 @@ def import_meshes(names):
     return {name: unreal.load_asset("%s/%s" % (MESH_DIR, name)) for name in names}
 
 
-NO_COLLISION = ("Wet", "Cloth")      # a puddle is walked through, an awning hangs overhead
+NO_COLLISION = ("Wet", "Cloth", "Canopy")      # a puddle is walked through, an awning and a palm's crown hang overhead
 
 
 def spawn_night(spawn, fires, lanterns, ox=0.0, oy=0.0, rig=None, folder="Night"):

@@ -90,6 +90,7 @@ A_Boss_Hit_Head_Straight,Boss,,A_Boss_Hit_Head_Straight.fbx,0.340,10,-1,,false,f
 A_Boss_Hit_Head_Side,Boss,,A_Boss_Hit_Head_Side.fbx,0.340,10,-1,,false,false,Hit,,Head_Side
 A_Boss_Hit_Body_Front,Boss,,A_Boss_Hit_Body_Front.fbx,0.340,10,-1,,false,false,Hit,,Body_Front
 A_Boss_Hit_Body_Side,Boss,,A_Boss_Hit_Body_Side.fbx,0.340,10,-1,,false,false,Hit,,Body_Side
+A_Boss_Hit_Leg,Boss,,A_Boss_Hit_Leg.fbx,0.220,7,-1,,false,false,Hit,,Leg
 A_Boss_Down,Boss,,A_Boss_Down.fbx,0.850,26,-1,,false,false,Down,,
 A_Boss_GetUp,Boss,,A_Boss_GetUp.fbx,0.600,18,-1,,false,false,Idle,,
 A_Boss_Down_Side,Boss,,A_Boss_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
@@ -103,6 +104,7 @@ A_Saqr_Hit_Head_Straight,Saqr,,A_Saqr_Hit_Head_Straight.fbx,0.340,10,-1,,false,f
 A_Saqr_Hit_Head_Side,Saqr,,A_Saqr_Hit_Head_Side.fbx,0.340,10,-1,,false,false,Hit,,Head_Side
 A_Saqr_Hit_Body_Front,Saqr,,A_Saqr_Hit_Body_Front.fbx,0.340,10,-1,,false,false,Hit,,Body_Front
 A_Saqr_Hit_Body_Side,Saqr,,A_Saqr_Hit_Body_Side.fbx,0.340,10,-1,,false,false,Hit,,Body_Side
+A_Saqr_Hit_Leg,Saqr,,A_Saqr_Hit_Leg.fbx,0.220,7,-1,,false,false,Hit,,Leg
 A_Saqr_Down,Saqr,,A_Saqr_Down.fbx,0.850,26,-1,,false,false,Down,,
 A_Saqr_GetUp,Saqr,,A_Saqr_GetUp.fbx,0.600,18,-1,,false,false,Idle,,
 A_Saqr_Down_Side,Saqr,,A_Saqr_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
@@ -116,6 +118,7 @@ A_Zayos_Hit_Head_Straight,Zayos,,A_Zayos_Hit_Head_Straight.fbx,0.340,10,-1,,fals
 A_Zayos_Hit_Head_Side,Zayos,,A_Zayos_Hit_Head_Side.fbx,0.340,10,-1,,false,false,Hit,,Head_Side
 A_Zayos_Hit_Body_Front,Zayos,,A_Zayos_Hit_Body_Front.fbx,0.340,10,-1,,false,false,Hit,,Body_Front
 A_Zayos_Hit_Body_Side,Zayos,,A_Zayos_Hit_Body_Side.fbx,0.340,10,-1,,false,false,Hit,,Body_Side
+A_Zayos_Hit_Leg,Zayos,,A_Zayos_Hit_Leg.fbx,0.220,7,-1,,false,false,Hit,,Leg
 A_Zayos_Down,Zayos,,A_Zayos_Down.fbx,0.850,26,-1,,false,false,Down,,
 A_Zayos_GetUp,Zayos,,A_Zayos_GetUp.fbx,0.600,18,-1,,false,false,Idle,,
 A_Zayos_Down_Side,Zayos,,A_Zayos_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
@@ -129,6 +132,9 @@ A_Boss_Pair_Saud_Cross,Boss,,A_Boss_Pair_Saud_Cross.fbx,0.433,13,3,,false,false,
 A_Boss_Pair_Saud_Hook,Boss,,A_Boss_Pair_Saud_Hook.fbx,0.467,14,4,,false,false,Hit,,4:Hook
 A_Boss_Pair_Saud_Kick,Boss,,A_Boss_Pair_Saud_Kick.fbx,0.533,16,5,,false,false,Hit,,5:Kick
 A_Boss_Pair_Saud_Knee,Boss,,A_Boss_Pair_Saud_Knee.fbx,0.467,14,4,,false,false,Hit,,4:Knee
+A_Boss_Pair_Saud_Uppercut,Boss,,A_Boss_Pair_Saud_Uppercut.fbx,0.467,14,4,,false,false,Hit,,4:Uppercut
+A_Boss_Pair_Saud_Elbow,Boss,,A_Boss_Pair_Saud_Elbow.fbx,0.433,13,3,,false,false,Hit,,3:Elbow
+A_Boss_Pair_Saud_LowKick,Boss,,A_Boss_Pair_Saud_LowKick.fbx,0.433,13,4,,false,false,Hit,,4:LowKick
 A_Boss_Pair_Saud_Special,Boss,,A_Boss_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Boss_Pair_Saud_Combo_Jab_Cross,Boss,,A_Boss_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Boss_Pair_Saud_Combo_Jab_Cross_Hook,Boss,,A_Boss_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook
@@ -137,6 +143,9 @@ A_Saqr_Pair_Saud_Cross,Saqr,,A_Saqr_Pair_Saud_Cross.fbx,0.433,13,3,,false,false,
 A_Saqr_Pair_Saud_Hook,Saqr,,A_Saqr_Pair_Saud_Hook.fbx,0.467,14,4,,false,false,Hit,,4:Hook
 A_Saqr_Pair_Saud_Kick,Saqr,,A_Saqr_Pair_Saud_Kick.fbx,0.533,16,5,,false,false,Hit,,5:Kick
 A_Saqr_Pair_Saud_Knee,Saqr,,A_Saqr_Pair_Saud_Knee.fbx,0.467,14,4,,false,false,Hit,,4:Knee
+A_Saqr_Pair_Saud_Uppercut,Saqr,,A_Saqr_Pair_Saud_Uppercut.fbx,0.467,14,4,,false,false,Hit,,4:Uppercut
+A_Saqr_Pair_Saud_Elbow,Saqr,,A_Saqr_Pair_Saud_Elbow.fbx,0.433,13,3,,false,false,Hit,,3:Elbow
+A_Saqr_Pair_Saud_LowKick,Saqr,,A_Saqr_Pair_Saud_LowKick.fbx,0.433,13,4,,false,false,Hit,,4:LowKick
 A_Saqr_Pair_Saud_Special,Saqr,,A_Saqr_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Saqr_Pair_Saud_Combo_Jab_Cross,Saqr,,A_Saqr_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Saqr_Pair_Saud_Combo_Jab_Cross_Hook,Saqr,,A_Saqr_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook
@@ -145,6 +154,9 @@ A_Zayos_Pair_Saud_Cross,Zayos,,A_Zayos_Pair_Saud_Cross.fbx,0.433,13,3,,false,fal
 A_Zayos_Pair_Saud_Hook,Zayos,,A_Zayos_Pair_Saud_Hook.fbx,0.467,14,4,,false,false,Hit,,4:Hook
 A_Zayos_Pair_Saud_Kick,Zayos,,A_Zayos_Pair_Saud_Kick.fbx,0.533,16,5,,false,false,Hit,,5:Kick
 A_Zayos_Pair_Saud_Knee,Zayos,,A_Zayos_Pair_Saud_Knee.fbx,0.467,14,4,,false,false,Hit,,4:Knee
+A_Zayos_Pair_Saud_Uppercut,Zayos,,A_Zayos_Pair_Saud_Uppercut.fbx,0.467,14,4,,false,false,Hit,,4:Uppercut
+A_Zayos_Pair_Saud_Elbow,Zayos,,A_Zayos_Pair_Saud_Elbow.fbx,0.433,13,3,,false,false,Hit,,3:Elbow
+A_Zayos_Pair_Saud_LowKick,Zayos,,A_Zayos_Pair_Saud_LowKick.fbx,0.433,13,4,,false,false,Hit,,4:LowKick
 A_Zayos_Pair_Saud_Special,Zayos,,A_Zayos_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Zayos_Pair_Saud_Combo_Jab_Cross,Zayos,,A_Zayos_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Zayos_Pair_Saud_Combo_Jab_Cross_Hook,Zayos,,A_Zayos_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook

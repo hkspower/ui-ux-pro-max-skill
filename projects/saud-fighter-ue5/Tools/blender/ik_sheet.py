@@ -527,8 +527,7 @@ def daylight():
     """render_fight's day in place of the rig file's studio lamps, its sun
     turned to the camera's side."""
     import render_fight as RF      # not at the top: render_fight imports this file
-    RF.daylight()
-    bpy.data.objects["Sun"].rotation_euler = DAY_SUN_FROM.to_track_quat("Z", "Y").to_euler()
+    RF.daylight(DAY_SUN_FROM)
 
 
 def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):

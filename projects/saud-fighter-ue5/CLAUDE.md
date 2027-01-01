@@ -7739,3 +7739,177 @@ status) stopped applying before this change and is left as it was.
 `menu_preview.py`'s stand-in backdrop is grey for every screen not over the
 fight, and the menu pictures in `Docs/renders/` are redrawn. **Not verified:**
 nothing is compiled or run in Unreal.
+
+## Improve visual -- 2026-12-31
+
+Asked as "improve visual use blender render". Given four choices, the author
+took all four: the souq fight, the seven other areas, the fighters, and the
+light and sky.
+
+**Light and sky** (`build_world.DAY_RIG`; the level and every preview read it):
+- The sun comes from the side (yaw -125 -> -40) and is only just warm
+  (1.00, 0.955, 0.90). The engine's atmosphere already reddens a low sun; it
+  was being reddened twice.
+- One stop less exposure (bias -1.0) and a light pale haze (density 0.014
+  from 25 m).
+- Cloud: the engine's volumetric cloud in the level, a painted cloud layer in
+  the preview's sky.
+
+**The souq** (`build_souq.py`): limestone flags laid in running bond, fallen
+render on mud and plaster, sand drifts and pebbles, roof beams, shuttered
+windows, goods at the stalls, 61 date palms (check 37). `BLEACH` holds how far
+each material is lifted.
+
+**The seven areas** (`build_city.py`, `build_world.py`):
+- They were never grey in the game: `build_world.py` colours each district's
+  paving and ground from the browser's theme pair. The grey was the old
+  preview's plain disc (this replaces the City section's "plain disc"). Each
+  preview now stands on its district's own ground and street.
+- 212 street lamps (lanterns in the desert), off the paving and clear of the
+  fights, doors, fires and parked cars.
+- Rim pieces run along the rim (a "fins" check), low fronts have windows on
+  every side, wide marina windows are framed, tents redrawn, roofs are ribbed
+  sheet, dunes are sand ridges, and a lit window is dimmer by day.
+- The five night-dark areas (gym, towers, marina, highway, arena) hold their
+  floors lighter and part-way grey by day (`DAY_FLOOR`, `DAY_GREY`), and the
+  city glass is a shade lighter. With the new light their shadows went
+  near-black on the map views (towers 11.7 % under L* 16, the rule allows 5).
+
+**The fighters:** less shine on all six -- shoes without the clear coat and
+rougher, skin +0.04 roughness, cloth +0.05 (track +0.11), a soft fold shade in
+the cloth's colour. Mild on purpose. Applied once to the shipped maps and rigs;
+new builds do it in `hero/finish.py` (`matte`, `occlude`).
+
+**Measured** on the previews: souq fight L* 37.9 -> 39.4, chroma 17.4 -> 14.0,
+R/B 1.36 -> 1.39; souq street L* 44.4 -> 52.9, chroma 17.9 -> 11.4. At street
+level six of the seven areas came out lighter (towers 46.7 -> 43.4). The
+overhead maps came out darker, from the lower exposure: the whole world
+L* 65 -> 56, the souq district 63 -> 52.
+
+**Found on the way:** the line-up sheet asked every rig for its camera
+`Cam.003` as the face. In Saud's rig that name is a spare full-length camera,
+so his close-up came out as a second full body. It takes the longest lens now.
+
+**Not done:** the roads between districts are not retextured. The souq's effect
+pictures (fire, impacts, pop-ups) and the IK sheet still show the old light and
+scenery. `build_souq.py`'s own four stills (`souq-overview`, `-street`,
+`-gate`, `-fight`) show the new scenery under that tool's evening light, not
+the day light above.
+
+**Checked:** `build_city.py --check` passes and `--bite` catches 11 of 11.
+All ten world map views pass the black-area rule (the towers view only just),
+and `build_map_scenes.py --check` passes. `build_souq.py --check` passes,
+`--bite` catches 59 of 72 and `--bite-meshes` 7 of 8; `build_world.py` passes
+and `--bite` catches 31 of 47 -- the cases not caught were not caught before
+this work either. `Tools/load/sizes.py` passes (113 of 113). The harness
+passes; it does not cover the tools changed here. Two older faults remain:
+`Tools/look/surfaces.py --check` lists AL-SAQR's old hair, shoe and tee
+textures that no model uses, and `build_fighters.py --check` stops on him.
+The night-look checks were not run; that look is switched off
+(`build_souq.REALISTIC`).
+
+**Not verified:** nothing was compiled or played in Unreal; every picture is a
+Blender preview. The cloud material's engine path has not been tried.
+
+## Fighting: combos, aim, round kicks for all, three new moves -- 2027-01-01
+
+Asked as "improve fighting 3d". Given four choices, the author took all four:
+smooth combos, aim with the stick, enemy round kicks, new moves.
+
+**What a press throws, and at whom** (`Combat/SaudStrikes.h`, no engine in
+it; harness `strikes.cpp`):
+- A punch or kick pressed mid-swing was thrown away. It is kept and thrown
+  when he is free (a later press replaces it; a hit, a dash or a fall drops
+  it), with the stick as it was when pressed.
+- With the stick pushed, the strike (and the finisher) goes to the man it
+  points at: 60 degrees either side, 4 m at the most. At rest, the nearest.
+- Punch: jab, cross, hook, **uppercut**. A punch under 90 cm is an **elbow**.
+  The first kick right after a punch is a **low kick** (a knee only under
+  90 cm then); a kick on its own is as before.
+
+**Round kicks for everyone who kicks** (`build_motion.ROUND_SETS`): the street
+men, AL-WAHSH and AL-SAQR kick and spin round like Saud. `ROUND_FIT`: AL-SAQR's
+leg is aimed lower (he stands higher; without it his foot landed 32-37 cm
+above Saud's ribs) and the boxer stance's support heel goes up further.
+AL-SAQR still turns his hips furthest (`ROUND_SIGNATURE`). The foot reaches
+further ahead (about 1.6 m; was 1.05-1.2), so `DT_Pairs.csv` places those
+kickers differently. `SaudIK::StrikeWay`: their sparks go across, AL-SAQR's
+flatter (his own rows).
+
+**The three new moves** (`assets/hits.js`, exported: damage 21 / 15 / 13):
+- Clips for Saud, their pair clips on every enemy set, and a leg-hit reaction
+  (`Hit_Leg`, `SaudFeel` `EClip::HitLeg`) for a low kick taken.
+- Tags `Saud.Attack.Box.Uppercut`, `.Box.Elbow`, `.Kick.Low`.
+- In-game IK lands the elbow's own joint and aims the low kick at the thigh.
+- HAWK FIST does not light the elbow (`SaudFire::IsPunch`).
+- The browser build has the rows but does not throw them.
+
+**Checked:** harness all passed; `export --check` matches; every clip verified
+by the full build; `--bite` 280 of 280 before the round kicks, and after them
+the round, boss and one-curve cases (28 of 28, three new round cases among
+them); the spark bite (2 of 2); `SaudPlants.h` measured again.
+**Not checked:** nothing has been compiled or played in Unreal.
+`Tools/load/fight_numbers.py` fails as it did before this (it still stands men
+in Unreal's default capsule) and its list of Saud's blows is the old six.
+
+## The kick, held like a man -- 2027-01-01
+
+Asked as "fix girly kick make kick full manly": the round kick (Saud, the street
+men, AL-WAHSH, AL-SAQR) and Saud's finisher.
+
+**What read wrong, measured on the shipped clips:** toes pointed (the foot
+32-42 degrees off the shin's line), the covering hand bent back 43-58 degrees at
+the wrist (the finisher 82-83) like a hand laid on a cheek, the other arm hanging
+by the hip (6-12 cm behind the hips), the standing leg all but straight (19-22).
+
+**Now** (`build_motion.py`, `ROUND_KICK` / `ROUND_FINISH` / `LOW_KICK`): fist at
+the jaw with a straight wrist, the covering arm turning with the chest; the other
+arm swung out past his side and back (26-30 cm); a firm ankle (49-68); the
+standing knee bent (25-42) with the hips driven in; less lean, and the leg carries
+further through. Straight from the guard to behind him the free arm went **through
+his own chest** -- caught on the mesh, hence `ROUND_SWING`'s half-way aim.
+`ROUND_FIT["peekaboo"]` puts AL-WAHSH's fist further out (it sat in his bigger jaw).
+
+**Checks.** `hold_check` (toes, free hand, wrist, standing knee) and `arm_check`
+(no forearm or hand inside an ellipse round the spine), with five `--bite` cases.
+The foot now comes across differently, so `SaudIK::StrikeWay`'s sparks follow
+(AL-WAHSH's stay about 8 degrees off the men's row, as before).
+
+**Checked:** full build passes every check (312 clips read back); the kick's
+break tests all fail as they should; harness all passed; `export --check`
+matches; `SaudPlants.h` current. On the meshes, no kick puts an arm through
+anyone beyond a touch (AL-WAHSH's first frame, as before; the street finisher,
+1 cm). **Seen, not touched:** the rear hand of Saud's jab-cross-kick combo sinks
+4 cm into him during the jab, as before. **Not checked:** nothing compiled or
+played in Unreal.
+
+## The hips, through -- 2027-01-01
+
+Asked as "inprove hips", the message after the manly kick; taken as the hips in
+the kick.
+
+**What read wrong, measured:** as every round kick, the finisher and the low
+kick landed he sat back behind his standing leg -- the standing hip bent 13-30
+degrees (the low kick 17), the butt out. The manly kick had made it worse.
+
+**Now** (`ROUND_KICK`, `ROUND_FIT`, `LOW_KICK`): the standing thigh near upright
+with the shin taking the bend, the chest up, the kicking hip rolled over the
+other: -5 to 9 degrees (the low kick 2). `ROUND_FIT` gives the street men,
+AL-WAHSH and AL-SAQR a standing leg each. The covering fist sits 2 cm further
+out (`tuck`): with the new spine the little finger went 2 cm into the jaw,
+caught on the mesh.
+
+**The cost:** AL-WAHSH's and AL-SAQR's feet land 19 cm to one side of where they
+face (8 and 2 before; the limit is 30). The finisher's foot comes across more
+(5-10 degrees), so `SaudIK::StrikeWay`, its harness test and its bite follow.
+
+**Check:** `hold_check` refuses a standing hip bent more than `H_HIP` (12
+degrees); `--bite sat_back`, on the round kick and the low kick.
+
+**Checked:** full build passes every check (312 clips read back); the kick,
+thrown, boss, combo and planted-feet break tests fail as they should; harness
+all passed; `export --check` matches; `SaudPlants.h` current. On the meshes no
+kick puts an arm through anyone; the jab of Saud's combo and AL-WAHSH's first
+frame still touch, as before. One older `bites.txt` line on the planted feet
+still does not apply (left as it was). **Not checked:** nothing compiled or
+played in Unreal.

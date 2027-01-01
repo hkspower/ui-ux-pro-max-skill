@@ -330,8 +330,8 @@ bool USaudLookSubsystem::StrikingTip(const ASaudCharacter* Saud, FVector& OutTip
 		return false;
 	}
 	// The tip the strike lands with (SaudIK::StrikeOf, the runtime IK's own
-	// table): the knuckles' joint, the ball of the foot, or the knee (the
-	// calf's joint).
+	// table): the knuckles' joint, the ball of the foot, the knee (the
+	// calf's joint) or the elbow (the lowerarm's).
 	const SaudIK::FStrike K = SaudIK::StrikeOf(TCHAR_TO_ANSI(*Row.ToString()));
 	if (K.Limb == SaudIK::ELimb::None || (K.Side != 'l' && K.Side != 'r'))
 	{
@@ -341,6 +341,7 @@ bool USaudLookSubsystem::StrikingTip(const ASaudCharacter* Saud, FVector& OutTip
 	const TCHAR* Bone = K.Tip == SaudIK::ETip::Knuckles ? TEXT("hand_end")
 		: K.Tip == SaudIK::ETip::Ball ? TEXT("ball")
 		: K.Tip == SaudIK::ETip::Knee ? TEXT("calf")
+		: K.Tip == SaudIK::ETip::Elbow ? TEXT("lowerarm")
 		: (K.Limb == SaudIK::ELimb::Arm ? TEXT("hand") : TEXT("foot"));
 	OutTip = Body->GetSocketLocation(FName(*FString::Printf(TEXT("%s%s"), Bone, Side)));
 	return true;

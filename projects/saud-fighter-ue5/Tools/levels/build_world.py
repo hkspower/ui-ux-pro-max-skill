@@ -170,9 +170,18 @@ WORLD_RIG = dict(pitch=-38, yaw=-125, sun=(0.830, 0.621, 0.795), lux=2.0, angle=
 # `bias` is its manual exposure; `floor` the post process's ColorOffsetShadows,
 # which lifts the shaded side of the darkest ground (the Towers', 0.016 linear)
 # off black.
-DAY_RIG = dict(pitch=-24, yaw=-125, sun=(1.000, 0.840, 0.640), lux=8.0, angle=0.55,
-               sky=1.0, fog=(0.450, 0.520, 0.620), fogd=0.008, fog_start=3000.0,
-               fog_falloff=0.2, bias=0.0, floor=0.010)
+# 2026-12-31 ("improve visual"): the sun stands to the side of the souq's
+# fight (yaw -125 -> -40) and models the men; its own colour is only just warm,
+# since the engine's atmosphere already reddens a low sun (it was reddened
+# twice); the exposure is the preview pictures' own (bias 0 -> -1.0); the haze
+# a touch thicker and lighter, for distance; and there are clouds
+# (CLOUD_MATERIAL, in build()). render_fight.daylight() reads all of this, so
+# the preview is lit by the same numbers.
+DAY_RIG = dict(pitch=-24, yaw=-40, sun=(1.000, 0.955, 0.900), lux=8.0, angle=0.55,
+               sky=1.0, fog=(0.720, 0.800, 0.950), fogd=0.014, fog_start=2500.0,
+               fog_falloff=0.2, bias=-1.0, floor=0.010)
+# the engine's own cloud, spawned over the day's sky
+CLOUD_MATERIAL = "/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst"
 # The world's exposure (2026-10-03, "light and brightness optimization").
 # The world had none: no post-process volume of its own, so its brightness
 # was whatever the engine's default exposure made of a 2 lux moon, and
@@ -233,7 +242,17 @@ ROLE_OF_KIND = dict(
     wall="rim", quay="rim", hoarding="rim", rail="rim", barrier="rim", dune="rim", bowl="rim", beach="rim",
     shallows="water",
     brazier="iron", pyre="iron",
+    lamp="iron", lantern="iron",
 )
+# The street lamps (asked 2026-12-31, "improve visual"): the seven themed
+# districts' streets, one every `every` cm, left and right by turns, `off`
+# from the centre line -- just off the 320 cm of paving, inside the blocks'
+# keep-out -- as a post the size of its plot, so build_city.py models it.
+# The desert camp's are wooden lantern posts. Clear of the fights, the spurs
+# out to them and the doors, the fires and the parked cars.
+LAMP = dict(kind=dict(Desert="lantern"), every=1500.0, shift=(0.0, 250.0, -250.0, 500.0, -500.0),
+            across=36.0, tall=420.0, off=352.0, site=80.0, spur=40.0, door=700.0, fire=150.0,
+            solid=30.0, car=40.0, edge=100.0)
 ROLES = dict(paving=(0,), ground=(1,), tall=(1,), block=(0, 1), rim=(0, 1))
 # which of the palette's stone families (build_souq.HUES) a theme's stone is
 # held to by check 29: what the browser paints a brown or a tan is warm
@@ -615,6 +634,68 @@ def district_ground(d, idx, scenery):
     scenery.extend(here)
 
 
+def lamps_of(d, idx, scenery, cars):
+    """The street lamps of a themed district (LAMP), in world coordinates.
+    A spot taken by a fight, a spur, a door, a fire, a solid or a parked car
+    is tried again a little up and down the street and on the other side;
+    one that finds nowhere clear goes without."""
+    L = LAMP
+    path, Q = d["path"], d["night"]
+    kind = L["kind"].get(d["stage"]["Theme"], "lamp")
+    half = L["across"] * 0.5
+    arc = [0.0]
+    for i in range(1, len(path)):
+        arc.append(arc[-1] + math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
+    spurs = [s for s in Q["street"] if s["width"] != STREET_HALF_WIDTH * 2.0]
+    fires = Q["fires"] + Q["door_fires"]
+    solids = [(p["x"] - d["ox"], p["y"] - d["oy"], max(p["sx"], p["sy"]) * 0.5)
+              for p in scenery if p.get("district") == idx and p["solid"] and p["kind"] != "ground"]
+    parked = [c["rect"] for c in cars if c.get("district") == idx]
+
+    def at(s):
+        i = next(k for k in range(1, len(path)) if arc[k] >= s)
+        (ax, ay), (bx, by) = path[i - 1], path[i]
+        t = (s - arc[i - 1]) / max(arc[i] - arc[i - 1], 1e-9)
+        n = math.hypot(bx - ax, by - ay) or 1.0
+        return ax + (bx - ax) * t, ay + (by - ay) * t, (bx - ax) / n, (by - ay) / n
+
+    def spur_gap(x, y, s):
+        (ax, ay), (bx, by) = s["a"], s["b"]
+        return dist_to_path([(ax, ay), (bx, by)], x, y) - s["width"] * 0.5
+
+    def clear(x, y):
+        if math.hypot(x, y) > d["extent"] - L["edge"]:
+            return False
+        if dist_to_path(path, x, y) < STREET_HALF_WIDTH + half:
+            return False
+        if any(math.hypot(st["x"] - x, st["y"] - y) < st["r"] + L["site"] for st in d["sites"]):
+            return False
+        if any(spur_gap(x, y, s) < half + L["spur"] for s in spurs):
+            return False
+        if any(math.hypot(dd[0] - x, dd[1] - y) < L["door"] for dd in d["doors"]):
+            return False
+        if any(math.hypot(f["x"] - x, f["y"] - y) < L["fire"] + half for f in fires):
+            return False
+        if any(math.hypot(sx - x, sy - y) < sh + half + L["solid"] for sx, sy, sh in solids):
+            return False
+        return not any(SOUQ._rect_dist(x + d["ox"], y + d["oy"], r) < half + L["car"] for r in parked)
+
+    out, side, s = [], 1.0, L["every"] * 0.5
+    while s < arc[-1]:
+        for shift, sd in [(f, k) for f in L["shift"] for k in (side, -side)]:
+            if not 0.0 < s + shift < arc[-1]:
+                continue
+            px, py, tx, ty = at(s + shift)
+            x, y = px - ty * sd * L["off"], py + tx * sd * L["off"]
+            if clear(x, y):
+                out.append(dict(kind=kind, shape="post", solid=True, x=x + d["ox"], y=y + d["oy"],
+                                z=GROUND_Z + L["tall"] * 0.5, sx=L["across"], sy=L["across"], sz=L["tall"],
+                                yaw=math.degrees(math.atan2(-tx * sd, ty * sd)), district=idx))
+                break
+        side, s = -side, s + L["every"]
+    return out
+
+
 def island(d, idx, scenery, animals):
     """JAZIRAT AL-HAJAR as build_island.py builds it -- the same terrain, the
     same rocks, the same animals -- around the doors this world gives it
@@ -861,6 +942,7 @@ def plan(stages, world):
     order, arena_idx, origins, radius = place_ring(stages, world)
     areas = {a["Index"]: a for a in world["Areas"]}
     districts, actors, scenery, animals, cars = {}, [], [], [], []
+    lamps = []
 
     def act(kind, name, x, y, z=0.0, **props):
         actors.append(dict(kind=kind, name=name, x=x, y=y, z=z, props=props))
@@ -900,6 +982,8 @@ def plan(stages, world):
         else:
             district_ground(d, idx, scenery)
         cars.extend(PARK.park_district(d, idx))
+        if not is_island(stage) and not is_souq(stage):
+            lamps.extend(lamps_of(d, idx, scenery, cars))        # after the cars, which keep their spots
         sites = d["sites"]
 
         # --- the gameplay actors, as Tools/fab/lay_out_world.py places them
@@ -960,6 +1044,7 @@ def plan(stages, world):
         assert len(back) == 1, "link %s has no single way back" % e["name"]
         e["props"]["DestinationExit"] = back[0]["name"]
 
+    scenery.extend(lamps)                 # last, so no other piece's row moves
     for p in scenery:
         p.setdefault("district", None)
     P = dict(order=order, arena=arena_idx, origins=origins, radius=radius,
@@ -1118,6 +1203,20 @@ def check(P):
     assert off_edge == 0, "%d things stand off the edge of their district" % off_edge
     assert on_street == 0, "%d things stand in the street" % on_street
     assert in_fight == 0, "%d things stand where a fight happens" % in_fight
+
+    # The street lamps: every themed district has them, and none stands in a
+    # parked car (the streets, fights and edge are held above, as any solid).
+    for idx, d in D.items():
+        if "souq" in d or "island" in d:
+            continue
+        mine = [p for p in P["scenery"] if p["district"] == idx and p["kind"] in ("lamp", "lantern")]
+        length = sum(math.hypot(d["path"][i][0] - d["path"][i - 1][0], d["path"][i][1] - d["path"][i - 1][1])
+                     for i in range(1, len(d["path"])))
+        assert len(mine) >= 0.5 * length / LAMP["every"], "%s has %d street lamps for %.0f m of street" % (
+            d["stage"]["Name"], len(mine), length / 100.0)
+        parked = [c["rect"] for c in P["cars"] if c["district"] == idx]
+        hit = sum(any(SOUQ._rect_dist(p["x"], p["y"], r) < p["sx"] * 0.5 for r in parked) for p in mine)
+        assert hit == 0, "%d street lamps stand in a parked car" % hit
 
     # Every way out is a gap in its own rim, or it cannot be walked through.
     blocked = 0
@@ -1398,6 +1497,15 @@ def bite(verbose=True):
         post = next(p for p in P["scenery"] if p.get("fire") and p["district"] == d["stage"]["Index"])
         x, y = nearest_on_path(d["path"], post["x"] - d["ox"], post["y"] - d["oy"]); post["x"], post["y"] = d["ox"] + x, d["oy"] + y
     case("fire on the paving", "things stand in the street", mutate=fire_on_paving)
+    def lamp_in_car(P):
+        d = district(P, "BaytAlDarb"); c = next(c for c in P["cars"] if c["district"] == d["stage"]["Index"])
+        p = next(p for p in P["scenery"] if p["kind"] == "lamp" and p["district"] == d["stage"]["Index"])
+        p["x"], p["y"] = c["x"], c["y"]
+    case("a lamp in a parked car", "stand in a parked car", mutate=lamp_in_car)
+    def no_lamps(P):
+        d = district(P, "BaytAlDarb")
+        P["scenery"] = [p for p in P["scenery"] if not (p["kind"] == "lamp" and p["district"] == d["stage"]["Index"])]
+    case("a district without lamps", "street lamps for", mutate=no_lamps)
     def fire_on_spur(P):
         Q = district(P, "BaytAlDarb")["night"]; a, b, w = SOUQ._spurs(Q)[-1]
         f = Q["fires"][len(Q["fires"]) // 2]; f["x"], f["y"] = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
@@ -1940,6 +2048,14 @@ def build(P):
     sl.set_intensity(r["sky"])
     sl.set_editor_property("real_time_capture", True)
     spawn(unreal.SkyAtmosphere, "Sky", 0, 0, 0, folder="Lighting")
+    if real:                                    # fair-weather cloud; the sky light captures it too
+        cloud = spawn(unreal.VolumetricCloud, "Clouds", 0, 0, 0, folder="Lighting")
+        try:
+            mat = unreal.load_asset(CLOUD_MATERIAL)
+            if mat:
+                cloud.get_component_by_class(unreal.VolumetricCloudComponent).set_editor_property("material", mat)
+        except Exception as e:                  # the actor's own default material stands
+            unreal.log_warning("clouds: %s" % e)
     # the exposure: fixed, the moon at MOON_TONE of Key (exposure_bias); the
     # look's own volume (USaudLookSubsystem, priority 10) sets no exposure,
     # so this one's holds under it

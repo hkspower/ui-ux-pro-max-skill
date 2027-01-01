@@ -1792,10 +1792,9 @@ def level_air(scene):
     BW = _bw()
     units = MOON_ENERGY / BW.WORLD_RIG["lux"]
     if scene == "world":
-        import bpy
+        import render_fight as RF                  # the day's units, as day() lit the scene
         r = BW.DAY_RIG
-        sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")     # the one day() hung
-        return [(r["fogd"], r["fog_falloff"], 0.0)], np.array(r["fog"]) * sun.data.energy / r["lux"], r["fog_start"], r["floor"]
+        return [(r["fogd"], r["fog_falloff"], 0.0)], np.array(r["fog"]) * RF.W_PER_LUX, r["fog_start"], r["floor"]
     if scene == "island":
         r, mist = BW.WORLD_RIG, BW.AIR["mist"]
         # the first view_m from the camera are the volumetric fog's, which is not drawn here
@@ -1820,10 +1819,8 @@ def engine_post(got, exposure, cam, scene):
 def day_exposure():
     """The world's manual exposure by day, for the scene's sun: the engine's
     2^bias / 1.2 per unit of its own light (build_world's post volume)."""
-    import bpy
-    r = _bw().DAY_RIG
-    sun = next(o for o in bpy.context.scene.collection.objects if o.type == "LIGHT")     # the one day() hung
-    return 2.0 ** r["bias"] / 1.2 * r["lux"] / sun.data.energy
+    import render_fight as RF
+    return RF.EXPOSURE
 
 
 def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):

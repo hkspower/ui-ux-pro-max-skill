@@ -40,6 +40,7 @@ A_Street_Hit_Head_Straight,Street,,A_Street_Hit_Head_Straight.fbx,0.340,10,-1,,f
 A_Street_Hit_Head_Side,Street,,A_Street_Hit_Head_Side.fbx,0.340,10,-1,,false,false,Hit,,Head_Side
 A_Street_Hit_Body_Front,Street,,A_Street_Hit_Body_Front.fbx,0.340,10,-1,,false,false,Hit,,Body_Front
 A_Street_Hit_Body_Side,Street,,A_Street_Hit_Body_Side.fbx,0.340,10,-1,,false,false,Hit,,Body_Side
+A_Street_Hit_Leg,Street,,A_Street_Hit_Leg.fbx,0.220,7,-1,,false,false,Hit,,Leg
 A_Street_Down_Side,Street,,A_Street_Down_Side.fbx,0.850,26,-1,,false,false,Down,,Down_Side
 A_Street_Down_Fold,Street,,A_Street_Down_Fold.fbx,0.850,26,-1,,false,false,Down,,Down_Fold
 A_Street_Death,Street,,A_Street_Death.fbx,1.050,32,-1,,false,false,Dead,,
@@ -51,6 +52,9 @@ A_Street_Pair_Saud_Cross,Street,,A_Street_Pair_Saud_Cross.fbx,0.433,13,3,,false,
 A_Street_Pair_Saud_Hook,Street,,A_Street_Pair_Saud_Hook.fbx,0.467,14,4,,false,false,Hit,,4:Hook
 A_Street_Pair_Saud_Kick,Street,,A_Street_Pair_Saud_Kick.fbx,0.533,16,5,,false,false,Hit,,5:Kick
 A_Street_Pair_Saud_Knee,Street,,A_Street_Pair_Saud_Knee.fbx,0.467,14,4,,false,false,Hit,,4:Knee
+A_Street_Pair_Saud_Uppercut,Street,,A_Street_Pair_Saud_Uppercut.fbx,0.467,14,4,,false,false,Hit,,4:Uppercut
+A_Street_Pair_Saud_Elbow,Street,,A_Street_Pair_Saud_Elbow.fbx,0.433,13,3,,false,false,Hit,,3:Elbow
+A_Street_Pair_Saud_LowKick,Street,,A_Street_Pair_Saud_LowKick.fbx,0.433,13,4,,false,false,Hit,,4:LowKick
 A_Street_Pair_Saud_Special,Street,,A_Street_Pair_Saud_Special.fbx,1.033,31,5,,false,false,Hit,,5:Special
 A_Street_Pair_Saud_Combo_Jab_Cross,Street,,A_Street_Pair_Saud_Combo_Jab_Cross.fbx,0.600,18,2,,false,false,Hit,,2:Jab 8:Cross
 A_Street_Pair_Saud_Combo_Jab_Cross_Hook,Street,,A_Street_Pair_Saud_Combo_Jab_Cross_Hook.fbx,0.900,27,2,,false,false,Hit,,2:Jab 8:Cross 17:Hook

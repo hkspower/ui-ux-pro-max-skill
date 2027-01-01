@@ -143,6 +143,19 @@ namespace SaudFire
 		return bHasTalent && Mana >= ManaCost;
 	}
 
+	/** Which strikes are punches to HAWK FIST: boxing's rows that land a
+	    fist. The elbow is boxing's for its damage and its upgrades and lands
+	    no fist, so it stays cold (2027-01-01): the flame is on the fist, and
+	    it would sit on a hand that hits nothing. */
+	inline bool IsPunch(bool bBoxFamily, const char* Row)
+	{
+		if (!bBoxFamily) return false;
+		const char* E = "Elbow";
+		int I = 0;
+		while (Row && Row[I] && E[I] && Row[I] == E[I]) ++I;
+		return !(Row && Row[I] == 0 && E[I] == 0);
+	}
+
 	/** hawkAttack(): a lit PUNCH burns. A kick with HAWK FIST is still a
 	    kick. Decided when the strike starts, as the browser decides it. */
 	inline bool Burning(bool bLit, bool bPunch)

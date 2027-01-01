@@ -159,6 +159,15 @@ float ASaudCharacter::GetOutgoingDamageMultiplier(const FAttackDef& Attack) cons
 
 /* -------------------------------------------------------------- HAWK FIST */
 
+namespace
+{
+	/** Is this strike a punch HAWK FIST can burn: boxing's, but not the elbow (SaudFire::IsPunch). */
+	bool IsPunch(const FAttackDef& Attack, const FName& Row)
+	{
+		return SaudFire::IsPunch(Attack.Family == EAttackFamily::Box, TCHAR_TO_ANSI(*Row.ToString()));
+	}
+}
+
 bool ASaudCharacter::IsHawkLit() const
 {
 	const USaudGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance<USaudGameInstance>() : nullptr;
@@ -168,7 +177,7 @@ bool ASaudCharacter::IsHawkLit() const
 float ASaudCharacter::GetHawkHeat() const
 {
 	const bool bSwingingPunch = State == EFighterState::Attack && CurrentAttack
-		&& CurrentAttack->Family == EAttackFamily::Box;
+		&& IsPunch(*CurrentAttack, CurrentAttackRow);
 	return SaudFire::Heat(Fire.Lit01, bSwingingPunch);
 }
 
@@ -176,7 +185,7 @@ void ASaudCharacter::GetFlameBones(FName& OutHand, FName& OutForearm) const
 {
 	char Side = 0;
 	const bool bPunching = State == EFighterState::Attack && CurrentAttack
-		&& CurrentAttack->Family == EAttackFamily::Box;
+		&& IsPunch(*CurrentAttack, CurrentAttackRow);
 	if (bPunching)
 	{
 		SaudIK::StrikingLimb(TCHAR_TO_ANSI(*CurrentAttackRow.ToString()), Side);
@@ -189,7 +198,7 @@ void ASaudCharacter::GetFlameBones(FName& OutHand, FName& OutForearm) const
 void ASaudCharacter::OnAttackStarted(const FAttackDef& Attack)
 {
 	// hawkAttack(): decided as the swing starts, spent when it lands.
-	bAttackBurning = SaudFire::Burning(IsHawkLit(), Attack.Family == EAttackFamily::Box);
+	bAttackBurning = SaudFire::Burning(IsHawkLit(), IsPunch(Attack, CurrentAttackRow));
 	bHawkSpent = false;
 }
 
@@ -283,7 +292,24 @@ void ASaudCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	ChainWindowRemaining = FMath::Max(0.f, ChainWindowRemaining - DeltaSeconds);
+	SaudStrikes::Tick(Chain, DeltaSeconds);
+	// A punch or kick pressed during the swing Super just finished goes now,
+	// before movement; a blow, a fall or a dash in between drops it.
+	switch (SaudStrikes::OnTick(Kept, StrikeBody()))
+	{
+		case SaudStrikes::EDo::Throw:
+		{
+			const SaudStrikes::FKept Next = Kept;
+			Kept = SaudStrikes::FKept();
+			ThrowStrike(Next.Press, Next.Stick);
+			break;
+		}
+		case SaudStrikes::EDo::Drop:
+			Kept = SaudStrikes::FKept();
+			break;
+		default:
+			break;
+	}
 
 	ComboWindowRemaining -= DeltaSeconds;
 	if (ComboWindowRemaining <= 0.f && ComboCount != 0)
@@ -567,24 +593,30 @@ void ASaudCharacter::ResolveAttackHits(const FAttackDef& Attack)
 	}
 }
 
-void ASaudCharacter::FaceNearestEnemy()
+void ASaudCharacter::FaceTarget(const FVector& Stick, float* OutDistance)
 {
-	// The nearest living man, flat. It scored |X| + 2|Y| and would not turn
-	// to a man within 20 cm of him in world X -- the strip's "in front",
-	// which left a man due north or south of him never faced.
-	if (const AFighterBase* Man = NearestOpponent())
+	// The man the stick points at, among those who can be hit; with the stick
+	// at rest, or nobody that way, the nearest living man, flat.
+	TArray<AFighterBase*> Targets, Men;
+	TArray<FVector> Where;
+	GatherOpponents(Targets);
+	for (AFighterBase* Man : Targets)
 	{
+		if (IsValid(Man) && Man->CanBeStruck())
+		{
+			Men.Add(Man);
+			Where.Add(Man->GetActorLocation());
+		}
+	}
+	const int32 Aimed = SaudStrikes::AimAt(GetActorLocation(), Stick, Where.GetData(), Where.Num());
+	if (const AFighterBase* Man = Men.IsValidIndex(Aimed) ? Men[Aimed] : NearestOpponent())
+	{
+		if (OutDistance)
+		{
+			*OutDistance = static_cast<float>(FVector::Dist2D(GetActorLocation(), Man->GetActorLocation()));
+		}
 		FaceTowards(Man->GetActorLocation());
 	}
-}
-
-FName ASaudCharacter::NextPunchInChain()
-{
-	static const FName Chain[] = { TEXT("Jab"), TEXT("Cross"), TEXT("Hook") };
-
-	ChainStep = (ChainWindowRemaining > 0.f) ? (ChainStep + 1) % 3 : 0;
-	ChainWindowRemaining = SaudGameplay::ComboWindow;
-	return Chain[ChainStep];
 }
 
 void ASaudCharacter::BeginAttackBookkeeping()
@@ -592,36 +624,59 @@ void ASaudCharacter::BeginAttackBookkeeping()
 	StruckGatesThisSwing.Reset();
 }
 
+SaudStrikes::EBody ASaudCharacter::StrikeBody() const
+{
+	if (State == EFighterState::Attack)
+	{
+		return SaudStrikes::EBody::Swinging;
+	}
+	return IsBusy() || State == EFighterState::Dash ? SaudStrikes::EBody::Unable : SaudStrikes::EBody::Free;
+}
+
+void ASaudCharacter::PressStrike(SaudStrikes::EPress Button)
+{
+	// The stick as it is now: a kept press is thrown where it was aimed.
+	const FVector Stick = SaudArena::CameraRelative(MoveInput.X, MoveInput.Y, CameraYaw);
+	switch (SaudStrikes::OnPress(StrikeBody()))
+	{
+		case SaudStrikes::EDo::Throw:
+			Kept = SaudStrikes::FKept();
+			ThrowStrike(Button, Stick);
+			break;
+		case SaudStrikes::EDo::Keep:
+			Kept.Press = Button;
+			Kept.Stick = Stick;
+			break;
+		default:
+			break;
+	}
+}
+
+void ASaudCharacter::ThrowStrike(SaudStrikes::EPress Button, const FVector& Stick)
+{
+	float Distance = TNumericLimits<float>::Max();
+	FaceTarget(Stick, &Distance);
+	BeginAttackBookkeeping();
+	const SaudStrikes::EMove Move = Button == SaudStrikes::EPress::Kick
+		? SaudStrikes::Kick(Chain, Distance)
+		: SaudStrikes::Punch(Chain, Distance, SaudGameplay::ComboWindow);
+	StartAttack(FName(SaudStrikes::RowName(Move)));
+}
+
 void ASaudCharacter::Input_Punch()
 {
-	if (IsBusy() || State == EFighterState::Dash)
-	{
-		return;
-	}
-	FaceNearestEnemy();
-	BeginAttackBookkeeping();
-	StartAttack(NextPunchInChain());
+	PressStrike(SaudStrikes::EPress::Punch);
 }
 
 void ASaudCharacter::Input_Kick()
 {
-	if (IsBusy() || State == EFighterState::Dash)
-	{
-		return;
-	}
-	FaceNearestEnemy();
-
-	// Close in and it becomes a knee — a roundhouse at that range would whiff.
-	// Flat distance to the nearest man; it was |dX| in world X, a strip's.
-	float Nearest = TNumericLimits<float>::Max();
-	NearestOpponent(&Nearest);
-	const bool bClose = Nearest < 120.f;
-	BeginAttackBookkeeping();
-	StartAttack(bClose ? TEXT("Knee") : TEXT("Kick"));
+	PressStrike(SaudStrikes::EPress::Kick);
 }
 
 void ASaudCharacter::Input_BlockStarted()
 {
+	// Asking to guard forgets a strike kept through the swing.
+	Kept = SaudStrikes::FKept();
 	if (IsBusy())
 	{
 		return;
@@ -677,6 +732,7 @@ void ASaudCharacter::Input_Dash()
 {
 	// The dash button: the same dash Block-while-moving takes, and standing
 	// still it is nothing at all (no guard, no sound), as the browser has it.
+	Kept = SaudStrikes::FKept();	// asking to dash forgets a strike kept through the swing
 	if (IsBusy())
 	{
 		return;
@@ -701,6 +757,7 @@ void ASaudCharacter::Input_Pause()
 	MoveInput = FVector2D::ZeroVector;
 	LookInput = FVector2D::ZeroVector;
 	bBlocking = false;
+	Kept = SaudStrikes::FKept();
 	if (USaudMenuSubsystem* Menu = USaudMenuSubsystem::Get(this))
 	{
 		Menu->Open(SaudMenu::EScreen::Pause);
@@ -718,7 +775,7 @@ void ASaudCharacter::Input_Rage()
 	{
 		return;
 	}
-	FaceNearestEnemy();
+	FaceTarget(SaudArena::CameraRelative(MoveInput.X, MoveInput.Y, CameraYaw));
 	BeginAttackBookkeeping();
 	if (StartAttack(TEXT("Special")))
 	{

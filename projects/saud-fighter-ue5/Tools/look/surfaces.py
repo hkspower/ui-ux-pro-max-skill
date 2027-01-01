@@ -114,6 +114,7 @@ def constants():
         # the city's (Tools/blender/build_city.py, 2026-10-03): its metal,
         # its glass, its lit windows and its floodlights
         "City_Steel": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
+        "City_Rust": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
         "City_Corrugated": dict(metallic=B.ROUGH["metallic"], emissive=(0.0, 0.0, 0.0)),
         "City_Glass": dict(metallic=0.3, emissive=(0.0, 0.0, 0.0)),
         "City_Lit": dict(metallic=0.0, emissive=tuple(c * 4.0 for c in B._lin(B._hex("#ffcf8a"))[:3])),

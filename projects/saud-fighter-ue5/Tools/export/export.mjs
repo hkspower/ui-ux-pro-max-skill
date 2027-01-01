@@ -137,11 +137,12 @@ function fighters(A){
   const P = A.saud;
   rows.push(['Saud', P.name, P.ar, P.base.hp, P.base.pow, cm(P.base.spd),
              cm(P.base.reach), 0, 0, false, false, 0,
-             nameArray(['Jab','Cross','Hook','Kick','Knee']), '']);
+             nameArray(['Jab','Cross','Hook','Kick','Knee','Uppercut','Elbow','LowKick']), '']);
 
   for(const [k, e] of Object.entries(A.enemies)){
     const moves = (e.moves || []).map(pascal);
-    const unknown = moves.filter(m => !A.hits[m.toLowerCase()]);
+    const known = Object.keys(A.hits).map(pascal);
+    const unknown = moves.filter(m => !known.includes(m));
     if(unknown.length) die(`${k} uses moves not in hits.js: ${unknown}`);
     rows.push([pascal(k), e.name, e.ar, e.hp, e.pow, cm(e.spd), cm(e.reach),
                e.rate, guardChanceFor(e), !!e.hitRun, isBoss(k, e), e.xp,

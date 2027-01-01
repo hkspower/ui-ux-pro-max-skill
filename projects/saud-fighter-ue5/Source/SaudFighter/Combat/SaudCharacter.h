@@ -4,6 +4,7 @@
 #include "Combat/FighterBase.h"
 #include "Combat/SaudFire.h"
 #include "Combat/SaudCamera.h"
+#include "Combat/SaudStrikes.h"
 #include "SaudCharacter.generated.h"
 
 class UCameraComponent;
@@ -17,8 +18,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnComboChanged, int32, ComboCount);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRageChanged, float, RageFraction);
 
 /**
- * Saud. Adds to the shared fighter: the three-punch chain, the dodge dash,
- * the parry window, the rage meter and its finisher, and the upgrade tracks.
+ * Saud. Adds to the shared fighter: the punch chain and the press kept through
+ * a swing (Combat/SaudStrikes.h), the dodge dash, the parry window, the rage
+ * meter and its finisher, and the upgrade tracks.
  */
 UCLASS()
 class SAUDFIGHTER_API ASaudCharacter : public AFighterBase
@@ -225,12 +227,15 @@ protected:
 	    (Block has its guard to show instead). */
 	bool TryDash(bool bSayNo = false);
 
-	/** Turns toward the nearest living enemy, by flat distance, before
-	    committing to a strike. */
-	void FaceNearestEnemy();
+	/** Turns toward the man a strike is for -- the one the stick points at
+	    (SaudStrikes::AimAt), else the nearest living one -- and says how far
+	    off he is. */
+	void FaceTarget(const FVector& Stick, float* OutDistance = nullptr);
 
-	/** Advances jab -> cross -> hook while taps stay inside the combo window. */
-	FName NextPunchInChain();
+	/** A punch or kick button: thrown, or kept for after this swing. */
+	void PressStrike(SaudStrikes::EPress Button);
+	void ThrowStrike(SaudStrikes::EPress Button, const FVector& Stick);
+	SaudStrikes::EBody StrikeBody() const;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Combat", meta = (DisplayName = "On Parry"))
 	void BP_OnParry();
@@ -248,8 +253,9 @@ private:
 	/** Gates already struck by the current swing. */
 	TArray<TWeakObjectPtr<class AAbilityGate>> StruckGatesThisSwing;
 
-	int32 ChainStep = 0;
-	float ChainWindowRemaining = 0.f;
+	/** The punches' chain, and the press kept through the swing in hand. */
+	SaudStrikes::FChain Chain;
+	SaudStrikes::FKept Kept;
 	float ComboWindowRemaining = 0.f;
 	float DashRemaining = 0.f;
 

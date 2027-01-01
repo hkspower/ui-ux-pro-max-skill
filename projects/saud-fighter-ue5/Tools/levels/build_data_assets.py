@@ -55,6 +55,9 @@ ATTACK_TAGS = {
     "Kick":    "Saud.Attack.Kick.Roundhouse",
     "Knee":    "Saud.Attack.Kick.Knee",
     "Special": "Saud.Attack.Rage",
+    "Uppercut": "Saud.Attack.Box.Uppercut",
+    "Elbow":    "Saud.Attack.Box.Elbow",
+    "LowKick":  "Saud.Attack.Kick.Low",
 }
 TALENT_TAGS = {
     "Vault":     "Saud.Talent.Vault",

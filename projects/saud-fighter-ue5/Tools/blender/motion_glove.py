@@ -529,7 +529,9 @@ def envelope(t, a, b, c, d):
 # the cuff for the ribs and the body.
 ON_GLOVE = {"Jab": ("neck_01", (0.02, -0.38, 0.04), 0.08), "Cross": ("neck_01", (0.02, -0.38, 0.04), 0.08),
             "Hook": ("neck_01", (0.10, -0.37, 0.04), 0.08), "Kick": ("spine_02", (0.34, -0.02, -0.03), 0.12),
-            "Knee": ("spine_02", (0.0, -0.34, 0.02), 0.12), "Special": ("spine_02", (0.0, -0.34, 0.08), 0.13)}
+            "Knee": ("spine_02", (0.0, -0.34, 0.02), 0.12), "Special": ("spine_02", (0.0, -0.34, 0.08), 0.13),
+            "Uppercut": ("neck_01", (0.02, -0.38, 0.04), 0.08), "Elbow": ("neck_01", (0.10, -0.37, 0.04), 0.08),
+            "LowKick": ("thigh_l", (0.08, -0.22, -0.50), 0.12)}      # his lead leg, by the knee: he stands taller
 
 
 def target(table, attacker, victim, move):

@@ -1232,22 +1232,24 @@ namespace SaudIK
 	    man: motion_hits.py's TIP and TARGET, the table the Blender pairs were
 	    placed by. Anything else strikes with nothing and is left to its clip. */
 	enum class ELimb : unsigned char { None, Arm, Leg, Body };     // Body: the whole man lands it (AL-SAQR's glove)
-	enum class ETip : unsigned char { None, Knuckles, Ball, Knee };
-	enum class EMarkBone : unsigned char { Head, Spine02, Spine03, Neck01 };
+	enum class ETip : unsigned char { None, Knuckles, Ball, Knee, Elbow };
+	enum class EMarkBone : unsigned char { Head, Spine02, Spine03, Neck01, ThighL };
 
 	/** How far under its own skin each striking point's joint sits:
 	    hand_end is the knuckle joint, ball_ the joint under the ball of the
-	    foot, the calf's joint the knee behind its cap. A blow lands the skin
-	    on the mark, so the joint stops this much short of it. */
+	    foot, the calf's joint the knee behind its cap, the lowerarm's joint
+	    the elbow behind its point. A blow lands the skin on the mark, so the
+	    joint stops this much short of it. */
 	constexpr float KnuckleSkin = 2.f;
 	constexpr float BallSkin = 2.5f;
 	constexpr float KneeSkin = 5.f;
+	constexpr float ElbowSkin = 3.f;
 
 	struct FStrike
 	{
 		ELimb Limb = ELimb::None;
 		char Side = 0;                          // 'l' / 'r', the bone suffix
-		ETip Tip = ETip::None;                  // hand_end, ball, or the knee (calf's joint)
+		ETip Tip = ETip::None;                  // hand_end, ball, the knee or the elbow (their joints)
 		EMarkBone Bone = EMarkBone::Head;       // the victim's bone the mark hangs off
 		FVector Mark = FVector::ZeroVector;     // cm at Saud's size: forward, right, up of the blow
 		float Skin = 0.f;                       // cm at Saud's size
@@ -1261,7 +1263,9 @@ namespace SaudIK
 	    the foot, the knee its knee. Jab and Cross: the chin, 10 cm in front of
 	    the head joint (the eye line) and 10 under it. Hook: the point of his
 	    left jaw. Kick: his left ribs, under the arm. Knee: the solar plexus.
-	    Special: the chest, low. */
+	    Special: the chest, low. Saud's three of 2027-01-01: the Uppercut,
+	    lead hand, up under the chin; the Elbow, rear, the point of his left
+	    jaw; the LowKick, rear leg, the outside of his lead thigh. */
 	inline FStrike StrikeOf(const char* Row)
 	{
 		if (!Row) return FStrike();
@@ -1277,6 +1281,9 @@ namespace SaudIK
 		if (Is("Kick"))    return {ELimb::Leg, 'r', ETip::Ball, EMarkBone::Spine03, FVector(2.f, -13.f, -6.f), BallSkin};
 		if (Is("Knee"))    return {ELimb::Leg, 'r', ETip::Knee, EMarkBone::Spine02, FVector(14.f, 0.f, 2.f), KneeSkin};
 		if (Is("Special")) return {ELimb::Leg, 'r', ETip::Ball, EMarkBone::Spine02, FVector(14.f, 0.f, 8.f), BallSkin};
+		if (Is("Uppercut")) return {ELimb::Arm, 'l', ETip::Knuckles, EMarkBone::Head, FVector(10.f, 0.f, -10.f), KnuckleSkin};
+		if (Is("Elbow"))   return {ELimb::Arm, 'r', ETip::Elbow, EMarkBone::Head, FVector(6.f, -5.f, -9.f), ElbowSkin};
+		if (Is("LowKick")) return {ELimb::Leg, 'r', ETip::Ball, EMarkBone::ThighL, FVector(10.f, -7.f, -26.f), BallSkin};
 		return FStrike();
 	}
 
@@ -1346,6 +1353,9 @@ namespace SaudIK
 		else if (Is(Row, "Kick"))               { K.Bone = EMarkBone::Spine02; K.Mark = FVector(1.8f, -30.1f, -2.7f); }
 		else if (Is(Row, "Knee"))               { K.Bone = EMarkBone::Spine02; K.Mark = FVector(30.1f, 0.f, 1.8f); }
 		else if (Is(Row, "Special"))            { K.Bone = EMarkBone::Spine02; K.Mark = FVector(30.1f, 0.f, 7.1f); }
+		else if (Is(Row, "Uppercut"))           { K.Bone = EMarkBone::Neck01;  K.Mark = FVector(33.6f, -1.8f, 3.5f); }
+		else if (Is(Row, "Elbow"))              { K.Bone = EMarkBone::Neck01;  K.Mark = FVector(32.7f, -8.8f, 3.5f); }
+		else if (Is(Row, "LowKick"))            { K.Bone = EMarkBone::ThighL;  K.Mark = FVector(19.5f, -7.1f, -44.2f); }
 		return K;
 	}
 
@@ -1365,11 +1375,21 @@ namespace SaudIK
 	    round and in; from the other side, the mirror of it. The Gorilla's
 	    Special is his fist brought down. Anything else goes straight in.
 
-	    Saud's own round kick and finisher (build_motion.py's ROUND_KICK and
-	    ROUND_FINISH, 2026-12-23) come across at rib height, hardly up at
-	    all: bRound's two rows are their clips' own last step into contact,
-	    measured (A_Saud_Kick 0.48, -0.83, 0.28; A_Saud_Special 0.56, -0.80,
-	    0.20). The other sets' kicks are as they were. */
+	    The men's round kicks and spinning kicks (build_motion.py's ROUND_KICK
+	    and ROUND_FINISH: Saud's since 2026-12-23, everyone's who kicks since
+	    2027-01-01, re-posed that day) come across at rib height, far more across
+	    and in than up: bRound's two rows are their clips' own last step into
+	    contact, measured (A_Saud_Kick 0.65, -0.69, 0.31; A_Saud_Special 0.66,
+	    -0.72, 0.22; the street men's the same, AL-WAHSH's within 10 degrees).
+	    AL-SAQR stands higher on longer legs and aims his lower to reach the
+	    ribs, so his come across flatter and have rows of their own
+	    (A_Saqr_Kick 0.65, -0.74, 0.17; A_Saqr_Special 0.65, -0.75, 0.11). The
+	    Monkey's kick is as it was.
+
+	    His uppercut, elbow and low kick (2027-01-01) the same way: up under
+	    the chin (A_Saud_Uppercut 0.16, 0.32, 0.93), across with the elbow
+	    (A_Saud_Elbow 0.13, -0.98, -0.13), across and in with the shin
+	    (A_Saud_LowKick 0.64, -0.76, 0.10). */
 	inline FVector StrikeWay(const char* Row, const char* Set = nullptr)
 	{
 		const FStrike K = StrikeOf(Row, Set);
@@ -1387,14 +1407,19 @@ namespace SaudIK
 			return Set[I] == 0 && S[I] == 0;
 		};
 		const float Across = K.Side == 'l' ? 1.f : -1.f;      // from the striking side, over to the other
-		const bool bRound = SetIs("Saud");
+		const bool bRound = !SetIs("Monkey") && !SetIs("Gorilla");     // every man's set, and none named
 		FVector W(1.f, 0.f, 0.f);
 		if (K.Limb == ELimb::None) return W;
 		if (Is("Hook"))                                      W = FVector(0.90f, 0.42f * Across, -0.08f);
-		else if (Is("Kick") && bRound)                       W = FVector(0.48f, 0.83f * Across, 0.28f);
+		else if (Is("Kick") && SetIs("Saqr"))                W = FVector(0.65f, 0.74f * Across, 0.17f);
+		else if (Is("Kick") && bRound)                       W = FVector(0.65f, 0.69f * Across, 0.31f);
 		else if (Is("Kick"))                                 W = FVector(0.55f, 0.45f * Across, 0.70f);
 		else if (Is("Knee"))                                 W = FVector(0.45f, 0.f, 0.90f);
-		else if (Is("Special") && K.Limb == ELimb::Leg && bRound) W = FVector(0.56f, 0.80f * Across, 0.20f);
+		else if (Is("Uppercut"))                             W = FVector(0.16f, 0.32f * Across, 0.93f);
+		else if (Is("Elbow"))                                W = FVector(0.13f, 0.98f * Across, -0.13f);
+		else if (Is("LowKick"))                              W = FVector(0.64f, 0.76f * Across, 0.10f);
+		else if (Is("Special") && K.Limb == ELimb::Leg && SetIs("Saqr")) W = FVector(0.52f, 0.85f * Across, 0.12f);
+		else if (Is("Special") && K.Limb == ELimb::Leg && bRound) W = FVector(0.57f, 0.79f * Across, 0.23f);
 		else if (Is("Special") && K.Limb == ELimb::Leg)      W = FVector(0.45f, 0.75f * Across, 0.45f);
 		else if (Is("Special"))                              W = FVector(0.55f, 0.f, -0.84f);
 		return W.GetSafeNormal();

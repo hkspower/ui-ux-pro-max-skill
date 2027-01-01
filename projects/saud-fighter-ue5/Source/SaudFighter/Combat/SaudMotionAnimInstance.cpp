@@ -72,7 +72,7 @@ namespace
 const FName& SaudMark::BoneOf(SaudIK::EMarkBone B)
 {
 	return B == SaudIK::EMarkBone::Head ? HeadBone : B == SaudIK::EMarkBone::Spine02 ? Spine02Bone
-		: B == SaudIK::EMarkBone::Neck01 ? Neck01Bone : Spine03Bone;
+		: B == SaudIK::EMarkBone::Neck01 ? Neck01Bone : B == SaudIK::EMarkBone::ThighL ? ThighBone[0] : Spine03Bone;
 }
 
 float SaudMark::ScaleOf(const USkeletalMeshComponent* M)
@@ -466,23 +466,31 @@ bool FSaudMotionProxy::Evaluate(FPoseContext& Output)
 	{
 		const int32 S = Frame.StrikeSide;
 		const FLegBones& Leg = Legs[S];
-		if (Frame.StrikeTip == SaudIK::ETip::Knee)
+		if (Frame.StrikeTip == SaudIK::ETip::Knee || Frame.StrikeTip == SaudIK::ETip::Elbow)
 		{
-			if (bLegs)
+			// the knee and the elbow land their own joint: the limb swings whole about its
+			// root (the thigh about the hip, the upper arm about the shoulder), what hangs
+			// below riding with it, its bend kept
+			const bool bElbow = Frame.StrikeTip == SaudIK::ETip::Elbow;
+			const FCompactPoseBoneIndex Piece[4] = {
+				bElbow ? Bone(Bones, UpperBone[S]) : Leg.Thigh,  bElbow ? Bone(Bones, LowerBone[S]) : Leg.Calf,
+				bElbow ? Bone(Bones, HandBone[S]) : Leg.Foot,    bElbow ? Bone(Bones, HandEndBone[S]) : Leg.Ball };
+			const bool bHere = bElbow ? Piece[0].IsValid() && Piece[1].IsValid() && Piece[2].IsValid() && Piece[3].IsValid() : bLegs;
+			if (bHere)
 			{
 				// all four read before any is set: a bone read after its parent is set comes back already turned
-				const FCompactPoseBoneIndex Piece[4] = { Leg.Thigh, Leg.Calf, Leg.Foot, Leg.Ball };
 				FTransform T[4] = { CS.GetComponentSpaceTransform(Piece[0]), CS.GetComponentSpaceTransform(Piece[1]),
 				                    CS.GetComponentSpaceTransform(Piece[2]), CS.GetComponentSpaceTransform(Piece[3]) };
-				const FVector Hip = T[0].GetLocation(), Knee = T[1].GetLocation();
-				const FVector Aim = SaudIK::KneeAim(Hip, Knee, Frame.StrikeMark, Frame.StrikeLow, Frame.StrikeSkin);
-				const float Gate = StrikeGate.Step(SaudIK::SwingGate(Hip, Knee, Aim, false), Dt);
-				const FVector To = SaudIK::KneeSwing(Hip, Knee, Aim, Frame.StrikeAlpha * Gate);
-				const FQuat Q = FQuat::FindBetweenNormals((Knee - Hip).GetSafeNormal(), (To - Hip).GetSafeNormal());
+				const FVector Top = T[0].GetLocation(), Joint = T[1].GetLocation();
+				const FVector Aim = SaudIK::KneeAim(Top, Joint, Frame.StrikeMark, Frame.StrikeLow, Frame.StrikeSkin);
+				// (an arm's gate is split against his up, as a fist's is)
+				const float Gate = StrikeGate.Step(SaudIK::SwingGate(Top, Joint, Aim, bElbow, Up), Dt);
+				const FVector To = SaudIK::KneeSwing(Top, Joint, Aim, Frame.StrikeAlpha * Gate);
+				const FQuat Q = FQuat::FindBetweenNormals((Joint - Top).GetSafeNormal(), (To - Top).GetSafeNormal());
 				for (int32 I = 0; I < 4; ++I)
 				{
 					T[I].SetRotation((Q * T[I].GetRotation()).GetNormalized());
-					T[I].SetLocation(Hip + Q.RotateVector(T[I].GetLocation() - Hip));
+					T[I].SetLocation(Top + Q.RotateVector(T[I].GetLocation() - Top));
 					CS.SetComponentSpaceTransform(Piece[I], T[I]);
 				}
 			}
