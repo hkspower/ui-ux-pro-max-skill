@@ -582,6 +582,9 @@ namespace SaudGameplay
 	/** Where the game starts (DefaultEngine.ini's GameDefaultMap): a NEW
 	    GAME reopens it with ?Start, straight into its fight. */
 	constexpr const TCHAR* PrologueLevel = TEXT("L_Prologue");
+	/** The monkey island (Tools/levels/build_monkey_island_level.py): a night
+	    level, like the first one -- the look draws their skies as night. */
+	constexpr const TCHAR* NightIslandLevel = TEXT("L_MonkeyIsland");
 	/** Where in a district a player is put back when a save resumes there:
 	    the same offset from its director Tools/levels/build_world.py puts
 	    the souq's PlayerStart at (SPAWN_RADIUS), clear of every block. */

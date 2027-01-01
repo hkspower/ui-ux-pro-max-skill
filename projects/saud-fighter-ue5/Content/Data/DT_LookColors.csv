@@ -12,3 +12,5 @@ Look_Shadow,Look,Look.Shadow,#ff84c0,#ff84c0,1.00000,0.51761,0.75293,1
 Look_Danger,Look,Look.Danger,#ff4b36,#ff4b36,1.00000,0.29420,0.21180,1
 Look_Ice,Look,Look.Ice,#f6eadb,#f6eadb,0.96471,0.91765,0.85884,1
 Look_Health,Look,Look.Health,#e63d36,#e63d36,0.90196,0.23931,0.21180,1
+Look_Lime,Look,Look.Lime,#8fd633,#8fd633,0.56081,0.83919,0.19998,1
+Look_Cyan,Look,Look.Cyan,#2fc3e8,#2fc3e8,0.18422,0.76469,0.90983,1

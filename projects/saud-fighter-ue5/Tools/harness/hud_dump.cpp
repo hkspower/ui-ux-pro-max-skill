@@ -61,6 +61,7 @@ int main(int argc, char** argv)
         else if (Is("boss_since")) S.BossSince = F;
         else if (Is("clock")) S.Clock = F;
         else if (Is("player")) S.bPlayer = F > 0.5f;
+        else if (Is("comic")) S.bComic = F > 0.5f;     // the comic's HUD, or the System's
         else if (Is("street") && S.NumStreet < MaxStreetBars)
         {
             FStreetBar& B = S.Street[S.NumStreet++];

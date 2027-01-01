@@ -229,6 +229,22 @@ def _night_lights():
     return [o for o in bpy.data.objects if o.type == "LIGHT" and o.get("night_fire")]
 
 
+def _matte():
+    """Every cloth sheen off, for one render of the comic (asked 2027-01-01,
+    "remove gloss visual"): Cycles' diffuse colour pass carries the sheen,
+    a satin shine on the trousers and tops that the engine's imported
+    materials do not have. Returns what to give back."""
+    shine = []
+    for m in bpy.data.materials:
+        if m.use_nodes:
+            for n in m.node_tree.nodes:
+                sheen = n.inputs.get("Sheen Weight") if n.type == "BSDF_PRINCIPLED" else None
+                if sheen is not None and sheen.default_value:
+                    shine.append((sheen, sheen.default_value))
+                    sheen.default_value = 0.0
+    return shine
+
+
 def render_scene(camera=None, height=1080, samples=48, fit=False, size=None, groups=None):
     """The open scene as it stands, rendered once in Cycles with the passes
     the post-process reads; returns (passes, exposure). `camera` an object
@@ -326,7 +342,10 @@ def render_scene(camera=None, height=1080, samples=48, fit=False, size=None, gro
     for name, kind in passes:
         item = fo.file_output_items.new(kind, name.replace(" ", ""))
         nt.links.new(rl.outputs[name], fo.inputs[item.name])
+    shine = _matte() if AL._ON else []
     bpy.ops.render.render(write_still=False)
+    for sheen, weight in shine:
+        sheen.default_value = weight
 
     got = {}
     for name, _ in passes:
@@ -821,9 +840,10 @@ def realistic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, a
     then what the realistic frame material still draws (Tools/look/real_fx.py:
     the blow's effects, the fire, the rage, the System's events, the two
     edges). The game sets no impact frame, speed lines or hit mark then, so
-    those keywords (`anime_only`) draw nothing. Returns (8-bit picture, masks)
+    those keywords (`anime_only`) draw nothing, nor does `night` (the level's
+    own sky is in the render). Returns (8-bit picture, masks)
     as look_from does; there is no ink, hatching or dot, so those are empty."""
-    unknown = set(anime_only) - {"impact", "invert", "tone", "speed", "centre", "seed", "mark"}
+    unknown = set(anime_only) - {"impact", "invert", "tone", "speed", "centre", "seed", "mark", "night"}
     assert not unknown, "realistic_from does not know %s" % ", ".join(sorted(unknown))
     import real_fx as FX
     _, _, _, D, fighter = unpack(got, exposure)
@@ -834,10 +854,31 @@ def realistic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, a
                                  key_rule="the exposure, realistic")
 
 
+def comic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, aura=None, sysfx=None,
+               wound=0.0, quest=-1.0, night=0.0, **anime_only):
+    """The picture as the game draws it with SaudAnime::bComicStyle
+    (2027-01-01): both anime materials at the game's key (1.0, under the
+    manual exposure -- not the night's key_of), then the realistic frame
+    effects over them (Tools/look/real_fx.py), as the built M_Anime_Frame
+    has them. Keywords as realistic_from's, and `night` (MPC_Anime.Night: 1
+    on a night level); returns (8-bit picture, masks)."""
+    unknown = set(anime_only) - {"impact", "invert", "tone", "speed", "centre", "seed", "mark"}
+    assert not unknown, "comic_from does not know %s" % ", ".join(sorted(unknown))
+    import real_fx as FX
+    C, A, N, D, fighter = unpack(got, exposure)
+    V = got["View"] if "View" in got else view_of(got)
+    disp, m = AL.look(C, A, N, D, fighter, key=1.0, boil=BOIL, V=V, moon=moon_of(), night=night)
+    pic = FX.effects(disp, D, shock, fist, burn, saud, aura, sysfx, fighter, wound, quest)
+    m["key"], m["key_rule"], m["fighter"] = exposure, "the exposure, comic", fighter
+    return AL.to_8bit(pic), m
+
+
 def game_from(got, exposure, **kw):
-    """The picture as the game draws it now: realistic_from while
-    SaudAnime::bAnimeStyle is false, look_from (the anime look) when true."""
-    return (realistic_from if AL._realistic() else look_from)(got, exposure, **kw)
+    """The picture as the game draws it now: comic_from while
+    SaudAnime::bComicStyle is true; else realistic_from while bAnimeStyle is
+    false, and look_from (the dark anime) when true."""
+    draw = comic_from if AL._comic() and AL._realistic() else realistic_from if AL._realistic() else look_from
+    return draw(got, exposure, **kw)
 
 
 def terminator(m):
@@ -1517,6 +1558,8 @@ def main():
         return
 
     blend = os.path.abspath(sys.argv[1])
+    if "--night-check" in sys.argv or "--graded-check" in sys.argv:
+        AL.apply_style(False)   # both measure the dark anime, on its own numbers
     if "--night-check" in sys.argv:
         ok = night_check(blend, int(_arg("--height", 540)), int(_arg("--samples", 16)), bite="--bite" in sys.argv)
         sys.exit(0 if ok else 1)

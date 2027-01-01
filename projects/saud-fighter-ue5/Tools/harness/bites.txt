@@ -1246,3 +1246,10 @@ feel|Source/SaudFighter/Combat/SaudFeel.h|s#if (HitStop <= 0.f)#if (true)#|then 
 fire|Source/SaudFighter/Combat/SaudFire.h|s#return Was == 0 && bLit;#return Was != 1 \&\& bLit;#|the fist catching is heard once
 ik|Source/SaudFighter/Combat/SaudIK.h|s#const bool bRound = !SetIs("Monkey") \&\& !SetIs("Gorilla");#const bool bRound = SetIs("Saud");#|every man's round kick throws its sparks the way his clip lands
 ik|Source/SaudFighter/Combat/SaudIK.h|s#Is("Kick") \&\& SetIs("Saqr")#false#|AL-SAQR's kicks come across flatter, on rows of their own
+
+# The comic's HUD (bComicStyle)
+anime|Source/SaudFighter/Combat/SaudAnime.h|s/i < Comic::Segments; ++i)/i < Comic::Segments - 1; ++i)/|comic: each health bar is cut in eight
+anime|Source/SaudFighter/Combat/SaudAnime.h|s/const float Swell = DeniedSwell \* Denied;/const float Swell = 0.f * Denied;/|comic: a refused press swells the stamina line
+anime|Source/SaudFighter/Combat/SaudAnime.h|s/bDanger ? Colour::Health : Colour::Lime,/Colour::Lime,/|comic: at 30 % health or under, his health turns red
+anime|Source/SaudFighter/Combat/SaudAnime.h|s/Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill, 0.f, ClipW);/Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill);/|comic: his name cuts in at 0.20 s, and his bar is clipped
+anime|Source/SaudFighter/Combat/SaudAnime.h|s/constexpr float RowY = 120.f/constexpr float RowY = 104.f/|comic: there is dark between any two bars

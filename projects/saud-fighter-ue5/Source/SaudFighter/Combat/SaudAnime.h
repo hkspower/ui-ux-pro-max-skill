@@ -47,6 +47,14 @@ namespace SaudAnime
 	// the System's effects stay. True: the dark anime, as before.
 	constexpr bool bAnimeStyle = false;
 
+	// 2027-01-01, "make new visual theme style", settled on the author's
+	// reference pictures: a bold cel-shaded comic. The drawing only -- the
+	// tones pass (flat tones, black lines, dots and stripes in the shadows,
+	// the painted sky) and the film pins its preview models, laid over the
+	// realistic hits and fire above. The dark anime's own effects stay with
+	// bAnimeStyle.
+	constexpr bool bComicStyle = true;
+
 #if defined(SAUD_HARNESS)
 	using SaudChar = char;
 #else
@@ -99,6 +107,9 @@ namespace SaudAnime
 		    Seed(), written every tick (SpeedSeed only while the speed lines
 		    are up). Since 2026-09-28. */
 		constexpr const SaudChar* Boil = SAUD_TEXT("Boil");
+		/** 1 on a night level (the monkey island, the first level): the comic
+		    paints a night's sky and air there, a day's everywhere else. */
+		constexpr const SaudChar* Night = SAUD_TEXT("Night");
 		/** The palette the look draws its ink, bone, blood and ember with
 		    (2026-10-03): vectors, linear, from the live palette, so the
 		    impact cut, the speed lines, the mark and the wound are the
@@ -965,6 +976,9 @@ namespace SaudHud
 		// the health bar's own red (2026-11-19: a 13th slot; the palette has it apart from Danger,
 		// and Ice on Danger is 2.81:1, under the trail's 3:1)
 		constexpr FRgba Health{0.7913f, 0.0467f, 0.0369f, 1.f};  // #E63D36, every health bar: red
+		// the comic HUD's two (bComicStyle): his health bar and his portrait's edge
+		constexpr FRgba Lime{0.2747f, 0.6724f, 0.0331f, 1.f};    // #8FD633
+		constexpr FRgba Cyan{0.0284f, 0.5457f, 0.8070f, 1.f};    // #2FC3E8
 	}
 
 	struct FPalette
@@ -973,6 +987,7 @@ namespace SaudHud
 		FRgba Trough = Defaults::Trough, Ash = Defaults::Ash, Gold = Defaults::Gold;
 		FRgba System = Defaults::System, Panel = Defaults::Panel, Shadow = Defaults::Shadow;
 		FRgba Danger = Defaults::Danger, Ice = Defaults::Ice, Health = Defaults::Health;
+		FRgba Lime = Defaults::Lime, Cyan = Defaults::Cyan;
 	};
 
 	/** The one palette everything draws with. */
@@ -994,6 +1009,7 @@ namespace SaudHud
 		{"Trough", &FPalette::Trough}, {"Ash", &FPalette::Ash}, {"Gold", &FPalette::Gold},
 		{"System", &FPalette::System}, {"Panel", &FPalette::Panel}, {"Shadow", &FPalette::Shadow},
 		{"Danger", &FPalette::Danger}, {"Ice", &FPalette::Ice}, {"Health", &FPalette::Health},
+		{"Lime", &FPalette::Lime}, {"Cyan", &FPalette::Cyan},
 	};
 	inline constexpr int PaletteSlotCount = static_cast<int>(sizeof(PaletteSlots) / sizeof(PaletteSlots[0]));
 
@@ -1033,6 +1049,8 @@ namespace SaudHud
 		inline const FRgba& Danger = LivePalette().Danger;
 		inline const FRgba& Ice = LivePalette().Ice;
 		inline const FRgba& Health = LivePalette().Health;
+		inline const FRgba& Lime = LivePalette().Lime;
+		inline const FRgba& Cyan = LivePalette().Cyan;
 	}
 
 	/** The page laid onto a screen: scale by height, centred across. */
@@ -1319,7 +1337,8 @@ namespace SaudHud
 	{
 		Panel, Glow, Edge, Head, Bracket, Keyline, Trough, Trail, Fill, Kit,
 		Cell,           // STATUS's own cell: the hairline that closes it, and its fill in danger
-		Warn            // the ring round a man winding up a heavy strike
+		Warn,           // the ring round a man winding up a heavy strike
+		Art             // the comic HUD's drawing: the portrait, the badge, the dots
 	};
 	/** Which string a text item is: SaudHUD.cpp has the strings (the name,
 	    the count, the boss's DisplayName, a window's heading by ETitle, READY
@@ -1440,6 +1459,7 @@ namespace SaudHud
 		int NumWarn = 0;
 		float SinceDenied = 1000.f;        // seconds since a strike or a dash was refused for want of stamina
 		float Clock = 0.f;                 // real seconds: the pulses
+		bool bComic = SaudAnime::bComicStyle;   // which HUD: the comic's panels, or the System's windows
 	};
 
 	inline FRgba WithAlpha(FRgba C, float A)
@@ -1770,13 +1790,483 @@ namespace SaudHud
 		}
 	}
 
+	// ------------------------------------------------------------ the comic HUD
+	// bComicStyle (asked 2027-01-01 with pictures of a cel-shaded comic
+	// fighter, "same this"): the HUD drawn the way such a comic draws one --
+	// black jagged plates, a cream strip printed with dots, a long slanted
+	// health bar cut in segments and a small leaning portrait -- in our own
+	// shapes, with our own Saud in the frame and a hawk (HAWK FIST) on the
+	// badge: nobody's character or art. All of his stands inside the box the
+	// System's STATUS window had (PlayerW and PlayerH with their insets), so
+	// nothing the System shows has to move.
+
+	/** Saud, for his portrait, as the game builds him: skin, hair and top
+	    (hero/roster.py's UNREAL_SHOWS over assets/saud.js; anime_look.py holds
+	    these to both), and the flag on his chest. Linear. */
+	namespace Bust
+	{
+		constexpr FRgba Skin{0.5089f, 0.2874f, 0.1878f, 1.f};       // #bd9278
+		constexpr FRgba Shade{0.3231f, 0.1590f, 0.0976f, 1.f};      // #9a6f58
+		constexpr FRgba Hair{0.0130f, 0.0075f, 0.0048f, 1.f};       // #1e150f
+		constexpr FRgba Top{0.8714f, 0.8070f, 0.7305f, 1.f};        // #f0e8de
+		constexpr FRgba Lip{0.2542f, 0.0908f, 0.0612f, 1.f};        // #8a5546
+		constexpr FRgba Green{0.0000f, 0.1946f, 0.0467f, 1.f};      // the flag's
+		constexpr FRgba Red{0.6172f, 0.0056f, 0.0194f, 1.f};
+	}
+
+	/** A leaning bar: its top left, top right and bottom left, page px from an
+	    origin. At(U, V) is U of the way along it and V of the way down. */
+	struct FSlant
+	{
+		FPoint TL, TR, BL;
+		constexpr FPoint At(float U, float V) const
+		{
+			return {TL.X + (TR.X - TL.X) * U + (BL.X - TL.X) * V, TL.Y + (TR.Y - TL.Y) * U + (BL.Y - TL.Y) * V};
+		}
+		/** The part of it from U0 to U1 and V0 to V1, turning clockwise. */
+		void Cut(float U0, float U1, float V0, float V1, FPoint Out[4]) const
+		{
+			Out[0] = At(U0, V0);
+			Out[1] = At(U1, V0);
+			Out[2] = At(U1, V1);
+			Out[3] = At(U0, V1);
+		}
+		FRect Box() const
+		{
+			const FPoint BR = At(1.f, 1.f);
+			const float X0 = FMath::Min(TL.X, BL.X), X1 = FMath::Max(TR.X, BR.X);
+			const float Y0 = FMath::Min(TL.Y, TR.Y), Y1 = FMath::Max(BL.Y, BR.Y);
+			return {X0, Y0, X1 - X0, Y1 - Y0};
+		}
+	};
+
+	/** The comic's places, page px: Saud's from the safe corner, the boss's
+	    from the top left of the box his WARNING window had. */
+	namespace Comic
+	{
+		constexpr FSlant Health{{152.f, 60.f}, {506.f, 50.f}, {141.f, 92.f}};
+		constexpr FSlant Stamina{{164.f, 103.f}, {420.f, 96.f}, {161.f, 112.f}};
+		constexpr FSlant Ready{{156.f, 119.f}, {292.f, 119.f}, {149.f, 144.f}};
+		constexpr FSlant BossBar{{478.f, 8.f}, {1052.f, 8.f}, {470.f, 40.f}};
+		constexpr int Segments = 8;                 // cuts along each health bar
+		constexpr float RageX = 150.f, RageStep = 28.f, RageW = 22.f, RageSkew = 6.f;
+		constexpr float RowY = 120.f, RowH = 23.f;  // rage and MP, on one line
+		constexpr float ManaX = 300.f, PipX = 352.f, PipRoom = 154.f, PipW = 24.f, PipGap = 5.f, PipSkew = 5.f;
+		constexpr float NameX = 170.f, NameY = 16.f;
+		constexpr float KitsX = 378.f, KitsY = 29.f;
+		constexpr float SpikeReach[9] = {1.f, 0.84f, 0.97f, 0.8f, 1.f, 0.86f, 0.94f, 0.82f, 0.96f};
+	}
+
+	inline FSlant ComicRage(int i)
+	{
+		const float X = Comic::RageX + Comic::RageStep * static_cast<float>(i);
+		return {{X + Comic::RageSkew, Comic::RowY}, {X + Comic::RageW + Comic::RageSkew, Comic::RowY},
+		        {X, Comic::RowY + Comic::RowH}};
+	}
+
+	/** A pip's width, page px, when he can hold Most. */
+	inline float ComicPipWide(int Most)
+	{
+		const int N = Most > 0 ? Most : 1;
+		const float W = (Comic::PipRoom - Comic::PipGap * static_cast<float>(N - 1)
+		                 - PipFourGap * static_cast<float>((N - 1) / 4)) / static_cast<float>(N);
+		return W < Comic::PipW ? W : Comic::PipW;
+	}
+
+	inline FSlant ComicPip(int Most, int i)
+	{
+		const float W = ComicPipWide(Most);
+		const float X = Comic::PipX + (W + Comic::PipGap) * static_cast<float>(i) + PipFourGap * static_cast<float>(i / 4);
+		return {{X + Comic::PipSkew, Comic::RowY}, {X + W + Comic::PipSkew, Comic::RowY}, {X, Comic::RowY + Comic::RowH}};
+	}
+
+	inline FPoint OnPage(const FPage& P, const FPoint& O, const FPoint& At)
+	{
+		return {O.X + P.Px(At.X), O.Y + P.Px(At.Y)};
+	}
+
+	/** Where the comic's things are: the count, the boss's line and the street
+	    bars stand where the System's did (Lay). */
+	inline FLayout LayComic(const FPage& P)
+	{
+		FLayout L = Lay(P);
+		const FPoint O = {P.Left(), P.Top()}, B = {L.Boss.X, L.Boss.Y};
+		auto Box = [&P](const FSlant& S, const FPoint& From)
+		{
+			const FRect R = S.Box();
+			const FPoint At = OnPage(P, From, {R.X, R.Y});
+			return FRect{At.X, At.Y, P.Px(R.W), P.Px(R.H)};
+		};
+		L.Player = {O.X, O.Y, P.Px(PlayerW + 2.f * WindowInset), P.Px(PlayerH + 2.f * WindowInset)};
+		L.Name = OnPage(P, O, {Comic::NameX, Comic::NameY});
+		L.Kits = OnPage(P, O, {Comic::KitsX, Comic::KitsY});
+		L.Health = Box(Comic::Health, O);
+		L.Stamina = Box(Comic::Stamina, O);
+		for (int i = 0; i < RageBlocks; ++i) L.Rage[i] = Box(ComicRage(i), O);
+		const FPoint Pip = OnPage(P, O, {Comic::PipX, Comic::RowY});
+		L.Pips = {Pip.X, Pip.Y, P.Px(Comic::PipRoom), P.Px(Comic::RowH)};
+		L.BossBar = Box(Comic::BossBar, B);
+		return L;
+	}
+
+	/** A shape of page points from O, filled about their middle: every one
+	    given is star-shaped about it and turns clockwise. Grow (page px)
+	    swells it, for an outline drawn under it; ClipW (page px) cuts it off
+	    that far right of O, for a plate wiping open. */
+	inline void Shape(FDrawList& Out, const FPage& P, const FPoint& O, const FPoint* Pts, int N, const FRgba& C,
+	                  EHudGroup G, EHudPart Pt, float Grow = 0.f, float ClipW = 1e9f)
+	{
+		constexpr int Most = 32;
+		if (N < 3 || N > Most)
+		{
+			return;
+		}
+		FPoint S[Most], T[2 * Most];
+		for (int i = 0; i < N; ++i) S[i] = OnPage(P, O, Pts[i]);
+		if (Grow > 0.f)
+		{
+			FPoint Big[Most];
+			GrowRing(S, N, P.Px(Grow), Big);
+			for (int i = 0; i < N; ++i) S[i] = Big[i];
+		}
+		const float Right = O.X + P.Px(ClipW);
+		int M = 0;
+		for (int i = 0; i < N; ++i)
+		{
+			const FPoint& A = S[i];
+			const FPoint& B = S[(i + 1) % N];
+			if (A.X <= Right) T[M++] = A;
+			if ((A.X <= Right) != (B.X <= Right))
+			{
+				T[M++] = {Right, A.Y + (B.Y - A.Y) * (Right - A.X) / (B.X - A.X)};
+			}
+		}
+		if (M < 3)
+		{
+			return;
+		}
+		auto Tri = [&](const FPoint& A, const FPoint& B, const FPoint& D)
+		{
+			// a sliver of nothing (a wipe just past a corner) is not drawn
+			if (FMath::Abs((B.X - A.X) * (D.Y - A.Y) - (B.Y - A.Y) * (D.X - A.X)) > 1e-3f)
+			{
+				Out.Tri(A, C, B, C, D, C, G, Pt);
+			}
+		};
+		if (M <= 4)
+		{
+			for (int i = 2; i < M; ++i) Tri(T[0], T[i - 1], T[i]);
+			return;
+		}
+		FPoint Mid{0.f, 0.f};
+		for (int i = 0; i < M; ++i)
+		{
+			Mid.X += T[i].X / static_cast<float>(M);
+			Mid.Y += T[i].Y / static_cast<float>(M);
+		}
+		for (int i = 0; i < M; ++i) Tri(Mid, T[i], T[(i + 1) % M]);
+	}
+
+	/** A comic's burst round C: Spikes points out to (Rx, Ry) times each one's
+	    own Reach, and back between them to Inner of it. Clockwise. */
+	inline int Burst(const FPoint& C, float Rx, float Ry, float Inner, const float* Reach, int Spikes, float Turn,
+	                 FPoint* Out)
+	{
+		for (int i = 0; i < Spikes; ++i)
+		{
+			const float A = Turn + 6.2831853f * static_cast<float>(i) / static_cast<float>(Spikes);
+			const float B = A + 3.1415927f / static_cast<float>(Spikes);
+			Out[2 * i] = {C.X + Rx * Reach[i] * FMath::Cos(A), C.Y + Ry * Reach[i] * FMath::Sin(A)};
+			Out[2 * i + 1] = {C.X + Rx * Inner * FMath::Cos(B), C.Y + Ry * Inner * FMath::Sin(B)};
+		}
+		return 2 * Spikes;
+	}
+
+	/** A comic health bar: a cream line and a black one round it, the trough,
+	    the trail where it was (Ghost), the flat fill (matte since
+	    2027-01-01, "remove gloss visual": it had a glint along its top),
+	    and the black cuts that part it into segments. */
+	inline void SlantBar(FDrawList& Out, const FPage& P, const FPoint& O, const FSlant& S, float Fill, float Ghost,
+	                     const FRgba& C, const FRgba& Trail, const FRgba& Empty, EHudGroup G, float ClipW = 1e9f)
+	{
+		FPoint Q[4];
+		S.Cut(0.f, 1.f, 0.f, 1.f, Q);
+		Shape(Out, P, O, Q, 4, Colour::Ice, G, EHudPart::Keyline, 5.f, ClipW);
+		Shape(Out, P, O, Q, 4, Colour::Ink, G, EHudPart::Keyline, 3.f, ClipW);
+		Shape(Out, P, O, Q, 4, Empty, G, EHudPart::Trough, 0.f, ClipW);
+		const float F = FMath::Clamp(Fill, 0.f, 1.f), Gh = FMath::Clamp(Ghost, 0.f, 1.f);
+		const float Min = 0.5f / FMath::Max(P.Px(S.TR.X - S.TL.X), 1.f);   // under half a pixel is not drawn
+		if (Gh > F + Min)
+		{
+			S.Cut(0.f, Gh, 0.f, 1.f, Q);
+			Shape(Out, P, O, Q, 4, Trail, G, EHudPart::Trail, 0.f, ClipW);
+		}
+		if (F > Min)
+		{
+			S.Cut(0.f, F, 0.f, 1.f, Q);
+			Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill, 0.f, ClipW);
+		}
+		const float Half = 1.5f / (S.TR.X - S.TL.X);
+		for (int i = 1; i < Comic::Segments; ++i)
+		{
+			const float U = static_cast<float>(i) / static_cast<float>(Comic::Segments);
+			S.Cut(U - Half, U + Half, 0.f, 1.f, Q);
+			Shape(Out, P, O, Q, 4, Colour::Ink, G, EHudPart::Cell, 0.f, ClipW);
+		}
+	}
+
+	/** A small comic gauge (stamina, a rage block, an MP pip): a black edge,
+	    the trough, the fill. */
+	inline void SlantGauge(FDrawList& Out, const FPage& P, const FPoint& O, const FSlant& S, float Fill,
+	                       const FRgba& C, const FRgba& Frame, const FRgba& Empty, EHudGroup G)
+	{
+		FPoint Q[4];
+		S.Cut(0.f, 1.f, 0.f, 1.f, Q);
+		Shape(Out, P, O, Q, 4, Frame, G, EHudPart::Keyline, 2.5f);
+		Shape(Out, P, O, Q, 4, Empty, G, EHudPart::Trough);
+		const float F = FMath::Clamp(Fill, 0.f, 1.f);
+		if (F > 0.5f / FMath::Max(P.Px(S.TR.X - S.TL.X), 1.f))
+		{
+			S.Cut(0.f, F, 0.f, 1.f, Q);
+			Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill);
+		}
+	}
+
+	/** Saud in his leaning frame: his quiff, faded sides, heavy brows, cream
+	    top and the flag on it. */
+	inline void ComicPortrait(FDrawList& Out, const FPage& P, const FPoint& O)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		auto Poly = [&](const FPoint* Pts, int N, const FRgba& C) { Shape(Out, P, O, Pts, N, C, G, EHudPart::Art); };
+		const FPoint Frame[4] = {{30.f, 40.f}, {141.f, 40.f}, {119.f, 156.f}, {8.f, 156.f}};
+		const FPoint Inside[4] = {{36.f, 46.f}, {133.f, 46.f}, {115.f, 150.f}, {18.f, 150.f}};
+		Shape(Out, P, O, Frame, 4, Colour::Ink, G, EHudPart::Art, 3.f);
+		Poly(Frame, 4, Colour::Cyan);
+		Poly(Inside, 4, LerpColour(Colour::Cyan, Colour::Ink, 0.72f));
+
+		const FPoint Neck[4] = {{66.f, 104.f}, {86.f, 104.f}, {89.f, 128.f}, {63.f, 128.f}};
+		const FPoint Shoulders[8] = {{22.f, 150.f}, {26.f, 138.f}, {42.f, 128.f}, {63.f, 121.f}, {89.f, 121.f},
+		                             {108.f, 128.f}, {115.f, 138.f}, {114.f, 150.f}};
+		const FPoint TopL[5] = {{44.f, 150.f}, {48.f, 125.f}, {62.f, 120.f}, {76.f, 134.f}, {76.f, 150.f}};
+		const FPoint TopR[5] = {{76.f, 134.f}, {90.f, 120.f}, {104.f, 125.f}, {108.f, 150.f}, {76.f, 150.f}};
+		Poly(Neck, 4, Bust::Shade);
+		Poly(Shoulders, 8, Bust::Skin);
+		Poly(TopL, 5, Bust::Top);
+		Poly(TopR, 5, Bust::Top);
+		const FPoint Green[4] = {{90.f, 137.f}, {104.f, 137.f}, {104.f, 139.7f}, {90.f, 139.7f}};
+		const FPoint White[4] = {{90.f, 139.7f}, {104.f, 139.7f}, {104.f, 142.3f}, {90.f, 142.3f}};
+		const FPoint Red[4] = {{90.f, 142.3f}, {104.f, 142.3f}, {104.f, 145.f}, {90.f, 145.f}};
+		const FPoint Hoist[4] = {{90.f, 137.f}, {95.f, 139.7f}, {95.f, 142.3f}, {90.f, 145.f}};
+		Poly(Green, 4, Bust::Green);
+		Poly(White, 4, Colour::Ice);
+		Poly(Red, 4, Bust::Red);
+		Poly(Hoist, 4, Colour::Ink);
+
+		const FPoint EarL[4] = {{49.f, 82.f}, {55.f, 80.f}, {57.f, 96.f}, {51.f, 93.f}};
+		const FPoint EarR[4] = {{97.f, 80.f}, {103.f, 82.f}, {101.f, 93.f}, {95.f, 96.f}};
+		const FPoint Face[8] = {{58.f, 64.f}, {94.f, 64.f}, {99.f, 84.f}, {95.f, 102.f}, {84.f, 114.f},
+		                        {68.f, 114.f}, {57.f, 102.f}, {53.f, 84.f}};
+		Poly(EarL, 4, Bust::Skin);
+		Poly(EarR, 4, Bust::Skin);
+		Poly(Face, 8, Bust::Skin);
+
+		const FPoint Crown[8] = {{54.f, 60.f}, {64.f, 52.f}, {80.f, 49.f}, {94.f, 53.f}, {100.f, 62.f},
+		                         {94.f, 66.f}, {76.f, 63.f}, {58.f, 66.f}};
+		const FPoint TipL[3] = {{53.f, 73.f}, {54.f, 60.f}, {58.f, 66.f}};
+		const FPoint TipR[3] = {{100.f, 62.f}, {99.f, 75.f}, {94.f, 66.f}};
+		const FPoint SideL[4] = {{53.f, 66.f}, {59.f, 66.f}, {57.f, 85.f}, {53.f, 80.f}};
+		const FPoint SideR[4] = {{93.f, 66.f}, {99.f, 66.f}, {99.f, 80.f}, {95.f, 85.f}};
+		const FPoint Quiff[6] = {{58.f, 58.f}, {70.f, 45.f}, {93.f, 37.f}, {88.f, 47.f}, {98.f, 55.f}, {76.f, 53.f}};
+		const FRgba Fade = LerpColour(Bust::Hair, Bust::Skin, 0.4f);
+		Poly(SideL, 4, Fade);
+		Poly(SideR, 4, Fade);
+		Poly(Crown, 8, Bust::Hair);
+		Poly(TipL, 3, Bust::Hair);
+		Poly(TipR, 3, Bust::Hair);
+		Poly(Quiff, 6, Bust::Hair);
+
+		const FPoint BrowL[4] = {{58.f, 75.f}, {72.f, 78.f}, {72.f, 82.f}, {58.f, 80.f}};
+		const FPoint BrowR[4] = {{80.f, 78.f}, {94.f, 75.f}, {94.f, 80.f}, {80.f, 82.f}};
+		const FPoint EyeL[4] = {{61.f, 84.f}, {70.f, 85.f}, {69.f, 88.f}, {62.f, 88.f}};
+		const FPoint EyeR[4] = {{82.f, 85.f}, {91.f, 84.f}, {90.f, 88.f}, {83.f, 88.f}};
+		const FPoint Nose[3] = {{76.f, 86.f}, {81.f, 99.f}, {72.f, 99.f}};
+		const FPoint Mouth[4] = {{68.f, 105.f}, {84.f, 103.f}, {82.f, 106.5f}, {70.f, 107.f}};
+		Poly(BrowL, 4, Bust::Hair);
+		Poly(BrowR, 4, Bust::Hair);
+		Poly(EyeL, 4, Colour::Ink);
+		Poly(EyeR, 4, Colour::Ink);
+		Poly(Nose, 3, Bust::Shade);
+		Poly(Mouth, 4, Bust::Lip);
+	}
+
+	/** His panel, the comic's: the portrait in a black burst with the hawk on
+	    its corner, his name on a dotted strip, his health the long slanted
+	    bar, then stamina, and rage and MP on one line. */
+	inline void ComicStatus(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S)
+	{
+		const EHudGroup G = EHudGroup::Player;
+		const FPoint O = {L.Player.X, L.Player.Y};
+		const float T = P.Px(TitleText), Stroke = P.Px(TextStroke);
+		const bool bDanger = S.Health <= DangerBelow;
+		const float Beat = bDanger ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f;
+		const FRgba Edge = bDanger ? WithAlpha(Colour::Danger, Beat) : Colour::Ice;
+
+		// the burst behind the portrait and the jagged plate behind the bars
+		FPoint Ring[18];
+		const int N = Burst({80.f, 80.f}, 72.f, 72.f, 0.70f, Comic::SpikeReach, 9, -1.9f, Ring);
+		Shape(Out, P, O, Ring, N, Edge, G, EHudPart::Edge, 5.f);
+		Shape(Out, P, O, Ring, N, Colour::Ink, G, EHudPart::Panel);
+		const FPoint Blade[10] = {{132.f, 54.f}, {514.f, 42.f}, {502.f, 88.f}, {514.f, 96.f}, {492.f, 114.f},
+		                          {508.f, 150.f}, {394.f, 147.f}, {334.f, 156.f}, {150.f, 153.f}, {138.f, 108.f}};
+		Shape(Out, P, O, Blade, 10, Edge, G, EHudPart::Edge, 3.f);
+		Shape(Out, P, O, Blade, 10, Colour::Ink, G, EHudPart::Panel);
+		ComicPortrait(Out, P, O);
+
+		// the hawk, on the burst's corner
+		const FPoint Gem[4] = {{28.f, 8.f}, {48.f, 28.f}, {28.f, 48.f}, {8.f, 28.f}};
+		Shape(Out, P, O, Gem, 4, Edge, G, EHudPart::Art, 2.5f);
+		Shape(Out, P, O, Gem, 4, Colour::Ink, G, EHudPart::Art);
+		const FPoint WingL[3] = {{12.f, 20.f}, {26.f, 26.f}, {23.f, 34.f}};
+		const FPoint WingR[3] = {{44.f, 20.f}, {33.f, 34.f}, {30.f, 26.f}};
+		const FPoint Body[3] = {{24.f, 24.f}, {32.f, 24.f}, {28.f, 44.f}};
+		const FPoint Beak[3] = {{25.f, 24.f}, {28.f, 16.f}, {31.f, 24.f}};
+		Shape(Out, P, O, WingL, 3, Colour::Gold, G, EHudPart::Art);
+		Shape(Out, P, O, WingR, 3, Colour::Gold, G, EHudPart::Art);
+		Shape(Out, P, O, Body, 3, Colour::Gold, G, EHudPart::Art);
+		Shape(Out, P, O, Beak, 3, Colour::Gold, G, EHudPart::Art);
+
+		// his name in black on a cream strip, dots thickening to its tail
+		const FPoint Strip[8] = {{150.f, 18.f}, {318.f, 8.f}, {336.f, 20.f}, {322.f, 27.f}, {342.f, 34.f},
+		                         {320.f, 47.f}, {148.f, 52.f}, {158.f, 35.f}};
+		FPoint Drop[8];
+		for (int i = 0; i < 8; ++i) Drop[i] = {Strip[i].X + 4.f, Strip[i].Y + 5.f};
+		Shape(Out, P, O, Drop, 8, Colour::Ink, G, EHudPart::Panel);
+		Shape(Out, P, O, Strip, 8, Colour::Ice, G, EHudPart::Panel);
+		for (int c = 0; c < 3; ++c)
+		{
+			for (int r = 0; r < 3; ++r)
+			{
+				const float R = 1.5f + 0.9f * static_cast<float>(c);
+				const float X = 292.f + 11.f * static_cast<float>(c) + 4.f * static_cast<float>(r % 2);
+				const float Y = 20.f + 9.5f * static_cast<float>(r);
+				const FPoint Dot[4] = {{X, Y - R}, {X + R, Y}, {X, Y + R}, {X - R, Y}};
+				Shape(Out, P, O, Dot, 4, Colour::Ink, G, EHudPart::Art);
+			}
+		}
+		Out.Text(EHudText::Name, 0, L.Name, T, Colour::Ink, 0.f, false, G);
+		if (S.Kits > 0)
+		{
+			const FPoint Tag[4] = {{360.f, 12.f}, {436.f, 12.f}, {428.f, 46.f}, {352.f, 46.f}};
+			Shape(Out, P, O, Tag, 4, Edge, G, EHudPart::Edge, 2.f);
+			Shape(Out, P, O, Tag, 4, Colour::Ink, G, EHudPart::Panel);
+			DrawKits(Out, P, L.Kits, S.Kits);
+		}
+
+		// health: lime, a red chunk where it was; hurt badly, red with a cream one
+		const FRgba Gone = bDanger ? LerpColour(Colour::Trough, Colour::Blood, DangerTrough) : Colour::Trough;
+		SlantBar(Out, P, O, Comic::Health, S.Health, S.Ghost, bDanger ? Colour::Health : Colour::Lime,
+		         bDanger ? WithAlpha(Colour::Ice, 0.9f) : Colour::Blood, Gone, G);
+		// stamina: a press refused for want of it swells the line and turns it red
+		const float Denied = 1.f - FMath::Clamp((S.SinceDenied - DeniedHold) / (DeniedSeconds - DeniedHold), 0.f, 1.f);
+		const float Swell = DeniedSwell * Denied;
+		FSlant Line = Comic::Stamina;
+		Line.TL.Y -= Swell;
+		Line.TR.Y -= Swell;
+		Line.BL.Y += Swell;
+		SlantGauge(Out, P, O, Line, S.Stamina, Colour::Cyan, LerpColour(Colour::Ink, Colour::Danger, Denied),
+		           LerpColour(Colour::Trough, Colour::Danger, Denied), G);
+		// rage: five slanted blocks; full, one gold block that says READY
+		if (!S.bRageReady)
+		{
+			for (int i = 0; i < RageBlocks; ++i)
+			{
+				SlantGauge(Out, P, O, ComicRage(i), RageBlock(S.Rage, i), Colour::Gold, Colour::Ink, Colour::Trough, G);
+			}
+		}
+		else
+		{
+			FPoint Q[4];
+			Comic::Ready.Cut(0.f, 1.f, 0.f, 1.f, Q);
+			Shape(Out, P, O, Q, 4, Colour::Ink, G, EHudPart::Keyline, 2.5f);
+			const FRgba C = LerpColour(Colour::Gold, Colour::Panel, 0.2f * Pulse(S.Clock, RagePulseHz));
+			Shape(Out, P, O, Q, 4, WithAlpha(C, bDanger ? ReadyDim : 1.f), G, EHudPart::Fill);
+			const FPoint Mid = OnPage(P, O, Comic::Ready.At(0.5f, 0.5f));
+			Out.Text(EHudText::Ready, 0, {Mid.X, Mid.Y - 0.5f * T}, T, Colour::Ink, 0.f, true, G);
+		}
+		// MP, a slanted pip for each burning punch
+		if (S.bHawk)
+		{
+			const int Most = Punches(1.f, S.ManaPunch), Has = Punches(S.Mana, S.ManaPunch);
+			const FPoint Word = OnPage(P, O, {Comic::ManaX, Comic::RowY + 0.5f * (Comic::RowH - TitleText)});
+			Out.Text(EHudText::Mana, 0, Word, T, Colour::Ice, Stroke, false, G);
+			for (int i = 0; i < Most; ++i)
+			{
+				const float A = i < Has ? 1.f : 0.4f;
+				SlantGauge(Out, P, O, ComicPip(Most, i), S.Mana / S.ManaPunch - static_cast<float>(i),
+				           WithAlpha(Colour::Shadow, A), Colour::Ink, Colour::Trough, G);
+			}
+		}
+	}
+
+	/** COMBO, the comic's: the count in gold on a black burst, COMBO in black
+	    on a slanted cream strip over it. */
+	inline void ComicCombo(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S)
+	{
+		const EHudGroup G = EHudGroup::Combo;
+		const FPoint O = {L.Combo.X, L.Combo.Y};
+		const float Punch = ComboPunch(S.SinceCombo), Stroke = P.Px(TextStroke);
+		const int Count = S.Combo < 999 ? S.Combo : 999;
+		const float H = P.Px(ComboText) * ComboRest * Punch * (Count > 99 ? ComboThree : 1.f);
+		// one jagged black plate, its spikes the comic's burst; the count stands
+		// well inside every notch
+		const FPoint Jag[16] = {{2.f, 34.f}, {44.f, 38.f}, {88.f, 30.f}, {130.f, 36.f}, {174.f, 28.f}, {164.f, 76.f},
+		                        {176.f, 98.f}, {164.f, 114.f}, {176.f, 170.f}, {128.f, 153.f}, {96.f, 176.f},
+		                        {68.f, 153.f}, {6.f, 174.f}, {12.f, 126.f}, {-8.f, 104.f}, {10.f, 80.f}};
+		Shape(Out, P, O, Jag, 16, Colour::Ice, G, EHudPart::Edge, 4.f);
+		Shape(Out, P, O, Jag, 16, Colour::Ink, G, EHudPart::Panel);
+		const FPoint Strip[4] = {{18.f, 2.f}, {166.f, -4.f}, {156.f, 36.f}, {8.f, 42.f}};
+		const FPoint Drop[4] = {{22.f, 7.f}, {170.f, 1.f}, {160.f, 41.f}, {12.f, 47.f}};
+		Shape(Out, P, O, Drop, 4, Colour::Ink, G, EHudPart::Panel);
+		Shape(Out, P, O, Strip, 4, Colour::Ice, G, EHudPart::Panel);
+		Out.Text(EHudText::Title, static_cast<int>(ETitle::Combo), L.ComboTitle, P.Px(TitleText), Colour::Ink, 0.f, true, G);
+		Out.Text(EHudText::Count, Count, {L.Count.X, L.Count.Y - 0.5f * H}, H, Colour::Gold, Stroke, true, G);
+	}
+
+	/** A boss, the comic's: a black slanted plate, WARNING in red, his name in
+	    black on a cream strip, his health a long slanted bar; it all wipes
+	    open when he is first seen. */
+	inline void ComicWarning(FDrawList& Out, const FPage& P, const FLayout& L, const FHudState& S)
+	{
+		const EHudGroup G = EHudGroup::Boss;
+		const FPoint O = {L.Boss.X, L.Boss.Y};
+		const float T = FMath::Clamp(S.BossSince / BannerRevealSeconds, 0.f, 1.f);
+		const float Shown = BossW * (1.f - (1.f - T) * (1.f - T) * (1.f - T));
+		const float Beat = S.bBossEnraged ? 0.55f + 0.45f * Pulse(S.Clock, DangerPulseHz) : 1.f;
+		const FRgba Edge = S.bBossEnraged ? WithAlpha(Colour::Danger, Beat) : Colour::Ice;
+		const FPoint Plate[4] = {{18.f, -1.f}, {1080.f, -1.f}, {1062.f, 49.f}, {0.f, 49.f}};
+		Shape(Out, P, O, Plate, 4, Edge, G, EHudPart::Edge, 3.f, Shown);
+		Shape(Out, P, O, Plate, 4, Colour::Ink, G, EHudPart::Panel, 0.f, Shown);
+		const FPoint Slash[4] = {{180.f, 4.f}, {189.f, 4.f}, {177.f, 44.f}, {168.f, 44.f}};
+		Shape(Out, P, O, Slash, 4, Colour::Danger, G, EHudPart::Art, 0.f, Shown);
+		const FPoint Strip[4] = {{196.f, 3.f}, {466.f, 3.f}, {456.f, 45.f}, {186.f, 45.f}};
+		Shape(Out, P, O, Strip, 4, Colour::Ice, G, EHudPart::Panel, 0.f, Shown);
+		if (S.BossSince >= BannerCutInSeconds)
+		{
+			Out.Text(EHudText::Title, static_cast<int>(ETitle::Warning), L.BossTitle, P.Px(TitleText), Colour::Danger,
+			         P.Px(TextStroke), false, G);
+			Out.Text(EHudText::BossName, 0, L.BossName, P.Px(BossNameText), Colour::Ink, 0.f, false, G);
+		}
+		SlantBar(Out, P, O, Comic::BossBar, S.BossHealth, S.BossGhost, Colour::Health, WithAlpha(Colour::Ice, 0.9f),
+		         Colour::Trough, G, Shown);
+	}
+
 	/** The whole HUD for one frame: warning rings and street bars under
 	    everything, then Saud's STATUS window, the COMBO window, a boss's
 	    WARNING. Pure: the same state and page give the same list. */
 	inline void Build(const FPage& P, const FHudState& S, FDrawList& Out)
 	{
 		Out.Reset();
-		const FLayout L = Lay(P);
+		const FLayout L = S.bComic ? LayComic(P) : Lay(P);
 		const float Key = FMath::Max(1.f, P.Px(EdgePx));   // whole pixels at 1080, so a frame is as thick on its right as on its left
 
 		const int NumWarn = S.NumWarn < MaxWarnRings ? S.NumWarn : MaxWarnRings;
@@ -1790,20 +2280,23 @@ namespace SaudHud
 		{
 			const FStreetBar& B = S.Street[i];
 			const FRect R = {B.X - 0.5f * L.EnemyBarW, B.Y, L.EnemyBarW, L.EnemyBarH};
-			SysBar(Out, R, B.Fill, B.Ghost, Colour::Health, WithAlpha(Colour::System, 0.9f),
+			SysBar(Out, R, B.Fill, B.Ghost, Colour::Health, WithAlpha(S.bComic ? Colour::Ink : Colour::System, 0.9f),
 			       FMath::Max(1.f, P.Px(EnemyInk)), R.W, EHudGroup::Street);
 		}
 		if (S.bPlayer)
 		{
-			DrawStatus(Out, P, L, S, Key);
+			if (S.bComic) ComicStatus(Out, P, L, S);
+			else DrawStatus(Out, P, L, S, Key);
 		}
 		if (S.Combo >= 2)
 		{
-			DrawCombo(Out, P, L, S);
+			if (S.bComic) ComicCombo(Out, P, L, S);
+			else DrawCombo(Out, P, L, S);
 		}
 		if (S.bBoss)
 		{
-			DrawWarning(Out, P, L, S, Key);
+			if (S.bComic) ComicWarning(Out, P, L, S);
+			else DrawWarning(Out, P, L, S, Key);
 		}
 	}
 

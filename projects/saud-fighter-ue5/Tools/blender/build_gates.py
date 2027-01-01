@@ -789,8 +789,7 @@ def preview(out=None, samples=24, height=400):
         lin = np.where(d <= 0.04045, d / 12.92, ((d + 0.055) / 1.055) ** 2.4)
         y = lin @ np.array(AP.AL.LUMA)
         Ls = np.where(y > 216 / 24389, 116 * np.cbrt(y) - 16, y * 24389 / 27)
-        ink = (m["ink"] > 0.5) | (m["hatch"] > 0.5) | (m["screentone"] > 0.5)
-        p_holes = float(((Ls < BMS.HOLE_L) & ~ink)[portal].mean()) if portal.any() else 1.0
+        p_holes = float(((Ls < BMS.HOLE_L) & ~BMS.drawn_dark(m))[portal].mean()) if portal.any() else 1.0
         report.append(dict(name=name, key=m["key"], holes=holes, portal_holes=p_holes, portal_share=float(portal.mean()),
                            portal_L=float(np.median(Ls[portal])) if portal.any() else 0.0))
         rows.append((G, pic))

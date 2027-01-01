@@ -329,7 +329,7 @@ def _world_rig():
     """build_world.WORLD_RIG's literal values, read with ast (build_world
     imports this file, so this cannot import it): the world's moon, whose
     ground illuminance every UE candela here is sized against. The value it
-    takes from the look (fog = LOOK["HAZE"]) is resolved against LOOK."""
+    takes from the look (fog = LOOK["LEVEL_AIR"]) is resolved against LOOK."""
     import ast
     tree = ast.parse(open(os.path.join(LEVELS, "build_world.py"), encoding="utf-8").read())
     for node in tree.body:

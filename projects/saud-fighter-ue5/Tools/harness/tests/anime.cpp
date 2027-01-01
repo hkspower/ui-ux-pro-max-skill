@@ -531,9 +531,17 @@ static FRgba TroughOf(const FRect& Bar)
 /** The worst case the HUD can be in: everything up, low health (danger),
     full rage pulsing, HAWK FIST carried at the top level's MP, a long count
     at its punch, an enraged boss. */
-static FHudState Worst(int Combo = 99, float Clock = 0.f)
+/** A state drawn with the System's windows: these rules are theirs, and the
+    comic's HUD (bComicStyle) has its own below (ComicHud()). */
+static FHudState SystemHud()
 {
     FHudState S;
+    S.bComic = false;
+    return S;
+}
+static FHudState Worst(int Combo = 99, float Clock = 0.f)
+{
+    FHudState S = SystemHud();
     S.Health = 0.25f; S.Ghost = 0.5f; S.Stamina = 0.6f; S.Rage = 1.f; S.bRageReady = true;
     S.Kits = 3; S.bHawk = true; S.Mana = 0.5f; S.ManaPunch = 14.f / 116.f;
     S.Combo = Combo; S.SinceCombo = 0.f;
@@ -944,7 +952,7 @@ static void Hud()
             const FLayout L = Lay(P);
             for (int K = 0; K <= 3; ++K)
             {
-                FHudState S; S.Kits = K;
+                FHudState S = SystemHud(); S.Kits = K;
                 Build(P, S, List);
                 int Tris = 0, Texts = 0;
                 float CrossRight = 0.f;
@@ -984,7 +992,7 @@ static void Hud()
         FBox Box;
         FRgba Col;
         auto LineAt = [&](float Since) {
-            FHudState S;
+            FHudState S = SystemHud();
             S.Stamina = 0.05f;
             S.SinceDenied = Since;
             Build(P, S, List);
@@ -1023,7 +1031,7 @@ static void Hud()
     // in danger's colour, pulsing; under the HUD's own windows
     {
         const FPage P = FPage::For(1920, 1080);
-        FHudState S;
+        FHudState S = SystemHud();
         S.Clock = 0.f;
         Build(P, S, List);
         const bool bNone = CountPart(EHudPart::Warn) == 0;
@@ -1082,7 +1090,7 @@ static void Hud()
             for (float Mp = 0.f; Mp <= Max; Mp += 1.f)
                 for (bool bHawk : {false, true})
                 {
-                    FHudState S;
+                    FHudState S = SystemHud();
                     S.bHawk = bHawk; S.Mana = Mp / Max; S.ManaPunch = SaudFire::ManaCost / Max;
                     Build(P, S, List);
                     int Whole = 0, Places = 0;
@@ -1109,7 +1117,7 @@ static void Hud()
         {
             // two punches and a half: the third pip is filled half across, dim
             const float Max = SaudFire::MaxMana + static_cast<float>(SaudMenu::Stats::LevelMana(SaudMenu::Ladder::MaxLevel));
-            FHudState S;
+            FHudState S = SystemHud();
             S.bHawk = true; S.ManaPunch = SaudFire::ManaCost / Max; S.Mana = 2.5f * S.ManaPunch;
             Build(P, S, List);
             float X0 = 1e9f, X1 = -1e9f;
@@ -1373,9 +1381,477 @@ static bool SameRgb(const FRgba& A, const FRgba& B)
     return Near(A.R, B.R, 1e-5f) && Near(A.G, B.G, 1e-5f) && Near(A.B, B.B, 1e-5f);
 }
 
+// ------------------------------------------------------------ the comic's HUD
+// bComicStyle (asked 2027-01-01, "same this"): the HUD as a cel-shaded comic
+// draws it. The rules above are the System's windows'; these are the comic's.
+static FHudState ComicWorst(int Combo = 99, float Clock = 0.f)
+{
+    FHudState S = Worst(Combo, Clock);
+    S.bComic = true;
+    return S;
+}
+static FPoint Mid(const FHudTri& T)
+{
+    return {(T.V[0].P.X + T.V[1].P.X + T.V[2].P.X) / 3.f, (T.V[0].P.Y + T.V[1].P.Y + T.V[2].P.Y) / 3.f};
+}
+/** Which of STATUS's four bars a triangle is of -- 0 health, 1 stamina, 2
+    rage, 3 MP -- or none: its fill, its trough or its cream frame. A frame's
+    black is the plate's own and is left out. */
+static int ComicBarOf(const FPage& P, const FLayout& L, const FHudTri& T)
+{
+    if (T.Group != EHudGroup::Player) return -1;
+    if (T.Part != EHudPart::Fill && T.Part != EHudPart::Trough && T.Part != EHudPart::Keyline) return -1;
+    if (T.Part == EHudPart::Keyline && SameRgbLoose(T.V[0].C, Colour::Ink)) return -1;
+    const FPoint C = Mid(T);
+    if (C.Y < L.Stamina.Y) return 0;
+    if (C.Y < L.Rage[0].Y) return 1;
+    return C.X < L.Pips.X - P.Px(20.f) ? 2 : 3;
+}
+static float SegGap(const FPoint& P, const FPoint& A, const FPoint& B)
+{
+    const float X = B.X - A.X, Y = B.Y - A.Y;
+    const float T = std::fmin(1.f, std::fmax(0.f, ((P.X - A.X) * X + (P.Y - A.Y) * Y) / std::fmax(X * X + Y * Y, 1e-9f)));
+    return std::hypot(P.X - A.X - T * X, P.Y - A.Y - T * Y);
+}
+/** The gap between two triangles; 0 when a corner of one is in the other. */
+static float TriGap(const FHudTri& A, const FHudTri& B)
+{
+    float D = 1e9f;
+    for (int i = 0; i < 3; ++i)
+    {
+        const FPoint& Pa = A.V[i].P;
+        const FPoint& Pb = B.V[i].P;
+        if (Cross(B.V[0].P, B.V[1].P, Pa) >= 0.f && Cross(B.V[1].P, B.V[2].P, Pa) >= 0.f && Cross(B.V[2].P, B.V[0].P, Pa) >= 0.f) return 0.f;
+        if (Cross(A.V[0].P, A.V[1].P, Pb) >= 0.f && Cross(A.V[1].P, A.V[2].P, Pb) >= 0.f && Cross(A.V[2].P, A.V[0].P, Pb) >= 0.f) return 0.f;
+        for (int j = 0; j < 3; ++j)
+        {
+            D = std::fmin(D, SegGap(Pa, B.V[j].P, B.V[(j + 1) % 3].P));
+            D = std::fmin(D, SegGap(Pb, A.V[j].P, A.V[(j + 1) % 3].P));
+        }
+    }
+    return D;
+}
+/** The least gap between any two bars' triangles, of the bars of Only (a bit
+    a bar). */
+static float BarGap(const FPage& P, const FLayout& L, int Only)
+{
+    float Least = 1e9f;
+    for (int t = 0; t < List.NumTris; ++t)
+    {
+        const int A = ComicBarOf(P, L, List.Tris[t]);
+        if (A < 0) continue;
+        for (int u = 0; u < t; ++u)
+        {
+            const int B = ComicBarOf(P, L, List.Tris[u]);
+            if (B >= 0 && B != A && ((1 << A | 1 << B) & Only) == (1 << A | 1 << B)) Least = std::fmin(Least, TriGap(List.Tris[t], List.Tris[u]));
+        }
+    }
+    return Least;
+}
+
+static void ComicHud()
+{
+    std::printf("comic HUD  (what Build draws with bComic)\n");
+    Check(FHudState().bComic == SaudAnime::bComicStyle, "the game's HUD is the comic's when bComicStyle is on");
+
+    // the same ground rules as the System's, every shape of screen
+    bool NoNaN = true, AllIn = true, TextIn = true, Apart = true, Clear = true, Legible = true, Wound = true, Lettered = true;
+    bool Within = true;
+    for (const auto& Sh : Shapes)
+    {
+        const FPage P = FPage::For(Sh[0], Sh[1]);
+        Build(P, Worst(99, 0.5f), List);
+        const FBox Was = GroupBox(EHudGroup::Boss);
+        for (int Combo = 2; Combo <= 99; ++Combo)
+        {
+            FHudState S = ComicWorst(Combo, 0.05f * static_cast<float>(Combo % 28));
+            S.bRageReady = Combo % 2 == 1;
+            S.Health = Combo % 3 == 0 ? 0.9f : 0.25f;
+            S.BossSince = Combo % 5 == 0 ? 0.25f : 1.f;
+            S.Kits = Combo % 4;
+            Build(P, S, List);
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const FHudTri& T = List.Tris[t];
+                for (const FHudVert& V : T.V)
+                {
+                    if (!(V.P.X == V.P.X) || !(V.P.Y == V.P.Y)) NoNaN = false;
+                    if (T.Group != EHudGroup::Street && !InSafe(P, V.P.X, V.P.Y)) AllIn = false;
+                }
+                if (!(Cross(T.V[0].P, T.V[1].P, T.V[2].P) > 1e-3f)) Wound = false;
+            }
+            for (int t = 0; t < List.NumTexts; ++t)
+            {
+                const FHudText& X = List.Texts[t];
+                const FRect W = WordBox(X);
+                const FBox B = GroupBox(X.Group);
+                TextIn = TextIn && InSafe(P, W.X, W.Y) && InSafe(P, W.X + W.W, W.Y + W.H)
+                         && W.X >= B.X0 && W.X + W.W <= B.X1 && W.Y >= B.Y0 && W.Y + W.H <= B.Y1 + 0.5f;
+                Legible = Legible && X.Height >= MinTextShare * P.ScreenH - 0.01f;
+                // with an edge, as the System's words are; without one, black
+                // print on a cream strip or a gold block
+                Lettered = Lettered && (X.Stroke > 0.f ? X.Stroke >= 2.f * P.ScreenH / 720.f - 0.01f && Contrast(X.Colour, Colour::Panel) >= 4.5f
+                                                       : SameRgbLoose(X.Colour, Colour::Ink));
+            }
+            const FBox Pl = GroupBox(EHudGroup::Player), Co = GroupBox(EHudGroup::Combo), Bo = GroupBox(EHudGroup::Boss);
+            Apart = Apart && Pl.Any && Co.Any && Bo.Any && !Overlap(Pl, Co) && !Overlap(Pl, Bo) && !Overlap(Co, Bo);
+            // the boss's plate stays inside where the System's window stood, and
+            // so over neither man (that window's own rule, above)
+            Within = Within && Bo.X0 >= Was.X0 - 0.5f && Bo.X1 <= Was.X1 + 0.5f && Bo.Y0 >= Was.Y0 - 0.5f && Bo.Y1 <= Was.Y1 + 0.5f;
+            FBox Fight;
+            Fight.X0 = 0.30f * P.ScreenW; Fight.X1 = 0.70f * P.ScreenW;
+            Fight.Y0 = 0.20f * P.ScreenH; Fight.Y1 = 0.80f * P.ScreenH; Fight.Any = true;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                if (List.Tris[t].Group == EHudGroup::Street) continue;
+                FBox T;
+                for (const FHudVert& V : List.Tris[t].V) Add(T, V.P);
+                if (Overlap(T, Fight)) Clear = false;
+            }
+        }
+        FHudState Rest = ComicWorst(99);
+        Rest.SinceCombo = 10.f;
+        Build(P, Rest, List);
+        for (int t = 0; t < List.NumTexts; ++t) Legible = Legible && List.Texts[t].Height >= MinTextShare * P.ScreenH - 0.01f;
+    }
+    Check(NoNaN && Wound, "comic: every triangle is a number, wound one way, none degenerate");
+    Check(AllIn && TextIn, "comic: every vertex and word is title-safe, and every word on its own plate");
+    Check(Apart && Clear, "comic: the three corners keep apart, and nothing is drawn in the fight");
+    Check(Within, "comic: the boss's plate stands inside where the System's window stood");
+    Check(Legible && Lettered, "comic: no word under 1/36 of the screen; each edged, or black print on cream or gold");
+
+    // every word against what is really behind it, over white and black
+    {
+        float Least = 1e9f;
+        bool Room = true;
+        for (const auto& Sh : Shapes)
+            for (int k = 0; k < 4; ++k)
+            {
+                const FPage P = FPage::For(Sh[0], Sh[1]);
+                FHudState S = ComicWorst(99, 0.5f);
+                S.bRageReady = k % 2 == 1;
+                S.Health = k >= 2 ? 0.25f : 0.9f;
+                if (k == 3) S.Combo = 999;   // three digits, on the same plate
+                Build(P, S, List);
+                for (int t = 0; t < List.NumTexts; ++t)
+                {
+                    const FRect B = WordBox(List.Texts[t]);
+                    FRect Caps = B;
+                    if (List.Texts[t].Stroke == 0.f) { Caps.Y += 0.15f * B.H; Caps.H = 0.70f * B.H; }
+                    const float C = Behind::Least(List, List.Texts[t].Colour, Caps, std::fmax(1.f, P.Px(1.f)));
+                    if (C < 4.5f) std::printf("  comic word \"%s\" %.2f:1 at %gx%g\n", WordOf(List.Texts[t]), C, Sh[0], Sh[1]);
+                    Least = std::fmin(Least, C);
+                    for (int u = 0; u < t; ++u) Room = Room && !Overlap(BoxOf(B), BoxOf(WordBox(List.Texts[u])));
+                }
+            }
+        std::printf("  comic: every word against what is behind it: %.2f:1 at the least\n", Least);
+        Check(Least >= 4.5f && Room, "comic: every word is 4.5:1 against what is really behind it, and no two share a place");
+    }
+
+    // how much of the screen, and the room in the draw list
+    {
+        const FPage P = FPage::For(1920, 1080);
+        Build(P, ComicWorst(99, 0.5f), List);
+        float Back = 0.f, All = 0.f;
+        Coverage(P, 3, Back, All);
+        std::printf("  comic coverage at 1080p: %.1f %% the plates, %.1f %% everything\n", 100.f * Back, 100.f * All);
+        Check(Back <= 0.08f, "comic: the plates take at most 8 % of the screen");
+        FHudState S = ComicWorst(99, 0.5f);
+        S.bRageReady = false;
+        S.NumStreet = MaxStreetBars;
+        for (int i = 0; i < MaxStreetBars; ++i) S.Street[i] = {400.f + 250.f * static_cast<float>(i), 900.f, 0.4f, 0.8f};
+        S.NumWarn = MaxWarnRings;
+        for (int i = 0; i < MaxWarnRings; ++i) S.Warn[i] = {400.f + 700.f * static_cast<float>(i), 1200.f, 200.f};
+        Build(FPage::For(3840, 2160), S, List);
+        std::printf("  comic worst case: %d triangles of %d\n", List.NumTris, MaxTris);
+        Check(!List.bOverflow && List.NumTris * 4 <= MaxTris * 3, "comic: the worst case fits the draw list with room to spare");
+    }
+
+    // health is found first; the bars are parted; each is cut in eight
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = LayComic(P);
+        bool First = true, Parted = true;
+        for (int k = 0; k < 4; ++k)
+        {
+            const bool bReady = k % 2 == 1, bSliver = k >= 2;
+            FHudState S = ComicWorst(0, 0.75f / RagePulseHz);
+            S.Health = S.Ghost = bSliver ? 0.02f : 1.f;
+            S.Stamina = S.Rage = S.Mana = S.BossHealth = 1.f;
+            S.bRageReady = bReady;
+            Build(P, S, List);
+            float Size[4] = {};
+            FBox Bars[4];
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const int b = ComicBarOf(P, L, List.Tris[t]);
+                if (b < 0) continue;
+                const FHudTri& T = List.Tris[t];
+                if (T.Part == EHudPart::Fill) Size[b] += 0.5f * Cross(T.V[0].P, T.V[1].P, T.V[2].P);
+                for (const FHudVert& V : T.V) Add(Bars[b], V.P);
+            }
+            float Pull[4] = {};
+            for (int b = 0; b < 4; ++b)
+                Pull[b] = 0.001f * Behind::Pull(List, {Bars[b].X0, Bars[b].Y0, Bars[b].X1 - Bars[b].X0, Bars[b].Y1 - Bars[b].Y0});
+            for (int b = 1; b < 4; ++b) First = First && Size[b] > 0.f && (bSliver || Size[0] >= 3.f * Size[b]) && Pull[0] >= 1.15f * Pull[b];
+            Parted = Parted && BarGap(P, L, 15) >= P.Px(4.f) - 0.01f;
+            std::printf("  comic, what pulls the eye, his health %s%s: health %.0f, stamina %.0f, rage %.0f, MP %.0f (gap %.1f)\n",
+                        bSliver ? "a sliver" : "full", bReady ? ", the finisher ready" : "", Pull[0], Pull[1], Pull[2], Pull[3], BarGap(P, L, 15));
+        }
+        Check(First, "comic: his health is three times any other bar, and pulls the eye the most, full or a sliver");
+        Check(Parted, "comic: there is dark between any two bars of STATUS, 4 page px or more");
+        FHudState S = ComicWorst(0, 0.f);
+        Build(P, S, List);
+        int Player = 0, Boss = 0;
+        for (int t = 0; t < List.NumTris; ++t)
+            if (List.Tris[t].Part == EHudPart::Cell)
+            {
+                Player += List.Tris[t].Group == EHudGroup::Player;
+                Boss += List.Tris[t].Group == EHudGroup::Boss;
+            }
+        Check(Player == 2 * (Comic::Segments - 1) && Boss == Player && Comic::Segments == 8, "comic: each health bar is cut in eight");
+    }
+
+    // every bar against its trough, the trail against the health
+    {
+        const float Lime = Contrast(Colour::Lime, Colour::Trough), Cyan = Contrast(Colour::Cyan, Colour::Trough);
+        const float Gold = Contrast(Colour::Gold, Colour::Trough), Pink = Contrast(Colour::Shadow, Colour::Trough);
+        const float Gone = Contrast(Colour::Lime, Colour::Blood), Danger = Contrast(Colour::Health, Colour::Ice);
+        const float Red = Contrast(Colour::Health, LerpColour(Colour::Trough, Colour::Blood, DangerTrough));
+        std::printf("  comic contrast: health %.2f (%.2f in danger), stamina %.2f, rage %.2f, MP %.2f against the trough; the trail %.2f (%.2f in danger)\n",
+                    Lime, Red, Cyan, Gold, Pink, Gone, Danger);
+        Check(Lime >= 3.f && Red >= 3.f && Cyan >= 3.f && Gold >= 3.f && Pink >= 3.f && Gone >= 3.f && Danger >= 3.f,
+              "comic: every bar is 3:1 against its trough, and the trail against the health");
+    }
+
+    // danger: lime and a cream line above 30 %; at and under it, the fill is
+    // red, the gone is reddened, and the line round his panel turns danger's
+    // and pulses
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = LayComic(P);
+        bool Calm = true, Warns = true;
+        float Lo = 1e9f, Hi = 0.f;
+        for (int k = 0; k < 40; ++k)
+        {
+            for (bool bLow : {false, true})
+            {
+                FHudState S = ComicWorst(0, 0.05f * static_cast<float>(k));
+                S.bBoss = false;
+                S.Health = bLow ? 0.30f : 0.31f;
+                Build(P, S, List);
+                const FRgba Want = bLow ? Colour::Danger : Colour::Ice;
+                int Edges = 0;
+                for (int t = 0; t < List.NumTris; ++t)
+                {
+                    const FHudTri& T = List.Tris[t];
+                    if (T.Group != EHudGroup::Player) continue;
+                    if (T.Part == EHudPart::Edge)
+                    {
+                        ++Edges;
+                        (bLow ? Warns : Calm) = (bLow ? Warns : Calm) && SameRgbLoose(T.V[0].C, Want);
+                        if (bLow) { Lo = std::fmin(Lo, T.V[0].C.A); Hi = std::fmax(Hi, T.V[0].C.A); }
+                    }
+                    const int b = ComicBarOf(P, L, T);
+                    if (b != 0) continue;
+                    if (T.Part == EHudPart::Fill)
+                        (bLow ? Warns : Calm) = (bLow ? Warns : Calm) && SameRgbLoose(T.V[0].C, bLow ? Colour::Health : Colour::Lime);
+                    if (T.Part == EHudPart::Trough)
+                        (bLow ? Warns : Calm) = (bLow ? Warns : Calm) && (bLow ? T.V[0].C.R > 2.f * Colour::Trough.R : SameRgbLoose(T.V[0].C, Colour::Trough));
+                }
+                (bLow ? Warns : Calm) = (bLow ? Warns : Calm) && Edges > 0;
+            }
+        }
+        Check(Calm && Warns, "comic: at 30 % health or under, his health turns red and his panel is lined in danger; above, lime and cream");
+        Check(Hi - Lo > 0.1f, "comic: ...and the line pulses");
+    }
+
+    // a refused press swells the stamina line in danger's colour, then it is
+    // itself again; full rage is one gold block saying READY where five were;
+    // the kits; his MP; the boss's wipe
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = LayComic(P);
+        auto Line = [&](float Since, FRgba& Col) {
+            FHudState S = ComicWorst(0, 0.f);
+            S.Stamina = 0.05f;
+            S.SinceDenied = Since;
+            Build(P, S, List);
+            FBox B;
+            for (int t = 0; t < List.NumTris; ++t)
+                if (List.Tris[t].Part == EHudPart::Trough && ComicBarOf(P, L, List.Tris[t]) == 1)
+                {
+                    for (const FHudVert& V : List.Tris[t].V) Add(B, V.P);
+                    Col = List.Tris[t].V[0].C;
+                }
+            return B.Y1 - B.Y0;
+        };
+        FRgba C;
+        const float Rest = Line(1000.f, C);
+        bool bQuiet = SameRgbLoose(C, Colour::Trough) && Near(Rest, L.Stamina.H, 0.1f);
+        const float Full = Line(0.f, C);
+        const bool bBurns = SameRgbLoose(C, Colour::Danger) && Full > Rest + 2.f * P.Px(DeniedSwell) - 0.1f;
+        const bool bRoom = BarGap(P, L, 7) >= P.Px(1.f);
+        const bool bSettles = Near(Line(DeniedSeconds, C), Rest, 0.01f) && SameRgbLoose(C, Colour::Trough);
+        if (!(bQuiet && bBurns && bRoom && bSettles))
+            std::printf("  comic denied: quiet %d (%.1f, %.1f) burns %d (%.1f) room %d settles %d\n", bQuiet, Rest, L.Stamina.H, bBurns, Full, bRoom, bSettles);
+        Check(bQuiet && bBurns && bRoom && bSettles, "comic: a refused press swells the stamina line in danger's colour, clear of the bars by it");
+
+        bool Nearly = true, Ready = true;
+        for (bool bLow : {false, true})
+            for (bool bReady : {false, true})
+            {
+                FHudState S = ComicWorst(0, 0.05f);
+                S.Health = bLow ? 0.25f : 0.9f;
+                S.bRageReady = bReady;
+                S.Rage = bReady ? 1.f : 0.999f;
+                Build(P, S, List);
+                int N = 0;
+                float X0 = 1e9f, X1 = -1e9f, Weight = -1.f;
+                bool Amber = true;
+                for (int t = 0; t < List.NumTris; ++t)
+                {
+                    const FHudTri& T = List.Tris[t];
+                    if (T.Part != EHudPart::Fill || ComicBarOf(P, L, T) != 2) continue;
+                    ++N;
+                    for (const FHudVert& V : T.V) { X0 = std::fmin(X0, V.P.X); X1 = std::fmax(X1, V.P.X); }
+                    Amber = Amber && T.V[0].C.R > 2.f * T.V[0].C.G && T.V[0].C.G > T.V[0].C.B;
+                    Weight = T.V[0].C.A;
+                }
+                const FHudText* Word = FindText(EHudText::Ready);
+                if (!bReady) Nearly = Nearly && !Word && N == 2 * RageBlocks && Amber;
+                else
+                    Ready = Ready && Word && Word->Stroke == 0.f && N == 2 && Amber && Near(X0, L.Rage[0].X, P.Px(4.f))
+                            && Near(X1, L.Rage[RageBlocks - 1].X + L.Rage[RageBlocks - 1].W, P.Px(4.f))
+                            && Near(Weight, bLow ? ReadyDim : 1.f, 1e-5f);
+            }
+        Check(Nearly && Ready, "comic: full rage is one gold block saying READY where five were, dimmed in danger");
+
+        bool Kits = true;
+        for (int K = 0; K <= 3; ++K)
+        {
+            FHudState S;
+            S.bComic = true;
+            S.Kits = K;
+            Build(P, S, List);
+            int Tris = 0;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                if (List.Tris[t].Part != EHudPart::Kit) continue;
+                ++Tris;
+                for (const FHudVert& V : List.Tris[t].V)
+                    Kits = Kits && V.P.X > P.Left() + P.Px(352.f) && V.P.X < P.Left() + P.Px(436.f) && V.P.Y > P.Top() && V.P.Y < L.Health.Y;
+            }
+            const FHudText* Word = FindText(EHudText::Kits);
+            Kits = Kits && Tris == (K > 0 ? 6 : 0) && (K > 0 ? Word && Word->Value == K : !Word);
+        }
+        Check(Kits, "comic: carried kits show a cross and their count on their own tag; none, nothing");
+
+        bool Mp = true;
+        for (int Level : {1, SaudMenu::Ladder::MaxLevel})
+        {
+            const float Max = SaudFire::MaxMana + static_cast<float>(SaudMenu::Stats::LevelMana(Level));
+            for (float M = 0.f; M <= Max; M += 1.f)
+                for (bool bHawk : {false, true})
+                {
+                    FHudState S;
+                    S.bComic = true;
+                    S.bHawk = bHawk; S.Mana = M / Max; S.ManaPunch = SaudFire::ManaCost / Max;
+                    Build(P, S, List);
+                    int Whole = 0, Places = 0;
+                    for (int t = 0; t < List.NumTris; ++t)
+                    {
+                        const FHudTri& T = List.Tris[t];
+                        if (ComicBarOf(P, L, T) != 3) continue;
+                        Whole += T.Part == EHudPart::Fill && SameRgbLoose(T.V[0].C, Colour::Shadow) && T.V[0].C.A >= 0.999f;
+                        Places += T.Part == EHudPart::Trough;
+                        for (const FHudVert& V : T.V) Mp = Mp && V.P.X < L.Player.X + L.Player.W && V.P.Y < L.Player.Y + L.Player.H;
+                    }
+                    const FHudText* Word = FindText(EHudText::Mana);
+                    int Can = 0;
+                    while (bHawk && SaudFire::Lit(true, M - static_cast<float>(Can) * SaudFire::ManaCost)) ++Can;
+                    Mp = Mp && (bHawk ? Word && Whole == 2 * Can && Places == 2 * static_cast<int>(Max / SaudFire::ManaCost)
+                                      : !Word && Whole == 0 && Places == 0);
+                }
+        }
+        Check(Mp, "comic: with HAWK FIST, a bright pip for every punch he can still burn, a place for each he can hold; without it, none");
+
+        float Was = -1.f, At10 = 0.f, At40 = 0.f;
+        bool Grows = true, Cut = true, Honest = true;
+        for (int k = 0; k <= 50; ++k)
+        {
+            const float Tb = 0.01f * static_cast<float>(k);
+            FHudState S = ComicWorst(0, 0.f);
+            S.BossSince = Tb;
+            Build(P, S, List);
+            FBox Plate;
+            float Drawn = -1.f;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const FHudTri& T = List.Tris[t];
+                if (T.Group != EHudGroup::Boss) continue;
+                for (const FHudVert& V : T.V)
+                {
+                    if (T.Part == EHudPart::Panel) Add(Plate, V.P);
+                    if (T.Part == EHudPart::Fill) Drawn = std::fmax(Drawn, V.P.X);
+                }
+            }
+            const float Wd = Plate.Any ? Plate.X1 - L.Boss.X : 0.f;
+            Grows = Grows && Wd >= Was - 1e-3f;
+            Was = Wd;
+            if (k == 10) At10 = Wd;
+            if (k == 40) At40 = Wd;
+            const bool bShown = FindText(EHudText::BossName) && FindText(EHudText::Title, EHudGroup::Boss, false);
+            const bool bHidden = !FindText(EHudText::BossName) && !FindText(EHudText::Title, EHudGroup::Boss, false);
+            Cut = Cut && (Tb < 0.20f - 1e-4f ? bHidden : (Tb > 0.20f + 1e-4f ? bShown : true));
+            const float End = L.Boss.X + P.Px(Comic::BossBar.At(S.BossHealth, 0.f).X);
+            const float Want = std::fmin(End, L.Boss.X + Wd);
+            if (Drawn >= 0.f) Honest = Honest && std::fabs(Drawn - Want) <= 0.5f;
+            else Honest = Honest && Want <= L.BossBar.X + P.Px(Comic::BossBar.TL.X - Comic::BossBar.BL.X) + 1.5f;
+        }
+        Check(Grows && At10 < 0.9f * L.Boss.W && At40 >= L.Boss.W - 0.5f, "comic: the boss's plate wipes open over 0.40 s and never closes");
+        Check(Cut && Honest, "comic: his name cuts in at 0.20 s, and his bar is clipped as the plate opens, never squeezed");
+    }
+
+    // each bar in its own slot: Lime health, Cyan stamina, Gold rage, Shadow
+    // MP, Health for the boss
+    {
+        const FPage P = FPage::For(1920, 1080);
+        const FLayout L = LayComic(P);
+        const char* const Keys[5] = {"Lime", "Cyan", "Gold", "Shadow", "Health"};
+        const FRgba Own[5] = {{0.0f, 0.4f, 0.1f, 1.f}, {0.1f, 0.1f, 0.9f, 1.f}, {0.9f, 0.5f, 0.0f, 1.f}, {0.2f, 0.7f, 0.9f, 1.f}, {0.8f, 0.0f, 0.8f, 1.f}};
+        FRgba WasC[5];
+        bool bSlots = true;
+        for (int i = 0; i < 5; ++i) bSlots = bSlots && PaletteSlot(Keys[i]);
+        if (bSlots)
+        {
+            for (int i = 0; i < 5; ++i) { WasC[i] = *PaletteSlot(Keys[i]); *PaletteSlot(Keys[i]) = Own[i]; }
+            FHudState S = ComicWorst(0, 0.f);
+            S.Health = 0.9f;
+            S.bRageReady = false;
+            Build(P, S, List);
+            int Seen[5] = {};
+            bool Right = true;
+            for (int t = 0; t < List.NumTris; ++t)
+            {
+                const FHudTri& T = List.Tris[t];
+                if (T.Part != EHudPart::Fill || T.Group == EHudGroup::Street) continue;
+                const int b = T.Group == EHudGroup::Boss ? 4 : ComicBarOf(P, L, T);
+                if (b < 0) { Right = false; continue; }
+                ++Seen[b];
+                for (const FHudVert& V : T.V) Right = Right && SameRgb(V.C, Own[b]);
+            }
+            for (int i = 0; i < 5; ++i) *PaletteSlot(Keys[i]) = WasC[i];
+            Check(Right && Seen[0] && Seen[1] && Seen[2] && Seen[3] && Seen[4],
+                  "comic: health, stamina, rage, MP and the boss's bar are each drawn in their own slot: Lime, Cyan, Gold, Shadow, Health");
+        }
+        else Check(false, "comic: every bar's colour has a slot");
+    }
+}
+
 // The HUD draws the LIVE palette, the one the game fills from
 // DT_LookColors.csv (2026-10-03): a colour set through PaletteSlot is the
-// colour drawn, every one of the thirteen has a slot, and the defaults are
+// colour drawn, every one of the fifteen has a slot, and the defaults are
 // what the palette starts as. (Since 2026-11-19 each bar has its own slot:
 // health, stamina and rage are drawn in Health, Ash and Gold; MP, since
 // 2026-12-23, in Shadow, HAWK FIST's own pink.)
@@ -1383,7 +1859,7 @@ static void Palette()
 {
     static FDrawList L;
     const FPage P = FPage::For(1920, 1080);
-    const char* Names[] = {"Ink", "Bone", "Blood", "Ember", "Trough", "Ash", "Gold", "System", "Panel", "Shadow", "Danger", "Ice", "Health"};
+    const char* Names[] = {"Ink", "Bone", "Blood", "Ember", "Trough", "Ash", "Gold", "System", "Panel", "Shadow", "Danger", "Ice", "Health", "Lime", "Cyan"};
     bool bSlots = true;
     for (const char* N : Names) bSlots = bSlots && PaletteSlot(N) != nullptr;
     Check(bSlots && PaletteSlot("Pink") == nullptr, "every palette colour has a slot by its data name, and nothing else does");
@@ -1688,6 +2164,7 @@ int main()
     SystemEvents();
     Trail();
     Hud();
+    ComicHud();
     Palette();
     if (Fails) { std::printf("%d anime check(s) failed\n", Fails); return 1; }
     std::printf("all anime checks passed\n");

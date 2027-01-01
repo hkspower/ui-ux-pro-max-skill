@@ -159,6 +159,7 @@ private:
 		ShockSeed, ShockFootX, ShockFootY,
 		Aura, AuraTime,
 		SysPillarAge, SysBurstAge, SysBurstHawk, SysRankAge, SysQuestAge, SysFlashAge, TrailAge,
+		Night,
 		Count
 	};
 

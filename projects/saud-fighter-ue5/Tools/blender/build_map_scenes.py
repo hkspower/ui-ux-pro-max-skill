@@ -107,8 +107,8 @@ CHECKED (--check, on the saved scenes; --bite breaks each once):
   - every camera has its target inside the middle 80 % of its frame, and
     the first thing it sees along that line is near the target, not
     something in front of it;
-  - the rendered views: the frame mostly world, not sky; no ink drawn; a
-    middle grey neither black nor blown; and a view of a lit district, or
+  - the rendered views: the frame mostly world, not sky; no ink drawn (the
+    comic draws its lines); a middle grey neither black nor blown; and a view of a lit district, or
     of the island with a fire in its frame, has its pools (somewhere on its
     ground a fire out-lights the moon) -- bitten on a small render of the
     souq's view and of the island's landing, each with its fires out.
@@ -1823,6 +1823,9 @@ def day_exposure():
     return RF.EXPOSURE
 
 
+NIGHT_SCENES = ("island", "prologue")      # the game's night levels (SaudLookSubsystem)
+
+
 def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
     """One view of `scene` as the game draws it: (8-bit picture, the masks,
     the passes, the exposure). The masks carry the view's air scale, "air".
@@ -1847,7 +1850,12 @@ def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
             exposure = 1.0 / prologue_key()
         else:                                  # the world's own, by day
             exposure = day_exposure()
-        pic, m = AP.game_from(engine_post(got, exposure, cam, scene), exposure)
+        # (the comic has the look's own haze and line fade, so a far view
+        # draws them as deep as the dark look does; the realistic has none.
+        # On a night level it paints a night's sky)
+        with _air(k if AP.AL._comic() else 1.0):
+            pic, m = AP.game_from(engine_post(got, exposure, cam, scene), exposure,
+                                  night=1.0 if scene in NIGHT_SCENES else 0.0)
     m["air"] = k
     return pic, m, got, exposure
 
@@ -1855,7 +1863,7 @@ def render_view(cam, size=SIZE, samples=SAMPLES, groups=True, scene="world"):
 def hole_share(pic, m, got):
     """The share of a picture that is a black hole: drawn under HOLE_L in
     CIE L* (display sRGB, D65), and neither sky nor the look's ink -- its
-    lines, hatching or screentone, which are meant to be black."""
+    lines, hatching, screentone or stripes, which are meant to be dark."""
     import numpy as np
     import anime_preview as AP
     d = pic.astype(float) / 255.0
@@ -1863,14 +1871,20 @@ def hole_share(pic, m, got):
     y = lin @ np.array(AP.AL.LUMA)
     L = np.where(y > 216 / 24389, 116 * np.cbrt(y) - 16, y * 24389 / 27)
     sky = got["Depth"][..., 0] >= 1e8
-    ink = (m["ink"] > 0.5) | (m["hatch"] > 0.5) | (m["screentone"] > 0.5)
-    return float(((L < HOLE_L) & ~sky & ~ink).mean())
+    return float(((L < HOLE_L) & ~sky & ~drawn_dark(m)).mean())
+
+
+def drawn_dark(m):
+    """Where the look drew dark on purpose. The comic's dots and stripes are
+    laid at under half strength, so they count from less than a line does."""
+    ink = (m["ink"] > 0.5) | (m["hatch"] > 0.5) | (m["screentone"] > 0.2)
+    return ink | (m["stripes"] > 0.25) if "stripes" in m else ink
 
 
 def picture_misses(name, pic, m, got, exposure, lit):
-    """A rendered view: mostly world, no ink drawn, a middle grey neither black
-    nor blown, no more than HOLE_SHARE of it a black hole; a lit district's
-    pools (a fire out-lighting the moon)."""
+    """A rendered view: mostly world, no ink drawn (the comic draws its
+    lines), a middle grey neither black nor blown, no more than HOLE_SHARE of
+    it a black hole; a lit district's pools (a fire out-lighting the moon)."""
     import numpy as np
     import anime_preview as AP
     out = []
@@ -1884,7 +1898,7 @@ def picture_misses(name, pic, m, got, exposure, lit):
     if not GREY_BAND[0] <= med <= GREY_BAND[1]:
         out.append("%s: its middle grey is %.2f, want %.2f-%.2f" % (name, med, GREY_BAND[0], GREY_BAND[1]))
     ink = float((m["ink"] >= 0.5).mean())
-    if ink > INK_SHARE:
+    if ink > INK_SHARE and not AP.AL._ON:           # (the comic draws its lines)
         out.append("%s: ink on %.2f %% of it, want none" % (name, ink * 100))
     holes = hole_share(pic, m, got)
     if holes > HOLE_SHARE:
@@ -2103,7 +2117,14 @@ def bite():
     pic, m, got, exposure = render_view(cam, size=(320, 180), samples=4)
     clean = [b for b in picture_misses("SouqAlDawar", pic, m, got, exposure, True) if "black holes" in b]
     real = _realistic()
-    if real:
+    comic = real and AP.AL._comic()
+    if comic:
+        # (the comic lays flat tones on the base colour, so less light alone
+        # cannot make a hole: its shadow tones and their floor go too)
+        with _air(m["air"]), AP._look_over(Q_SHADOW_WORLD=0.0, Q_DEEP_WORLD=0.0, BLACK_SHADOW=0.0, BLACK_DEEP=0.0):
+            pic2, m2 = AP.game_from(engine_post(got, exposure / 8.0, cam, "world"), exposure / 8.0)
+        m2["air"] = m["air"]
+    elif real:
         pic2, m2 = AP.game_from(engine_post(got, exposure / 8.0, cam, "world"), exposure / 8.0)
         m2["air"] = m["air"]
     else:
@@ -2114,7 +2135,8 @@ def bite():
     bad = [b for b in picture_misses("SouqAlDawar", pic2, m2, got, exposure, True) if "black holes" in b]
     ok = bool(bad) and not clean
     caught += ok
-    print("  %-34s %s" % ("a view three stops under" if real else "a view drawn at the stand-in key",
+    print("  %-34s %s" % ("three stops under, its tones gone" if comic else
+                         "a view three stops under" if real else "a view drawn at the stand-in key",
                          "caught: " + bad[0] if ok else
                          "MISSED (unbroken %s; broken %s)" % (clean or "passes", bad or "passes")))
     if not real:

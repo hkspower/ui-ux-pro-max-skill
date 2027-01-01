@@ -138,9 +138,11 @@ DEFAULT_VOCAB = _vocab("block", "tower", "wall", "concrete", False, 16, 0.55, 4,
 # shape the cel cut draws clean; the sky light 0.5 -> 0.30, so a shadow
 # side falls to the dark tones and a fire's pool reads. 2.0 lux kept: it
 # is the exposure anchor, and every fire's candela in the world is sized
-# against it (build_souq.moon_ue). The fog is the look's own air, read from
-# Tools/look/anime_look.py at run time (never copied): HAZE's colour from
-# HAZE_NEAR_CM, fogd 0.040 -> 0.050, falling off with height 0.5. The look
+# against it (build_souq.moon_ue). The fog is the night's own air, read from
+# Tools/look/anime_look.py at run time (never copied): LEVEL_AIR's colour
+# from LEVEL_AIR_NEAR_CM (the dark look's HAZE, which the comic does not
+# change: this rig is the night's), fogd 0.040 -> 0.050, falling off with
+# height 0.5. The look
 # reads this table (anime_look._world_rig, with ast) for its own checks:
 # keep it a dict(...) of literals and LOOK["..."] values. Unreal-only, not
 # the browser's.
@@ -162,7 +164,7 @@ if _LOOK_DIR not in sys.path:
     sys.path.insert(0, _LOOK_DIR)
 from anime_look import LOOK   # noqa: E402  (plain Python at import)
 WORLD_RIG = dict(pitch=-38, yaw=-125, sun=(0.830, 0.621, 0.795), lux=2.0, angle=0.55,
-                 sky=0.30, fog=LOOK["HAZE"], fogd=0.050, fog_start=LOOK["HAZE_NEAR_CM"],
+                 sky=0.30, fog=LOOK["LEVEL_AIR"], fogd=0.050, fog_start=LOOK["LEVEL_AIR_NEAR_CM"],
                  fog_falloff=0.5)
 # 2026-12-22, realistic 3D (build_souq.REALISTIC): a low late-afternoon sun
 # and thin pale haze in place of the moon and the plum fog. The night rig
@@ -1303,7 +1305,7 @@ def check(P):
             "THEME_GROUND %s is %s, not the browser's %s (DT_Colors.csv Theme_%s_Ground0/1)" % (theme, THEME_GROUND[theme], pair, theme)
     # 32. the fog is the look's air, a dark plum; the moon the palette's
     # dusty mauve, and hard. WORLD_RIG takes
-    # its fog from LOOK["HAZE"] and its start from LOOK["HAZE_NEAR_CM"] by
+    # its fog from LOOK["LEVEL_AIR"] and its start from LOOK["LEVEL_AIR_NEAR_CM"] by
     # construction, so what this guards is the day someone types a colour or
     # a distance into WORLD_RIG instead (as the warm-fog and fog-from-afar
     # sabotages do): the world and the grade would then be two airs. It is
@@ -1312,12 +1314,12 @@ def check(P):
     # Until 2026-11-19 it also held the fog and the moon COLD ("the moon is
     # cold, only fire is warm", B/R at least 1.4); the palette's moon has B/R
     # 0.96, so the rule is the palette's hue now (SOUQ.moon_miss, air_miss).
-    r = WORLD_RIG; haze = LOOK["HAZE"]
+    r = WORLD_RIG; haze = LOOK["LEVEL_AIR"]
     nf, nh = [c / sum(r["fog"]) for c in r["fog"]], [c / sum(haze) for c in haze]
     off = max(abs(a - b) / b for a, b in zip(nf, nh))
-    assert off <= 0.03, "the fog's hue is %.0f %% off the look's air (HAZE %s): two airs" % (off * 100.0, haze)
-    assert abs(r["fog_start"] - LOOK["HAZE_NEAR_CM"]) < 1e-6, "the fog starts at %.0f cm, the look's air at %.0f" \
-        % (r["fog_start"], LOOK["HAZE_NEAR_CM"])
+    assert off <= 0.03, "the fog's hue is %.0f %% off the look's air (LEVEL_AIR %s): two airs" % (off * 100.0, haze)
+    assert abs(r["fog_start"] - LOOK["LEVEL_AIR_NEAR_CM"]) < 1e-6, "the fog starts at %.0f cm, the look's air at %.0f" \
+        % (r["fog_start"], LOOK["LEVEL_AIR_NEAR_CM"])
     why = SOUQ.moon_miss(r["sun"])
     assert why is None, "the world's light: " + why
     why = air_miss(r["fog"])
@@ -1402,7 +1404,7 @@ def bite(verbose=True):
     G, T, R = globals(), THEME_GROUND, WORLD_RIG
     stages, world = load()
     # the unbroken world has to pass first, or no sabotage can be counted:
-    # since 2026-11-19 check 32 holds the look's air (LOOK["HAZE"]) to the
+    # since 2026-11-19 check 32 holds the look's air (LOOK["LEVEL_AIR"]) to the
     # palette's plum, so a look still on the old navy fails every case at it,
     # and check 34 holds cars.json to the weathering, so a change to that
     # needs `park_cars.py --json` before this: patch, park_cars.py --json,
@@ -1519,10 +1521,10 @@ def bite(verbose=True):
     NAVY_AIR = (0.036, 0.050, 0.088)           # the look's HAZE until 2026-11-19: the old night's air
     case("warm fog", "two airs", [(R, "fog", (0.58, 0.47, 0.38))])
     case("navy fog in the world only", "two airs", [(R, "fog", NAVY_AIR)])
-    case("navy air (the look's and the world's)", "not the palette's dark plum", [(R, "fog", NAVY_AIR), (LOOK, "HAZE", NAVY_AIR)])
-    case("grey air (the look's and the world's)", "a grey haze", [(R, "fog", (0.05, 0.05, 0.05)), (LOOK, "HAZE", (0.05, 0.05, 0.05))])
+    case("navy air (the look's and the world's)", "not the palette's dark plum", [(R, "fog", NAVY_AIR), (LOOK, "LEVEL_AIR", NAVY_AIR)])
+    case("grey air (the look's and the world's)", "a grey haze", [(R, "fog", (0.05, 0.05, 0.05)), (LOOK, "LEVEL_AIR", (0.05, 0.05, 0.05))])
     SMOKE = (0.20, 0.01, 0.12)
-    case("coloured smoke (the look's and the world's)", "a coloured smoke", [(R, "fog", SMOKE), (LOOK, "HAZE", SMOKE)])
+    case("coloured smoke (the look's and the world's)", "a coloured smoke", [(R, "fog", SMOKE), (LOOK, "LEVEL_AIR", SMOKE)])
     case("fog from afar (15 m)", "the fog starts", [(R, "fog_start", 1500.0)])
     case("an amber sun, not the moon", "the moon is hue", [(R, "sun", (1.00, 0.88, 0.70)), (R, "angle", 8.0)])
     case("navy moon (the old night's)", "the moon is hue", [(R, "sun", (0.58, 0.68, 0.95))])

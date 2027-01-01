@@ -222,6 +222,7 @@ run on Blender's render passes of the real models; that is the whole proof
 of the look.
 """
 
+import colorsys
 import math
 import os
 import sys
@@ -414,6 +415,9 @@ LOOK = {
     "BLACK_SHADOW": 0.0215,
     "BLACK_LIT": 0.027,
     "BLACK_KNEE": 10.0,
+    # (1 = a man's floor lifts toward his own colour, not the shadows' plum;
+    # the comic's -- its floor is high enough to turn wine trousers violet)
+    "FLOOR_OWN": 0.0,
     # 1b. the rim (2026-09-28): a hard cold edge of light on a man's shadow
     # side, RIM_PX (1080 lines) wide just inside his heaviest line. Its
     # colour is his own at RIM_Q plus a sheen that does not need albedo
@@ -808,6 +812,10 @@ LOOK = {
     "HUD_HEALTH": (0.7913, 0.0467, 0.0369),     # 2026-11-19, a 13th slot: #E63D36, the player's health, the boss's and the street men's bars (Danger keeps the alarms)
     "HUD_DANGER": (1, 0.0704, 0.0369),
     "HUD_ICE": (0.9216, 0.8228, 0.7084),
+    # the comic's two bars (2027-01-01, SaudAnime::bComicStyle): his health
+    # lime #8FD633 and his stamina cyan #2FC3E8
+    "HUD_LIME": (0.2747, 0.6724, 0.0331),
+    "HUD_CYAN": (0.0284, 0.5457, 0.8070),
     # the frame's other half: a dark plum, not ink (2026-12-22, "clean all ink"). #4A1C55, linear
     "IMPACT_DARK": (0.0685, 0.0116, 0.0908),
     "IMPACT_CUT": 0.45,       # display luminance above which the cut frame is its tone
@@ -953,6 +961,9 @@ LOOK = {
     "SYS_TRAIL_W": 2.6,
     "SYS_TRAIL_CORE": 0.45,
     "SYS_TRAIL_CLEAR": 4.0,
+    # 1: the comic's strike trail in place of this light (real_fx.py SWOOSH_*):
+    # a flat white crescent and a thin arc outside it
+    "SWOOSH": 0.0,
     # 7c. on an impact frame with the blow on screen, the cut is flipped
     # (tone for ink, ink for tone) along FOCUS lines -- FOCUS_COUNT cells
     # round the blow, FOCUS_KEEP of them drawn, each a needle from its
@@ -1096,7 +1107,154 @@ LOOK = {
     "WOUND_HOLD_F": 1,
     # the defaults of the game-driven parameters
     "KEY": 1.0,
+    # the comic drawing's own dials (see COMIC below), here doing nothing
+    "SHADOW_TINT_FIGHTER": (0.9889, 0.7671, 1.011),
+    "STRIPE_PX": 8.0,
+    "STRIPE_WIDTH": 0.45,
+    "STRIPE_ALPHA": 0.0,
+    "STRIPE_SLOPE": 0.08,
+    "STRIPE_NZ": 0.75,
+    "WORLD_NORMAL_EDGE": 0.64,
 }
+
+# ------------------------------------------------- the comic (2027-01-01)
+# "make new visual theme style", settled on the author's reference pictures:
+# a bold cel-shaded comic -- flat bright colours, black lines, dots on the
+# walls and stripes on the ground where they are in shadow, a blue day sky
+# with white clouds. The values that differ from LOOK; laid over it while
+# SaudAnime::bComicStyle is true (see apply_style). Our own street and men:
+# the drawing style is taken, nothing in the pictures is.
+COMIC = {
+    "T_SHADOW": 0.42,
+    "T_SHADOW_FIGHTER": 0.36,
+    "T_DEEP": 0.1,
+    "T_HIGHLIGHT": 1.65,
+    "SOFT": 0.012,
+    "Q_LIT": 1.45,
+    "Q_SHADOW": 0.72,
+    "Q_DEEP": 0.42,
+    "Q_SHADOW_WORLD": 0.6,
+    "Q_DEEP_WORLD": 0.36,
+    # matte (asked 2027-01-01, "remove gloss visual"): a glare is drawn as
+    # the lit tone -- no bright patch on skin, cloth, hair or a wall
+    "Q_HIGHLIGHT": 1.45,
+    "POOL_DIM": 1.0,
+    "POOL_BRIGHT": 1.0,
+    "FIGHTER_LEVEL": 1.0,
+    "POOL_SAT": 1.45,
+    "POOL_GAMUT": 0.75,
+    # the black floors stand higher than the dark anime's: the comic has
+    # no levels lift (LV_GAMMA 1), and under black outlines a black tee
+    # read L* 4 -- the line and the folds lost. Now deep 15, shadow 22,
+    # lit 28, as the dark look reads it after its own levels.
+    "SWOOSH": 1.0,
+    "BLACK_DEEP": 0.04,
+    "BLACK_SHADOW": 0.056,
+    "BLACK_LIT": 0.075,
+    "FLOOR_OWN": 1.0,
+    # a lamp keeps its own colour: the dark anime whitens one from 5 times
+    # the key, which drew every portal's arms white
+    "EMIT_WHITE_FROM": 1000.0,
+    "EMIT_WHITE_TO": 10000.0,
+    "RIM_PX": 0.0,
+    "RIM_Q": 1.5,
+    "RIM_SPEC": 0.05,
+    "RIM_TINT": (0.72, 1.12, 1.38),
+    "SHADOW_TINT": (0.8, 0.68, 1.35),
+    "SHADOW_TINT_FIGHTER": (1.04, 0.7, 0.88),
+    "LIT_TINT": (1.05, 1.0, 0.94),
+    "TINT_KEEP": 0.35,
+    "TINT_KEEP_FIGHTER": 0.15,
+    "TONE_PX": 8.0,
+    "TONE_R_PX": 2.1,
+    "TONE_ALPHA": 0.38,
+    "STRIPE_ALPHA": 0.5,
+    "LINE_FIGHTER_PX": 2.8,
+    "OUTER_SHARE": 0.55,
+    "LINE_WORLD_PX": 1.5,
+    "WORLD_NORMAL_EDGE": 0.85,
+    "INNER_ALPHA": 0.9,
+    "FADE_FAR_CM": 9000.0,
+    "FADE_MIN": 0.55,
+    "INK_LIT": 0.8,
+    "INK_SHADOW": 1.25,
+    "INK_TAPER_LO": 0.3,
+    "INK_TAPER_HI": 1.0,
+    "BRUSH_PX": 40.0,
+    "BRUSH_VAR": 0.1,
+    "SKY_BANDS": 5.0,
+    "SATURATION": 1.25,
+    "WORLD_SATURATION": 1.45,
+    "SKY_SATURATION": 1.2,
+    "WORLD_LEVEL": 1.0,
+    "WORLD_PULL": 0.0,
+    "CLOTH_PULL": 0.0,
+    "HAZE": (0.4, 0.55, 0.85),
+    "HAZE_NEAR_CM": 2000.0,
+    "HAZE_FAR_CM": 14000.0,
+    "HAZE_MAX": 0.45,
+    "SKY_HORIZON": (0.22, 0.7, 0.93),
+    "SKY_ZENITH": (0.01, 0.17, 0.7),
+    "SKY_ZENITH_DEG": 28.0,
+    "MOON_R_DEG": 0.0,
+    "MOON_HALO": (0.0, 0.0, 0.0),
+    "STARS": 0.0,
+    "CLOUD_SCALE": 1.1,
+    "CLOUD_COVER": 0.52,
+    "CLOUD_LIFT": 0.1,
+    "CLOUD_DARK": (0.62, 0.66, 1.0),
+    "CLOUD_LIT": (1.7, 1.7, 1.75),
+    "CLOUD_LIT_DEG": 180.0,
+    "CLOUD_EDGE": 0.04,
+    "CLOUD_RIM": 1.0,
+    "CLOUD_FROM_DEG": 1.0,
+    "VIGNETTE": 0.12,
+    "VIGNETTE_TINT": (1.0, 1.0, 1.0),
+    "LV_WHITE": 0.93,
+    "LV_GAMMA": 1.0,
+    "GRAIN": 0.0,
+    "PAPER": 0.0,
+    # the comic's night, on a night level: a flat indigo sky with a big moon
+    # and stars, and an air that fades to night blue
+    "NIGHT_SKY_HORIZON": (0.085, 0.06, 0.26),
+    "NIGHT_SKY_ZENITH": (0.006, 0.008, 0.055),
+    "NIGHT_MOON_R_DEG": 3.4,
+    "NIGHT_MOON_HALO": (0.07, 0.06, 0.2),
+    "NIGHT_STARS": 0.012,
+    "NIGHT_CLOUD_DARK": (0.03, 0.028, 0.12),
+    "NIGHT_CLOUD_LIT": (0.17, 0.14, 0.42),
+    "NIGHT_CLOUD_LIT_DEG": 60.0,
+    "NIGHT_CLOUD_RIM": 1.0,
+    "NIGHT_HAZE": (0.04, 0.045, 0.14),
+}
+
+# A night level (MPC_Anime.Night: the monkey island and the first level)
+# takes these from NIGHT_*. The dark anime's sky is a night's already, so
+# its night values are its own.
+NIGHT_KEYS = ("SKY_HORIZON", "SKY_ZENITH", "MOON_R_DEG", "MOON_HALO", "STARS",
+              "CLOUD_DARK", "CLOUD_LIT", "CLOUD_LIT_DEG", "CLOUD_RIM", "HAZE")
+LOOK.update({"NIGHT_" + k: LOOK[k] for k in NIGHT_KEYS})
+# The engine's height fog a night level is built with (build_world.WORLD_RIG):
+# the dark night's own air in both styles -- the comic draws its night over it.
+LOOK.update(LEVEL_AIR=LOOK["HAZE"], LEVEL_AIR_NEAR_CM=LOOK["HAZE_NEAR_CM"])
+_BASE = dict(LOOK)          # the dark anime's table, as LOOK was before the comic
+
+
+_ON = False                 # whether the comic's values are laid over LOOK
+
+
+def apply_style(comic=None):
+    """LOOK as the game draws it: the comic's values over the base while
+    SaudAnime::bComicStyle is true (`comic` None: read the header), else the
+    base alone. Changed in place, so every reader of LOOK sees it."""
+    global _ON
+    _ON = _comic() if comic is None else comic
+    LOOK.clear()
+    LOOK.update(_BASE)
+    if _ON:
+        LOOK.update(COMIC)
+    return _ON
+
 
 # HAWK FIST's drawing, the browser's (saud-fighter/index.html handFlame()
 # :1206, burst() :775, ring() :765, drawFx() :807, applyHit() :3538). Sizes
@@ -1152,6 +1310,7 @@ MPC_SCALARS = (
     ("SpeedSeed", 0.0),     # changes every other frame: the lines flicker
     ("Key", LOOK["KEY"]),
     ("Boil", 0.0),          # the same seed, every frame: the brush and the grain move on twos
+    ("Night", 0.0),         # 1 on a night level: the sky and the air of NIGHT_*
     # HAWK FIST (Combat/SaudFire.h, Param): the fist on screen and the man hit
     ("FireHeat", 0.0),      # 0: no flame; the browser's 0.78 standing, 1.25 through a punch
     ("FireX", 0.5), ("FireY", 0.5),          # the fist, 0..1 of the viewport, Y down
@@ -1221,7 +1380,8 @@ MPC_VECTORS = (("InkColour", "INK"), ("BoneColour", "BONE"), ("BloodColour", "BL
 PALETTE = (("Ink", "INK"), ("Bone", "BONE"), ("Blood", "BLOOD"), ("Ember", "EMBER"),
            ("Trough", "HUD_TROUGH"), ("Ash", "HUD_ASH"), ("Gold", "HUD_GOLD"),
            ("System", "HUD_SYSTEM"), ("Panel", "HUD_PANEL"), ("Shadow", "HUD_SHADOW"),
-           ("Danger", "HUD_DANGER"), ("Ice", "HUD_ICE"), ("Health", "HUD_HEALTH"))
+           ("Danger", "HUD_DANGER"), ("Ice", "HUD_ICE"), ("Health", "HUD_HEALTH"),
+           ("Lime", "HUD_LIME"), ("Cyan", "HUD_CYAN"))
 LOOK_COLORS_CSV = os.path.join(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")),
                                "Content", "Data", "DT_LookColors.csv")
 FIRE_PARAMS = ("FireHeat", "FireX", "FireY", "FireDirX", "FireDirY", "FireDepth", "FireScale", "FireTime",
@@ -1259,6 +1419,23 @@ def _realistic():
         return "bAnimeStyle = false;" in f.read()
 
 
+def _comic():
+    """SaudAnime::bComicStyle (2027-01-01): the comic drawing over the
+    realistic effects -- the tones pass is in the game, and the frame keeps
+    its own corners and levels."""
+    h = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Source", "SaudFighter", "Combat", "SaudAnime.h")
+    with open(h, encoding="utf-8") as f:
+        return "bComicStyle = true;" in f.read()
+
+
+def _plain():
+    """The engine's own picture: realistic effects and no drawing over it."""
+    return _realistic() and not _ON
+
+
+apply_style()
+
+
 def _sub(code):
     """LOOK's numbers into a shader body, longest names first so no name is
     eaten by a shorter one it starts with."""
@@ -1275,6 +1452,7 @@ def _sub(code):
         "Q_SHADOW": _f(L["Q_SHADOW"]), "Q_DEEP": _f(L["Q_DEEP"]),
         "Q_SHADOW_WORLD": _f(L["Q_SHADOW_WORLD"]), "Q_DEEP_WORLD": _f(L["Q_DEEP_WORLD"]),
         "BLACK_DEEP": _f(L["BLACK_DEEP"]), "BLACK_SHADOW": _f(L["BLACK_SHADOW"]), "BLACK_LIT": _f(L["BLACK_LIT"]), "BLACK_KNEE": _f(L["BLACK_KNEE"]),
+        "FLOOR_OWN": _f(L["FLOOR_OWN"]),
         "RIM_PX": _f(L["RIM_PX"]), "RIM_Q": _f(L["RIM_Q"]), "RIM_SPEC": _f(L["RIM_SPEC"]),
         "RIM_TINT": _f3(L["RIM_TINT"]), "IMPACT_DARK": _f3(L["IMPACT_DARK"]),
         "TONE_PX": _f(L["TONE_PX"]), "TONE_R": _f(L["TONE_R_PX"]), "TONE_AA": _f(L["TONE_AA_PX"]),
@@ -1282,7 +1460,7 @@ def _sub(code):
         "INK_LIT": _f(L["INK_LIT"]), "INK_SHADOW": _f(L["INK_SHADOW"]),
         "INK_TAPER_LO": _f(L["INK_TAPER_LO"]), "INK_TAPER_HI": _f(L["INK_TAPER_HI"]),
         "BRUSH_PX": _f(L["BRUSH_PX"]), "BRUSH_VAR": _f(L["BRUSH_VAR"]),
-        "GRAIN": _f(L["GRAIN"]), "PAPER": _f(0.0 if _realistic() else L["PAPER"]), "PAPER_PX": _f(L["PAPER_PX"]),
+        "GRAIN": _f(L["GRAIN"]), "PAPER": _f(0.0 if _plain() else L["PAPER"]), "PAPER_PX": _f(L["PAPER_PX"]),
         "BONE_D": "BoneD",
         "SPEED_W0": _f(L["SPEED_W0"]), "SPEED_W1": _f(L["SPEED_W1"]), "SPEED_TAPER": _f(L["SPEED_TAPER"]),
         "SPEED_LIGHT_BELOW": _f(L["SPEED_LIGHT_BELOW"]), "SPEED_A_LIGHT": _f(L["SPEED_ALPHA_LIGHT"]),
@@ -1291,6 +1469,7 @@ def _sub(code):
         "SPLAT_N": str(int(L["SPLAT_N"])), "SPLAT_FROM": _f(L["SPLAT_FROM"]), "SPLAT_TO": _f(L["SPLAT_TO"]),
         "SPLAT_R0": _f(L["SPLAT_R"][0]), "SPLAT_R1": _f(L["SPLAT_R"][1]), "SPLAT_STRETCH": _f(L["SPLAT_STRETCH"]),
         "SHADOW_TINT": _f3(L["SHADOW_TINT"]), "TINT_KEEP": _f(L["TINT_KEEP"]), "TINT_KEEP_FIGHTER": _f(L["TINT_KEEP_FIGHTER"]),
+        "SHADOW_TINT_FIGHTER": _f3(L["SHADOW_TINT_FIGHTER"]),
         "EMIT_FROM": _f(L["EMIT_FROM"]), "EMIT_CAP": _f(L["EMIT_CAP"]), "EMIT_WHITE_FROM": _f(L["EMIT_WHITE_FROM"]),
         "EMIT_WHITE_TO": _f(L["EMIT_WHITE_TO"]), "HATCH_PX": _f(L["HATCH_PX"]), "HATCH_W": _f(L["HATCH_WIDTH"]),
         "HATCH_A": _f(L["HATCH_ALPHA"]), "CROSS_BELOW": _f(L["CROSS_BELOW"]),
@@ -1308,11 +1487,19 @@ def _sub(code):
         "CLOUD_DARK": _f3(L["CLOUD_DARK"]), "CLOUD_LIT_DEG": _f(L["CLOUD_LIT_DEG"]), "CLOUD_LIT": _f3(L["CLOUD_LIT"]),
         "CLOUD_EDGE": _f(L["CLOUD_EDGE"]), "CLOUD_RIM": _f(L["CLOUD_RIM"]),
         "CLOUD_FROM_SIN": _f(math.sin(math.radians(L["CLOUD_FROM_DEG"]))), "CLOUD_DRIFT": _f(L["CLOUD_DRIFT"]),
-        "LV_BLACK": _f(L["LV_BLACK"]), "LV_WHITE": _f(1.0 if _realistic() else L["LV_WHITE"]),
-        "LV_GAMMA": _f(1.0 if _realistic() else L["LV_GAMMA"]), "LV_RED_KEEP": _f(L["LV_RED_KEEP"]),
-        "VIGNETTE_FROM": _f(L["VIGNETTE_FROM"]), "VIGNETTE_TO": _f(L["VIGNETTE_TO"]), "VIGNETTE": _f(0.0 if _realistic() else L["VIGNETTE"]),
+        "NIGHT_SKY_HORIZON": _f3(L["NIGHT_SKY_HORIZON"]), "NIGHT_SKY_ZENITH": _f3(L["NIGHT_SKY_ZENITH"]),
+        "NIGHT_MOON_R_DEG": _f(L["NIGHT_MOON_R_DEG"]), "NIGHT_MOON_HALO": _f3(L["NIGHT_MOON_HALO"]),
+        "NIGHT_STARS": _f(L["NIGHT_STARS"]), "NIGHT_CLOUD_DARK": _f3(L["NIGHT_CLOUD_DARK"]),
+        "NIGHT_CLOUD_LIT": _f3(L["NIGHT_CLOUD_LIT"]), "NIGHT_CLOUD_LIT_DEG": _f(L["NIGHT_CLOUD_LIT_DEG"]),
+        "NIGHT_CLOUD_RIM": _f(L["NIGHT_CLOUD_RIM"]), "NIGHT_HAZE": _f3(L["NIGHT_HAZE"]),
+        "LV_BLACK": _f(L["LV_BLACK"]), "LV_WHITE": _f(1.0 if _plain() else L["LV_WHITE"]),
+        "LV_GAMMA": _f(1.0 if _plain() else L["LV_GAMMA"]), "LV_RED_KEEP": _f(L["LV_RED_KEEP"]),
+        "VIGNETTE_FROM": _f(L["VIGNETTE_FROM"]), "VIGNETTE_TO": _f(L["VIGNETTE_TO"]), "VIGNETTE": _f(0.0 if _plain() else L["VIGNETTE"]),
         "LINE_FIGHTER": _f(L["LINE_FIGHTER_PX"]), "LINE_WORLD": _f(L["LINE_WORLD_PX"]),
         "DEPTH_EDGE": _f(L["DEPTH_EDGE"]), "NORMAL_EDGE": _f(L["NORMAL_EDGE"]),
+        "WORLD_NORMAL_EDGE": _f(L["WORLD_NORMAL_EDGE"]),
+        "STRIPE_PX": _f(L["STRIPE_PX"]), "STRIPE_W": _f(L["STRIPE_WIDTH"]), "STRIPE_A": _f(L["STRIPE_ALPHA"]),
+        "STRIPE_SLOPE": _f(L["STRIPE_SLOPE"]), "STRIPE_NZ": _f(L["STRIPE_NZ"]),
         "FIGHTER_EDGE": _f(L["FIGHTER_EDGE_CM"]), "FOLD_MIN": _f(L["FOLD_MIN"]), "FOLD_MAX": _f(L["FOLD_MAX"]),
         "OUTER_SHARE": _f(L["OUTER_SHARE"]), "LINE_AA": _f(L["LINE_AA_PX"]),
         "INNER_A": _f(L["INNER_ALPHA"]), "FADE_NEAR": _f(L["FADE_NEAR_CM"]),
@@ -1423,7 +1610,7 @@ float3 N = normalize(SceneTextureLookup(UV, 8, false).rgb);
 float D = SceneTextureLookup(UV, 1, false).r;           // cm
 float CD = SceneTextureLookup(UV, 13, false).r;         // custom depth
 bool Sky = D > SKY_DEPTH;
-bool Fighter = CD < D + 2.0;
+bool Fighter = CD < D + 2.0 && !Sky;     // (the sky has no custom depth either: both "far")
 const float2 Dir[8] = { float2(1,0), float2(-1,0), float2(0,1), float2(0,-1),
                         float2(0.7071,0.7071), float2(-0.7071,0.7071),
                         float2(0.7071,-0.7071), float2(-0.7071,-0.7071) };
@@ -1480,7 +1667,7 @@ if (!Fighter && !Sky)
     Ab = lerp(Ab, Lw * CLOTH_DIR, CLOTH_PULL * Cl);
 }
 float3 Out = Ab * (Q * Key) * Hue;
-Out *= lerp(LIT_TINT, SHADOW_TINT, Shad);
+Out *= lerp(LIT_TINT, Fighter ? SHADOW_TINT_FIGHTER : SHADOW_TINT, Shad);
 // 1d. a fighter's level: his dark tones lifted toward FIGHTER_LEVEL, a knee
 // at FIGHTER_KNEE of the key -- black kit and his shadow side up, lit skin,
 // already near the top, all but where it was (and never past it in order)
@@ -1503,8 +1690,12 @@ Out = lerp(Out, lerp(C / EMax, float3(1, 1, 1), EWhite) * min(EMax, EMIT_CAP * K
 float Lvl = Fighter ? 1.0 : WORLD_LEVEL;
 float Floor = lerp(lerp(BLACK_LIT, BLACK_SHADOW, Shad), BLACK_DEEP, Deep) * Key / Lvl;
 float Yo = max(dot(Out, LUMA), 0.0);
-Out += (pow(pow(Yo, BLACK_KNEE) + pow(Floor, BLACK_KNEE), 1.0 / BLACK_KNEE) - Yo)
-       * SHADOW_TINT / dot(SHADOW_TINT, LUMA);
+float3 FloorHue = SHADOW_TINT / dot(SHADOW_TINT, LUMA);
+if (Fighter)
+{
+    FloorHue = lerp(FloorHue, (A + 0.01) / (dot(A, LUMA) + 0.01), FLOOR_OWN);
+}
+Out += (pow(pow(Yo, BLACK_KNEE) + pow(Floor, BLACK_KNEE), 1.0 / BLACK_KNEE) - Yo) * FloorHue;
 
 // 1b. the rim: a hard cold edge of light on a man's shadow side, in a band
 // just inside his heaviest line -- where he ends (his custom depth says
@@ -1538,8 +1729,15 @@ Out = lerp(Out, INK, Hatch * (Sky ? 0.0 : 1.0));
 float2 Tt = float2(Sp.x + Sp.y, Sp.x - Sp.y) * 0.70710678 / TONE_PX;
 float Tr = length(frac(Tt) - 0.5) * TONE_PX;
 float Dot = 1.0 - smoothstep(TONE_R - 0.5 * TONE_AA, TONE_R + 0.5 * TONE_AA, Tr);
+bool Ground = !Fighter && !Sky && N.z > STRIPE_NZ;
 float Screen = Dot * Shad * (1.0 - Deep) * (Fighter ? TONE_FIGHTER_A : TONE_A) * (1.0 - Rim);
-Out = lerp(Out, INK, Screen * (Sky ? 0.0 : 1.0));
+Out = lerp(Out, INK, Screen * (Sky || Ground ? 0.0 : 1.0));
+
+// 2c. stripes: a shadow on the ground is ruled, flat lines a little off
+// level, their edges a pixel soft
+float Sr = frac((Sp.y + Sp.x * STRIPE_SLOPE) / STRIPE_PX) * STRIPE_PX;
+float Stripe = saturate(0.5 * STRIPE_W * STRIPE_PX - abs(Sr - 0.5 * STRIPE_PX) + 0.5);
+Out = lerp(Out, INK, Stripe * Shad * STRIPE_A * (Ground ? 1.0 : 0.0));
 
 // 3. ink, as a brush: a fighter's line heavier where the light leaves him
 // and thin where it falls, a taper between, and on every line a pressure
@@ -1592,7 +1790,7 @@ for (int k = 0; k < 2; k++)
             // only across the same surface: a fold read across a depth jump
             // was a ghost line on the wall beside every fighter
             float Same = abs(Dn - D) < (Fighter ? FIGHTER_EDGE : DEPTH_EDGE * max(D, 1.0)) ? 1.0 : 0.0;
-            Folds += step(NORMAL_EDGE, 1.0 - dot(N, Nn)) * (Dn < SKY_DEPTH ? 1.0 : 0.0) * Same;
+            Folds += step(Fighter ? NORMAL_EDGE : WORLD_NORMAL_EDGE, 1.0 - dot(N, Nn)) * (Dn < SKY_DEPTH ? 1.0 : 0.0) * Same;
         }
     }
     Silh += 0.5 * S;
@@ -1604,18 +1802,20 @@ float Ink = max(max(Silh, Fold * INNER_A) * Fade, Outer) * (Sky && Outer <= 0.0 
 Out = lerp(Out, INK, Ink);
 
 // 4. sky, painted from the view ray (2026-10-02): nothing of the engine's
-// sky is used. A cold night in flat steps from the horizon up, a moon in
-// a stepped halo, stars on a dome over the city, and
-// clouds in two flat tones and a rim, lit toward the moon, drifting.
-// CameraVector points from the pixel to the eye; the ray is its negative.
+// sky is used. Flat steps from the horizon up, a moon in a stepped halo,
+// stars on a dome over the city, and clouds in two flat tones and a rim,
+// lit toward the moon, drifting. On a night level (MPC Night) the night's
+// own (NIGHT_*). CameraVector points from the pixel to the eye; the ray is
+// its negative.
 if (Sky)
 {
     float3 Vr = -Parameters.CameraVector;
     float Up = saturate(Vr.z);
     float Tb = min(floor(saturate(Up / SKY_ZENITH_SIN) * SKY_BANDS) / (SKY_BANDS - 1.0), 1.0);
-    float3 Sk = lerp(SKY_HORIZON, SKY_ZENITH, Tb);
+    float3 Sk = lerp(lerp(SKY_HORIZON, NIGHT_SKY_HORIZON, Night), lerp(SKY_ZENITH, NIGHT_SKY_ZENITH, Night), Tb);
     float Ma = degrees(acos(clamp(dot(Vr, MOON_DIR), -1.0, 1.0)));
-    Sk += MOON_HALO * (floor((1.0 - saturate(Ma / MOON_HALO_DEG)) * MOON_HALO_BANDS) / MOON_HALO_BANDS);
+    float3 Halo = lerp(MOON_HALO, NIGHT_MOON_HALO, Night);
+    Sk += Halo * (floor((1.0 - saturate(Ma / MOON_HALO_DEG)) * MOON_HALO_BANDS) / MOON_HALO_BANDS);
     float2 Dm = Vr.xy / (Up + CLOUD_LIFT);                       // the dome over the city
     // the stars: one at most to a cell, a dot at a hashed place in it
     float2 Gc = floor(Dm / STAR_CELL);
@@ -1623,11 +1823,12 @@ if (Sky)
     float Hs = frac(sin(Gf.x * 12.9898 + Gf.y * 78.233 + 3.0 * 4.1414) * 43758.5453);
     float Hx = frac(sin(Gf.x * 12.9898 + Gf.y * 78.233 + 5.0 * 4.1414) * 43758.5453);
     float Hy = frac(sin(Gf.x * 12.9898 + Gf.y * 78.233 + 7.0 * 4.1414) * 43758.5453);
-    bool Star = Hs < STARS && length(Dm / STAR_CELL - Gc - float2(Hx, Hy)) < STAR_R && Up > STAR_FROM_SIN;
+    bool Star = Hs < lerp(STARS, NIGHT_STARS, Night) && length(Dm / STAR_CELL - Gc - float2(Hx, Hy)) < STAR_R && Up > STAR_FROM_SIN;
     Sk = Star ? STAR_COL : Sk;
     // the moon: a flat disc in an ink ring
-    Sk = Ma < MOON_R_DEG ? MOON_COL : Sk;
-    bool MoonInk = Ma >= MOON_R_DEG && Ma < MOON_R_DEG + MOON_INK_DEG;
+    float MoonR = lerp(MOON_R_DEG, NIGHT_MOON_R_DEG, Night);
+    Sk = Ma < MoonR ? MOON_COL : Sk;
+    bool MoonInk = Ma >= MoonR && Ma < MoonR + MOON_INK_DEG;
     // the clouds: three octaves of value noise over the dome, drifting
     float2 Cp = Dm * CLOUD_SCALE + float2(View.GameTime * CLOUD_DRIFT, 0.0);
     const float3 Oct[3] = { float3(1.0, 0.0, 0.0), float3(2.03, 17.0, 0.0), float3(4.01, 0.0, 31.0) };
@@ -1648,9 +1849,9 @@ if (Sky)
         float Cd = frac(sin(Q1.x * 12.9898 + Q1.y * 78.233 + 11.0 * 4.1414) * 43758.5453);
         Nc += Ow[o] * lerp(lerp(Ca, Cb, Qf.x), lerp(Cc, Cd, Qf.x), Qf.y);
     }
-    float CloudLit = floor((1.0 - saturate(Ma / CLOUD_LIT_DEG)) * 2.0) / 2.0;
-    float CloudRim = Nc < CLOUD_COVER + CLOUD_EDGE ? CLOUD_RIM : 0.0;
-    float3 Cl = lerp(CLOUD_DARK, CLOUD_LIT, max(CloudLit, CloudRim));
+    float CloudLit = floor((1.0 - saturate(Ma / lerp(CLOUD_LIT_DEG, NIGHT_CLOUD_LIT_DEG, Night))) * 2.0) / 2.0;
+    float CloudRim = Nc < CLOUD_COVER + CLOUD_EDGE ? lerp(CLOUD_RIM, NIGHT_CLOUD_RIM, Night) : 0.0;
+    float3 Cl = lerp(lerp(CLOUD_DARK, NIGHT_CLOUD_DARK, Night), lerp(CLOUD_LIT, NIGHT_CLOUD_LIT, Night), max(CloudLit, CloudRim));
     bool Cloud = Nc > CLOUD_COVER && Up > CLOUD_FROM_SIN;    // over the moon too
     Sk = Cloud ? Cl : Sk;
     Out = (MoonInk && !Cloud) ? INK : Sk * Key;
@@ -1664,7 +1865,7 @@ if (!Fighter && !Sky)
 {
     Out *= lerp(WORLD_LEVEL, 1.0, Emit);
     float Air = HAZE_MAX * smoothstep(HAZE_NEAR, HAZE_FAR, D);
-    Out = lerp(Out, HAZE * Key, Air);
+    Out = lerp(Out, lerp(HAZE, NIGHT_HAZE, Night) * Key, Air);
 }
 float Red = (Out.r - max(Out.g, Out.b)) / max(Out.r, 0.0001);
 float Accent = max(smoothstep(ACCENT_FROM, ACCENT_FULL, Red), Sky ? 0.0 : Emit);   // the sky has no base colour: not a lamp
@@ -1927,7 +2128,7 @@ def _real_frame(code):
     a, b = code.index("// 9. the wound"), code.index("// 8b. film grain")
     code = code[:a] + real_fx.hlsl_edges().lstrip("\n") + code[b:]
     for old, new in ((read, real_fx.hlsl_air()), (hlsl_fire(), real_fx.hlsl_fire()), (hlsl_power(), real_fx.hlsl_power()),
-                     (hlsl_system(), real_fx.hlsl_system()), (hlsl_shock(), real_fx.hlsl_shock())):
+                     (hlsl_system(), real_fx.hlsl_system(swoosh=LOOK["SWOOSH"] > 0.5)), (hlsl_shock(), real_fx.hlsl_shock())):
         assert code.count(old) == 1, "the frame material no longer has the piece real_fx.py replaces"
         code = code.replace(old, new)
     return code
@@ -2523,12 +2724,13 @@ def _fbm(x, y):
             + 0.2 * _vnoise(x * 4.01, y * 4.01 + 31.0, 11.0))
 
 
-def sky_paint(V, moon, key, time=0.0):
+def sky_paint(V, moon, key, time=0.0, night=0.0):
     """Step 4's sky on view rays V (H,W,3, Z up), `moon` a unit direction,
     at game time `time`: linear, times key (the moon's ink ring absolute).
-    Returns (H,W,3) for every pixel; the caller keeps the sky's."""
+    `night` is MPC_Anime.Night (NIGHT_*). Returns (H,W,3) for every pixel;
+    the caller keeps the sky's."""
     import numpy as np
-    L = LOOK
+    L = dict(LOOK, **{k: _night(k, night) for k in NIGHT_KEYS})
     moon = np.asarray(moon, float)
     up = np.clip(V[..., 2], 0.0, 1.0)
     tb = np.minimum(np.floor(np.clip(up / math.sin(math.radians(L["SKY_ZENITH_DEG"])), 0, 1) * L["SKY_BANDS"])
@@ -2562,6 +2764,12 @@ def sky_paint(V, moon, key, time=0.0):
     return np.where((moon_ink & ~cloud)[..., None], np.array(L["INK"]), out)
 
 
+def _night(key, night):
+    """LOOK[key], blended to LOOK["NIGHT_" + key] by `night` (MPC Night)."""
+    import numpy as np
+    return np.array(LOOK[key], float) + (np.array(LOOK["NIGHT_" + key], float) - np.array(LOOK[key], float)) * night
+
+
 def levels(S):
     """M_Anime_Frame's levels on display values: LV_BLACK to 0, LV_WHITE
     to 1, LV_GAMMA between."""
@@ -2580,13 +2788,15 @@ def levels(S):
     return lv + (keep - lv) * (pure * L["LV_RED_KEEP"])[..., None]
 
 
-def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=None, moon=None, sky_time=0.0):
+def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=None, moon=None, sky_time=0.0,
+            night=0.0):
     """M_Anime_Post's steps on arrays: C the pre-exposed lit colour and A
     the base colour (H,W,3 linear), N world normals (H,W,3), D depth in cm
     (H,W), fighter a mask (H,W bool) of what writes custom depth, boil
     MPC_Anime.Boil. V the view rays (H,W,3, Z up; a level camera looking
     along +X when None), moon the moon's direction in V's frame (moon_dir()
-    when None), sky_time the game's time for the clouds. Row 0 is the TOP
+    when None), sky_time the game's time for the clouds, night
+    MPC_Anime.Night. Row 0 is the TOP
     of the picture, as a screen UV has it. Returns linear RGB in the
     buffer's own units, and the masks."""
     import numpy as np
@@ -2652,7 +2862,8 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
         Ab = lerp(Ab, lw * np.array(L["CLOTH_DIR"]), L["CLOTH_PULL"] * cl)
         Ab = np.where(wld[..., None], Ab, A)
     out = Ab * (Q * key)[..., None] * hue
-    out = out * lerp(np.array(L["LIT_TINT"]), np.array(L["SHADOW_TINT"]), shad[..., None])
+    stint = np.where(fighter[..., None], np.array(L["SHADOW_TINT_FIGHTER"]), np.array(L["SHADOW_TINT"]))
+    out = out * lerp(np.array(L["LIT_TINT"]), stint, shad[..., None])
     # 1d. a fighter's level, under a knee: his dark tones lifted, lit skin
     # all but where it was (y (1 + (l - 1) / (1 + (y/k)^2)) rises with y)
     yf = (out @ luma) / np.maximum(key, 1e-4) / L["FIGHTER_KNEE"]
@@ -2680,7 +2891,9 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
         navy = np.array(L["SHADOW_TINT"]) / (np.array(L["SHADOW_TINT"]) @ luma)
         if "grey_floor" in _FLAGS:
             navy = np.ones(3)
-        return o + lift[..., None] * navy
+        own = (A + 0.01) / ((A @ luma) + 0.01)[..., None]
+        hue_f = np.where(fighter[..., None], lerp(navy, own, L["FLOOR_OWN"]), navy)
+        return o + lift[..., None] * hue_f
     out = ladder(out)
 
     # 1b. the rim: a hard cold edge on a man's shadow side, just inside his
@@ -2711,9 +2924,16 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     tv = (sx - sy) * 0.70710678 / L["TONE_PX"]
     tr = np.hypot(fr(tu) - 0.5, fr(tv) - 0.5) * L["TONE_PX"]
     dot = 1.0 - _smooth(L["TONE_R_PX"] - 0.5 * L["TONE_AA_PX"], L["TONE_R_PX"] + 0.5 * L["TONE_AA_PX"], tr)
+    ground = ~fighter & ~sky & (N[..., 2] > L["STRIPE_NZ"])
     screen = (dot * shad * (1.0 - deep)
-              * np.where(fighter, L["TONE_FIGHTER_ALPHA"], L["TONE_ALPHA"]) * (1.0 - rim)) * ~sky
+              * np.where(fighter, L["TONE_FIGHTER_ALPHA"], L["TONE_ALPHA"]) * (1.0 - rim)) * ~sky * ~ground
     out = lerp(out, ink, screen[..., None])
+
+    # 2c. stripes: a shadow on the ground is ruled
+    sr = fr((sy + sx * L["STRIPE_SLOPE"]) / L["STRIPE_PX"]) * L["STRIPE_PX"]
+    stripe = np.clip(0.5 * L["STRIPE_WIDTH"] * L["STRIPE_PX"] - np.abs(sr - 0.5 * L["STRIPE_PX"]) + 0.5, 0.0, 1.0)
+    stripes = stripe * shad * L["STRIPE_ALPHA"] * (ground if "stripes_anywhere" not in _FLAGS else ~sky)
+    out = lerp(out, ink, stripes[..., None])
 
     # 3. ink, as a brush: heavier where the light leaves, thin where it
     # falls, and a pressure that breathes along the line and boils on
@@ -2750,7 +2970,8 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
             if k == 1:
                 Nn = _gather(N, ox, oy, 0.0)
                 same = np.abs(Dn - D) < np.where(fighter, edge_f, L["DEPTH_EDGE"] * np.maximum(D, 1.0))
-                folds = folds + (((1.0 - np.sum(N * Nn, axis=2)) >= L["NORMAL_EDGE"]) & (Dn < L["SKY_DEPTH_CM"]) & same)
+                edge_n = np.where(fighter, L["NORMAL_EDGE"], L["WORLD_NORMAL_EDGE"])
+                folds = folds + (((1.0 - np.sum(N * Nn, axis=2)) >= edge_n) & (Dn < L["SKY_DEPTH_CM"]) & same)
         silh = silh + 0.5 * S
         outer = outer + 0.5 * O
     fold = ((folds >= L["FOLD_MIN"]) & (folds <= L["FOLD_MAX"])).astype(float)
@@ -2765,7 +2986,7 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     # the clouds (sky_paint); a fighter's line over it
     if V is None:
         V = view_rays(H, W)
-    skyc = sky_paint(V, moon_dir() if moon is None else moon, key, sky_time)
+    skyc = sky_paint(V, moon_dir() if moon is None else moon, key, sky_time, night)
     out = np.where(sky[..., None], lerp(skyc, ink, outer[..., None]), out)
 
     # 5. grade: the world held down (not a lamp), the air over it, then
@@ -2773,16 +2994,17 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
     world = ~fighter & ~sky
     out = out * np.where(world, lerp(L["WORLD_LEVEL"], 1.0, emit), 1.0)[..., None]
     air = np.where(world, L["HAZE_MAX"] * _smooth(L["HAZE_NEAR_CM"], L["HAZE_FAR_CM"], D), 0.0)
-    out = lerp(out, np.array(L["HAZE"]) * key, air[..., None])
+    out = lerp(out, np.array(_night("HAZE", night)) * key, air[..., None])
     red = (out[..., 0] - np.maximum(out[..., 1], out[..., 2])) / np.maximum(out[..., 0], 1e-4)
     accent = np.maximum(_smooth(L["ACCENT_FROM"], L["ACCENT_FULL"], red), np.where(sky, 0.0, emit))
     wsat = lerp(L["WORLD_SATURATION"], L["POOL_SAT"], pool1 * (0.0 if "grey_pools" in _FLAGS else warm))
+    wsat = np.where(sky, L["SKY_SATURATION"], wsat)
+    sbase = np.where(fighter, L["SATURATION"], wsat)
     yg = out @ luma
     smax = yg / np.maximum(yg - out.min(axis=-1), 1e-4)
-    if "clipped_pools" not in _FLAGS:
-        wsat = np.minimum(wsat, np.maximum(1.0, lerp(1.0, smax, L["POOL_GAMUT"])))
-    wsat = np.where(sky, L["SKY_SATURATION"], wsat)
-    sat = lerp(np.where(fighter, L["SATURATION"], wsat), L["ACCENT_SAT"], accent)
+    if "clipped_pools" not in _FLAGS:        # (the men and the sky too, as the HLSL does)
+        sbase = np.minimum(sbase, np.maximum(1.0, lerp(1.0, smax, L["POOL_GAMUT"])))
+    sat = lerp(sbase, L["ACCENT_SAT"], accent)
     out = lerp((out @ luma)[..., None], out, sat[..., None])
     # 7a. the impact frame, drawn: the lit side ember, the rest dark plum (the
     # mask M_Anime_Frame cuts to the impact's tone)
@@ -2794,7 +3016,7 @@ def preview(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, boil=0.0, V=N
         light = L["BLOOD"] if "tone_in_post" in _FLAGS else L["EMBER"]
         out = lerp(out, lerp(np.array(L["IMPACT_DARK"]), np.array(light), paper[..., None]), impact)
     return out, {"T": T, "deep": deep, "shadow": shad, "ink": inkw, "hatch": hatch,
-                 "screentone": screen, "rim": rim, "weight": weight}
+                 "screentone": screen, "stripes": stripes, "rim": rim, "weight": weight}
 
 
 def ikview(out, ik=None):
@@ -3594,14 +3816,15 @@ def to_display(lin):
 
 def look(C, A, N, D, fighter, key=None, impact=0.0, invert=0.0, speed=0.0,
          centre=(0.5, 0.5), seed=0.0, fist=None, burn=None, boil=0.0, tone=0.0, mark=None, wound=0.0,
-         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None, shock=None):
+         V=None, moon=None, sky_time=0.0, aura=None, saud=None, sysfx=None, quest=-1.0, ik=None, shock=None,
+         night=0.0):
     """Both materials, in the engine's order: M_Anime_Post, the
     tonemapper's stand-in, M_Anime_Frame. Returns display values (0..1)
     and M_Anime_Post's masks. `fist` and `burn` are HAWK FIST's (fire());
     `boil` is MPC_Anime.Boil; `tone`, `mark` and `wound` the hit effects
-    (frame()); `V`, `moon` and `sky_time` the sky's (preview())."""
+    (frame()); `V`, `moon`, `sky_time` and `night` the sky's (preview())."""
     out, m = preview(C, A, N, D, fighter, key=key, impact=impact, invert=invert, boil=boil,
-                     V=V, moon=moon, sky_time=sky_time)
+                     V=V, moon=moon, sky_time=sky_time, night=night)
     return frame(to_display(out), fighter, impact=impact, speed=speed, centre=centre, seed=seed,
                  D=D, fist=fist, burn=burn, boil=boil, tone=tone, mark=mark, wound=wound,
                  aura=aura, saud=saud, sysfx=sysfx, quest=quest, ik=ik, shock=shock), m
@@ -3699,7 +3922,7 @@ def _world_rig():
     """build_world.WORLD_RIG -- the world's lighting, the WORLD's to set --
     read with ast, without importing build_world (the same way the fire's
     numbers are read out of SaudFire.h). A value the world takes from this
-    look (LOOK["HAZE"] and the like) is resolved against LOOK; anything else
+    look (LOOK["LEVEL_AIR"] and the like) is resolved against LOOK; anything else
     that is not a literal is left out."""
     import ast
     path = os.path.join(ROOT, "Tools", "levels", "build_world.py")
@@ -3740,6 +3963,9 @@ BITES = ("no_terminator", "no_ink", "grey_ink", "inner_only", "limb_gap", "speck
          "one_tint", "accent_muted", "no_air", "ink_lines",
          "sky_shaded", "flat_impact", "lines_over_men", "no_cut",
          "fire_on_hand", "soft_glow", "no_fire_ink", "burst_through_men", "still_sparks",
+         # 2027-01-01, the comic's own
+         "comic_no_ink", "comic_spotty_men", "no_stripes", "stripes_anywhere", "comic_black_kit", "comic_reds",
+         "comic_wrong_face", "comic_gloss",
          "paper_impact", "grey_shadows", "world_as_fighter", "bright_sky", "no_vignette", "warm_fog",
          "iris_impact",
          # 2026-09-28, the dark seinen
@@ -4244,9 +4470,9 @@ def _system_checks(Cw, Aw, Nw, Dw, onw, nh, is_c):
     assert nfi <= 2, "an impact frame with the System's effects up is still two colours (%d)" % nfi
 
 
-def check(bite=None, rig=None):
-    """What the look promises, on the sphere. `bite` breaks one thing to
-    prove the check that guards it fails. `rig` stands in for
+def _check_base(bite=None, rig=None):
+    """What the dark anime look promises, on the sphere. `bite` breaks one
+    thing to prove the check that guards it fails. `rig` stands in for
     build_world.WORLD_RIG (read from the file when None)."""
     import numpy as np
     global LOOK, FIRE
@@ -5579,6 +5805,173 @@ def check(bite=None, rig=None):
     return True
 
 
+def _check_comic(bite=None):
+    """What the comic (SaudAnime::bComicStyle, 2027-01-01) promises over the
+    rules above: black outlines, heavier round the men; dots on a wall and
+    stripes on the ground only where they are in shadow, never on a man;
+    black kit that still shows its line and its folds; a crimson that stays
+    crimson. `bite` breaks one of them."""
+    import numpy as np
+    saved = dict(LOOK)
+    if bite == "comic_no_ink":
+        LOOK["LINE_FIGHTER_PX"] = LOOK["LINE_WORLD_PX"] = 0.0
+        LOOK["NORMAL_EDGE"] = LOOK["WORLD_NORMAL_EDGE"] = 99.0
+    if bite == "comic_gloss":
+        LOOK["Q_HIGHLIGHT"] = 2.1
+    if bite == "comic_spotty_men":
+        LOOK["TONE_FIGHTER_ALPHA"] = 0.38
+    if bite == "no_stripes":
+        LOOK["STRIPE_ALPHA"] = 0.0
+    if bite == "comic_black_kit":
+        LOOK["BLACK_DEEP"], LOOK["BLACK_SHADOW"], LOOK["BLACK_LIT"] = 0.008, 0.012, 0.018
+    if bite == "comic_reds":
+        LOOK["ACCENT_SAT"] = 1.25
+    if bite == "stripes_anywhere":
+        _FLAGS.add(bite)
+    try:
+        # the drawing's names reach the HLSL, every one of them
+        for code in (hlsl(), hlsl_frame()):
+            for name in ("STRIPE_", "WORLD_NORMAL_EDGE", "SHADOW_TINT_FIGHTER", "TONE_FIGHTER_A"):
+                assert name not in code, "the comic's %s is put into the material's code" % name
+        # outlined: ink on both sides of a man's silhouette, nearly black,
+        # and heavier than the world's line
+        C, A, N, D, on = _sphere()
+        _d, m = look(C, A, N, D, on)
+        yy, xx = np.mgrid[0:720, 0:720].astype(float)
+        r = np.hypot(xx + 0.5 - 360, yy + 0.5 - 360)
+        ang = (np.degrees(np.arctan2(yy - 360, xx - 360)) // 3).astype(int)
+        for lo, hi in ((-4, 0), (0, 4)):
+            ring = (r > 216 + lo) & (r <= 216 + hi) & (yy > 250)
+            rays = np.mean([m["ink"][ring & (ang == a)].max() >= 0.5 for a in np.unique(ang[ring])])
+            assert rays >= 0.95, "the comic: a man is outlined, inside his edge and out (%.0f %% of it)" % (100 * rays)
+        ink_y = float(np.array(LOOK["INK"]) @ np.array(LUMA))
+        assert ink_y * 24389 / 27 <= 4.0, "the comic: the line is black (L* %.1f)" % (ink_y * 24389 / 27)
+        assert LOOK["LINE_FIGHTER_PX"] > LOOK["LINE_WORLD_PX"] > 0.0, \
+            "the comic: a man's line is heavier than the world's (%.1f and %.1f px)" % (LOOK["LINE_FIGHTER_PX"], LOOK["LINE_WORLD_PX"])
+
+        # the marks, at the game's size: a ground in shadow is ruled with
+        # stripes, a wall in shadow dotted, a lit one neither, a man neither
+        def flat(t, man=False, wall=False, alb=0.11):
+            C, A, N, D, f = _flat(96, alb, lit=t, depth=600.0, fighter=man, h=1080)
+            if wall:
+                N = np.zeros_like(N)
+                N[..., 0] = -1.0
+            return look(C, A, N, D, f)[1]
+        mid = (slice(200, 880), slice(16, 80))
+        g = flat(0.40)
+        col = g["stripes"][200:880, 48] > 0.2
+        bands = int((~col[:-1] & col[1:]).sum())
+        want = 680 / LOOK["STRIPE_PX"]
+        assert g["stripes"][mid].max() >= 0.3 and abs(bands - want) <= 2, \
+            "the comic: a shadow on the ground is ruled, a line every %d px (%d lines, wanted %.0f)" % (LOOK["STRIPE_PX"], bands, want)
+        assert g["screentone"][mid].max() == 0.0, "the comic: the ground has stripes, not dots"
+        assert flat(1.2)["stripes"][mid].max() == 0.0, "the comic: a lit ground is clean"
+        w = flat(0.40, wall=True)
+        assert w["screentone"][mid].max() >= 0.2 and w["stripes"][mid].max() == 0.0, \
+            "the comic: a wall in shadow is dotted, never striped (dots %.2f, stripes %.2f)" % (
+                w["screentone"][mid].max(), w["stripes"][mid].max())
+        for wall in (True, False):
+            mm = flat(0.2, man=True, wall=wall, alb=0.30)
+            assert mm["screentone"][mid].max() == 0.0 and mm["stripes"][mid].max() == 0.0, \
+                "the comic: no dots and no stripes on a man (dots %.2f, stripes %.2f)" % (
+                    mm["screentone"][mid].max(), mm["stripes"][mid].max())
+
+        # black kit: nearly black, but its line and its folds still show --
+        # CIE L* on the screen, grain and paper off
+        gp = LOOK["GRAIN"], LOOK["PAPER"]
+        LOOK["GRAIN"], LOOK["PAPER"] = 0.0, 0.0
+        try:
+            def lstar(alb, t, man):
+                C, A, N, D, f = _flat(96, alb, lit=t, depth=600.0, fighter=man, h=1080)
+                d, mk = look(C, A, N, D, f)
+                lin = np.where(d <= 0.04045, d / 12.92, ((np.clip(d, 0, 1) + 0.055) / 1.055) ** 2.4)
+                clear = (mk["screentone"][mid] < 0.02) & (mk["stripes"][mid] < 0.02) & (mk["ink"][mid] < 0.02)
+                y = float(np.median((lin @ np.array(LUMA))[mid][clear]))
+                return 116.0 * np.cbrt(y) - 16.0 if y > 216 / 24389 else y * 24389 / 27
+            deep, shade, lit = lstar(0.004, 0.04, True), lstar(0.004, 0.2, True), lstar(0.004, 1.2, True)
+            assert deep >= 12.0 and shade >= 20.0 and lit >= shade + 4.0, \
+                "the comic: black kit keeps its line and its folds (L* deep %.1f, shadow %.1f, lit %.1f)" % (deep, shade, lit)
+            ground = lstar(0.11, 0.40, False)
+            assert ground >= 20.0, "the comic: the ground's shadow is not a black slab (L* %.1f)" % ground
+
+            # matte: a glare looks no brighter than the lit tone, on a man
+            # or on the world
+            for man in (True, False):
+                lit_l, glare = lstar(0.11, 1.2, man), lstar(0.11, 2.2, man)
+                assert abs(glare - lit_l) <= 1.0, "the comic: no gloss (a glare L* %.1f, lit %.1f, %s)" % (
+                    glare, lit_l, "on a man" if man else "on the world")
+
+            # the wraps' crimson stays crimson, lit or not
+            def hue_off(rgb, t):
+                C, A, N, D, f = _flat(96, 0.1, lit=t, depth=600.0, fighter=True, h=1080)
+                lin = np.array([v / 255.0 for v in rgb])
+                lin = np.where(lin <= 0.04045, lin / 12.92, ((lin + 0.055) / 1.055) ** 2.4)
+                A = np.broadcast_to(lin, A.shape).copy()
+                d, _m = look(A * t, A, N, D, f)
+                got = np.median(d.reshape(-1, 3), axis=0)
+                h0 = colorsys.rgb_to_hsv(*(v / 255.0 for v in rgb))[0]
+                h1 = colorsys.rgb_to_hsv(*got)[0]
+                return ((h1 - h0 + 0.5) % 1.0 - 0.5) * 360.0
+            for t in (0.2, 1.2):
+                off = hue_off((190, 0, 40), t)
+                assert abs(off) <= 8.0, "the comic: a crimson keeps its hue (%+.1f degrees at light %.1f)" % (off, t)
+        finally:
+            LOOK["GRAIN"], LOOK["PAPER"] = gp
+        # the names and numbers the C++ shares, in the comic too
+        _check_names()
+        _check_portrait(bite)
+    finally:
+        LOOK.clear()
+        LOOK.update(saved)
+        _FLAGS.clear()
+
+
+def _check_portrait(bite=None):
+    """The face on the comic's panel (SaudHud::Bust) is Saud's own: the
+    browser's skin and hair (assets/saud.js), and the cream of his top as the
+    Unreal build draws it (roster.UNREAL_SHOWS)."""
+    import re
+    h = open(os.path.join(ROOT, "Source", "SaudFighter", "Combat", "SaudAnime.h"), encoding="utf-8").read()
+    if bite == "comic_wrong_face":
+        h = h.replace("Skin{0.5089f", "Skin{0.7000f")
+    js = open(os.path.join(ROOT, "..", "saud-fighter", "assets", "saud.js"), encoding="utf-8").read()
+    roster = open(os.path.join(ROOT, "Tools", "blender", "hero", "roster.py"), encoding="utf-8").read()
+    want = {"Skin": re.search(r"col: \{ skin:'(#[0-9a-fA-F]{6})'", js).group(1),
+            "Hair": re.search(r"hair:\s*'(#[0-9a-fA-F]{6})'", js).group(1),
+            "Top": re.search(r'\("saud", "top"\):\s*"(#[0-9a-fA-F]{6})"',
+                             roster[roster.index("UNREAL_SHOWS = {"):]).group(1)}
+    bust = h[h.index("namespace Bust"):]
+    bust = bust[:bust.index("\n\t}")]
+    for name, css in want.items():
+        m = re.search(r"constexpr FRgba %s\{([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f" % name, bust)
+        assert m, "SaudHud::Bust has no %s" % name
+        for got, k in zip(m.groups(), (1, 3, 5)):
+            v = int(css[k:k + 2], 16) / 255.0
+            lin = v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+            assert abs(float(got) - lin) < 2e-4, "the panel's %s is not Saud's %s" % (name.lower(), css)
+
+
+# The sabotages of the comic's own rules (the rest break the dark anime's).
+COMIC_BITES = ("comic_no_ink", "comic_spotty_men", "no_stripes", "stripes_anywhere", "comic_black_kit",
+               "comic_reds", "comic_wrong_face", "comic_gloss")
+
+
+def check(bite=None, rig=None):
+    """Every rule, each on the table it was written for: the dark anime's on
+    LOOK's base values, the comic's with its own laid over them. The style
+    the header asks for is put back after."""
+    on = _ON
+    try:
+        if bite not in COMIC_BITES:
+            apply_style(False)
+            _check_base(bite, rig)
+        apply_style(True)
+        _check_comic(bite)
+    finally:
+        apply_style(on)
+    return True
+
+
 def _bite(b):
     """One sabotage: (caught, the check's own words)."""
     try:
@@ -5895,7 +6288,8 @@ def palette_csv():
 # ------------------------------------------------------------------- editor
 # path -> (code, the MPC parameters it reads, where it runs)
 MATERIALS = {
-    MATERIAL_PATH: (hlsl, ("Impact", "ImpactInvert", "Key", "Boil", "InkColour", "EmberColour"), "BL_SCENE_COLOR_AFTER_DOF"),
+    MATERIAL_PATH: (hlsl, ("Impact", "ImpactInvert", "Key", "Boil", "Night", "InkColour", "EmberColour"),
+                    "BL_SCENE_COLOR_AFTER_DOF"),
     FRAME_PATH: (hlsl_frame, ("Impact", "Speed", "SpeedCentreX", "SpeedCentreY", "SpeedSeed", "Boil")
                  + FIRE_PARAMS + HIT_PARAMS + SHOCK_PARAMS + POWER_PARAMS + SYS_PARAMS + IKVIEW_PARAMS
                  + ("InkColour", "BoneColour", "BloodColour", "EmberColour", "SystemColour", "IceColour", "ShadowColour"),

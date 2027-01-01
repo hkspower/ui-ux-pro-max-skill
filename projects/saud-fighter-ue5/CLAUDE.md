@@ -13,6 +13,11 @@ place looks like.
 
 ## Art direction
 
+**Since 2027-01-01 (Riyadh) it wears a cel-shaded comic** while
+`SaudAnime::bComicStyle` is true: black outlines, flat bright tones, dots
+and stripes in the shadows. It replaces "No ink" below for as long as it is
+on. See "The comic theme", at the end.
+
 **Since 2026-09-24 (Riyadh) this build is an adult Japanese anime: a gritty
 fight seinen** -- the register of *Baki*, *Kengan Ashura*, *Hajime no Ippo*.
 Asked by the author as "make all theme game style like adult japanese
@@ -7913,3 +7918,73 @@ kick puts an arm through anyone; the jab of Saud's combo and AL-WAHSH's first
 frame still touch, as before. One older `bites.txt` line on the planted feet
 still does not apply (left as it was). **Not checked:** nothing compiled or
 played in Unreal.
+
+## The comic theme -- 2027-01-01
+
+Asked as "make new visual theme style", then "make more animation theme" with
+three pictures of a cel-shaded comic game ("same this"). Only the drawing
+style is taken: Saud, the men and the souq are ours, and nothing of the
+pictures' characters, names or art.
+
+**Switch:** `SaudAnime::bComicStyle` (`Combat/SaudAnime.h`), true.
+`bAnimeStyle` stays false. Set `bComicStyle` false for the realistic look of
+2026-12-22. The preview tools read the header.
+
+**The picture** (`COMIC` over `LOOK` in `Tools/look/anime_look.py`): flat
+lit / shadow / deep tones and bright colour; black outlines, thick on a man
+and thin on the world; a dot screen on shadowed walls and stripes on shadowed
+ground, neither on a man; a painted blue day sky with white clouds and a blue
+haze. A man's dark floor lifts toward his own colour (`FLOOR_OWN`), or Saud's
+wine trousers draw violet. The newer hit and fire effects stay.
+
+**Matte** (asked "remove gloss visual", 2027-01-01): a glare is drawn as the
+lit tone (`Q_HIGHLIGHT` = `Q_LIT`), the HUD's health bars lost the glint
+along their top, and the preview renders the comic with the cloth's sheen off
+-- Cycles' base colour carries it, the engine's imported materials have none.
+`_check_comic` holds a glare to the lit tone; `comic_gloss` breaks it.
+
+**Night levels:** `L_MonkeyIsland` and `L_Prologue` get the comic's night, not
+its day sky: indigo, a bigger moon, a few stars, violet clouds.
+`USaudLookSubsystem` sets `MPC_Anime.Night` from the map's name; the numbers
+are `NIGHT_*` in `COMIC`. The engine's height fog there keeps the dark look's
+air (`LOOK["LEVEL_AIR"]`): the comic's pale day haze turned the island's night
+pale blue and failed `build_world.py`'s plum rule.
+
+**Gate portals:** the comic never whitens a lamp (`EMIT_WHITE_FROM` 1000), or
+the portals drew washed white.
+
+**HUD** (`SaudHud`, when `FHudState::bComic`): Saud's portrait badge, a
+slanted lime health bar in eight cuts, stamina, rage and MP on one line, a
+comic combo burst. Two palette colours, Lime and Cyan
+(`DT_LookColors.csv`). A check ties the portrait's skin, hair and top to his
+real ones.
+
+**Strikes** (`real_fx.py`, `SWOOSH`): a heavy punch or kick drags a flat
+white crescent with a thin second arc; the fire punch keeps its flames.
+
+**Checks:** `anime_look.py` runs the dark look's and the comic's separately;
+`real_fx.py --hlsl` compares both trails' shader with the preview. The map and
+gate checks count the comic's lines, dots and stripes as drawn dark.
+`anime_preview.py --night-check` and `--graded-check` turn the comic off
+first: both measure the dark anime, on its own numbers.
+
+**Known, not changed:**
+- The kit colour rule (`finish.kit_shows`, Delta E 6): 9 of 11 lines are over
+  under the comic (6 of 11 before it). Saud's trousers pass (1.8); his cream
+  top (10.0) and red band (10.0) draw a shade off; the thug's lilac is the
+  furthest (18). Matching them exactly needs a grade of their own for the men.
+- The menus are still the System's windows.
+- The dark anime's shader and preview differ on about 3 % of the men's pixels,
+  as they did before this.
+- Two of `portal.py --bite`'s break-tests (`hot_flare`, `hot_open`) do not
+  trip under the comic.
+- The same as before this (on 45a2e02): `build_world.py --bite` 31 of 47,
+  `build_souq.py --bite` 59 of 72; `--graded-check` misses two fire limits
+  (lemon yellow on the street, a grey fire at the souq gate); and with the
+  comic off, `portal.py`'s screen rules fail.
+- The IK sheet (`ik_sheet.py`) and the saved pictures under `Docs/renders/`
+  still show the old look.
+
+**Not verified:** nothing compiled or played in Unreal. The shader of the
+tones pass was built with g++ against a stand-in and matched the preview on
+the souq fight frame; pictures are Blender previews.

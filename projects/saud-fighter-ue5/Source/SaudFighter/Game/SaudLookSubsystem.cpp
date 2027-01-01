@@ -63,6 +63,11 @@ void USaudLookSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 
+	// A night level keeps its night (GetMapName carries PIE's prefix).
+	const FString Map = InWorld.GetMapName();
+	const bool bNight = Map.Contains(SaudGameplay::NightIslandLevel) || Map.Contains(SaudGameplay::PrologueLevel);
+	Write(ESlot::Night, SaudAnime::Param::Night, bNight ? 1.f : 0.f);
+
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -76,7 +81,7 @@ void USaudLookSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Volume->Priority = 10.f;
 		Volume->BlendWeight = 1.f;
 		Volume->Settings.AddBlendable(Frame, 1.f);    // the effects
-		if (!SaudAnime::bAnimeStyle)
+		if (!SaudAnime::bAnimeStyle && !SaudAnime::bComicStyle)
 		{
 			return;        // the engine's own tones and film
 		}

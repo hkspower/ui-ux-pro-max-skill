@@ -149,6 +149,14 @@ FX = {
     "TRAIL_FINE": (9.0, 2.4), "TRAIL_HOT": 0.34,
     "TRAIL_FIRE_W": 9.0, "TRAIL_TEAR": 3.2, "TRAIL_FIRE_N": 4.5, "TRAIL_FIRE_RUN": 14.0, "TRAIL_FIRE_SWAY": 7.0, "TRAIL_CUTS": 4, "TRAIL_FIRE_CLEAR": (4.0, 30.0),
     "TRAIL_BOUND": 40.0,                   # (a burning trail's glow has died away by then; 24 cut it off in a line)
+    # the comic's swoosh, in place of a heavy blow's light while the look's
+    # SWOOSH is 1 (2027-01-01): a flat white crescent, SWOOSH_W figure px to
+    # its outer edge SWOOSH_PEAK of the way from the contact to the tail and
+    # SWOOSH_IN of that inside the path, a sharp point at each end; outside it
+    # a thin arc, SWOOSH_OUT further, over SWOOSH_ARC of its length. Flat:
+    # no glow, no ink, nothing of it on him or on another man
+    "SWOOSH_W": 6.5, "SWOOSH_PEAK": 0.3, "SWOOSH_IN": 0.3, "SWOOSH_OUT": 2.6, "SWOOSH_ARC_W": 0.85,
+    "SWOOSH_ARC": (0.1, 0.7), "SWOOSH_A": 0.96, "SWOOSH_COL": (1.0, 0.975, 0.93), "SWOOSH_ON_HIM": 0.0,
     # Saud's rage: how far it reaches (times AURA_PX), its noise, how much it
     # covers, the light it lays on his own edge
     "AURA_REACH": 1.92, "AURA_CELL": 9.0, "AURA_COVER": 0.74, "AURA_LIGHT": 0.30,
@@ -224,7 +232,8 @@ def _dict():
     d["AIR_R0"], d["AIR_R1"] = two(FX["AIR_R"][0][0], FX["AIR_R"][1][0]), two(FX["AIR_R"][0][1], FX["AIR_R"][1][1])
     for k in ("SPARK_LIFE", "FAN_SIDE", "PARRY_R", "DUST_R", "GROUND_R", "GROUND_DEEP", "GROUND_HIGH", "BURN_AHEAD", "BURN_SIDE", "BURN_BACK",
               "BURN_RISE", "BURN_WARP", "BURN_MAN_CM", "BURN_HEAT", "LIT", "WAVE_R", "W_VARY", "GRIT_OUT", "GRIT_UP", "GRIT_R",
-              "TRAIL_FINE", "TRAIL_FIRE_CLEAR", "EYE_STREAK", "AURA_SPAN", "AURA_PAD", "GROUND_BILLOW", "GROUND_EARTH", "GROUND_TEAR", "GROUND_TOP"):
+              "TRAIL_FINE", "TRAIL_FIRE_CLEAR", "EYE_STREAK", "AURA_SPAN", "AURA_PAD", "GROUND_BILLOW", "GROUND_EARTH", "GROUND_TEAR", "GROUND_TOP",
+              "SWOOSH_ARC"):
         for i, v in enumerate(FX[k]):
             d[k + str(i)] = _f(v)
     d["MAXN"], d["MAXD"], d["GN"], d["GRIT_I"] = str(max(FX["N"])), str(max(FX["DUST_N"])), str(FX["GROUND_N"]), str(FX["GRIT_N"])
@@ -791,10 +800,48 @@ if (Aura > 0.0 && EyeScale > 0.0)
 """ % d
 
 
-def hlsl_system():
+# the trail of a heavy blow that is not a burning punch's, as the C++ takes it
+TRAIL_LIGHT_HLSL = r"""        else
+        {
+            // streaked along the way it went, as a fast limb smears: evenly lit it was a neon tube
+            %(NOISE_V)s
+            float Tg = exp(-Te * Te / (%(TRAIL_GLOW)s * %(TRAIL_GLOW)s));
+            float Tm = Tdist / max(%(TRAIL_CORE)s * Tw, 0.8 * TPf);
+            Out = lerp(Out, SystemD, saturate(%(TRAIL_A)s * exp(-Te * Te) * (0.15 + 1.7 * Nt3 * Nt3 * 1.6)) * TAl * Tshow);
+            Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate((IceD * %(TRAIL_HOT)s * exp(-Tm * Tm) + SystemD * (0.04 + 0.45 * saturate(Out)) * Tg) * TAl * Tshow));
+        }
+"""
+
+# ... and the comic's (system()'s swoosh line for line)
+TRAIL_SWOOSH_HLSL = r"""        else
+        {
+            // the comic's swoosh: the path's own turn says which side is outside
+            float Kturn = (Tq[2].x - Tq[0].x) * (Tq[5].y - Tq[2].y) - (Tq[2].y - Tq[0].y) * (Tq[5].x - Tq[2].x) < 0.0 ? -1.0 : 1.0;
+            float Ko = -Kturn * Tsd * Tdist;
+            float Ks = saturate(Tsh / max(Keep, 1e-6));
+            float Kthin = 0.35 + 0.65 * saturate(Keep);
+            float Klive = Tsh < Keep ? 1.0 : 0.0;
+            float Kw = %(SWOOSH_W)s * Kthin * pow(max(sin(3.14159265 * pow(max(Ks, 1e-6), %(SWOOSH_G)s)), 0.0), 0.8) * Klive;
+            float Kr = max(length(Tp - Tq[0]) - %(L_SYS_TRAIL_CLEAR)s, 0.0);
+            float Kb = min(Kw, 0.9 * Kr);
+            float Kc = saturate((Kb - Ko) / TPf + 0.5) * saturate((Ko + %(SWOOSH_IN)s * Kb) / TPf + 0.5) * saturate(Kb / TPf);
+            float Ku = saturate((Ks - %(SWOOSH_ARC0)s) / (%(SWOOSH_ARC1)s - %(SWOOSH_ARC0)s));
+            float Ka = min(%(SWOOSH_ARC_W)s * Kthin * sin(3.14159265 * Ku), 0.5 * Kr) * Klive;
+            Kc = max(Kc, saturate((Ka - abs(Ko - Kw - %(SWOOSH_OUT)s)) / TPf + 0.5) * saturate(Ka / (0.5 * TPf)));
+            Out = lerp(Out, %(SWOOSH_COL)s, Kc * %(SWOOSH_A)s * saturate(3.0 * Left) * Tshow);
+        }
+"""
+
+
+def hlsl_system(swoosh=None):
     """The System's events and the trail, realistic. The SYS_PARAMS; D, UV,
-    VUV, Aspect, Fighter, Dir8, Spx, VtoB, SelfC and the palette in scope."""
+    VUV, Aspect, Fighter, Dir8, Spx, VtoB, SelfC and the palette in scope.
+    `swoosh`: the comic's trail for the light one (None: the look's SWOOSH)."""
     d = _dict()
+    swoosh = _look()["SWOOSH"] > 0.5 if swoosh is None else swoosh
+    d["ON_HIM"] = d["SWOOSH_ON_HIM" if swoosh else "TRAIL_ON_HIM"]
+    d["SWOOSH_G"] = _f(math.log(0.5) / math.log(FX["SWOOSH_PEAK"]))
+    d["SWOOSH_COL"] = _f3(FX["SWOOSH_COL"])
     d["NOISE_P"] = _noise("Np1", "float2(Pv.x / 7.0, (Pv.y + %s * SysPillarAge) / 70.0)" % d["L_SYS_PILLAR_RISE"], "21.0")
     d["NOISE_Q"] = _noise("Np2", "float2(Pv.x / 2.2, (Pv.y + 1.3 * %s * SysPillarAge) / 26.0)" % d["L_SYS_PILLAR_RISE"], "22.0")
     d["NOISE_R"] = _noise("Nr", "(Rv / max(Ar, 1e-3) * 2.6 + float2(9.0, 9.0 - 2.0 * RAge))", "(31.0 + r)")
@@ -806,6 +853,7 @@ def hlsl_system():
     d["MASK"] = _mask("SysB", "SysDepth - %s" % d["L_SYS_BEHIND_CM"], d["SYS_SOFT_CM"])
     d["MASK_G"] = _mask("GateB", "SysFlashDepth - %s" % d["L_SYS_GATE_BEHIND_CM"], d["GATE_SOFT_CM"])
     d["MASK_T"] = _mask("TrailB", "TrailDepth - %s" % d["BEHIND_CM"], d["SOFT_CM"])
+    d["LIGHT"] = (TRAIL_SWOOSH_HLSL if swoosh else TRAIL_LIGHT_HLSL) % d
     return r"""
 // 8d. the System's events, realistic (Tools/look/real_fx.py): the same
 // colours, sizes and lengths, as light -- a column with soft sides and
@@ -947,7 +995,7 @@ if (TrailAge >= 0.0 && TrailAge < %(L_SYS_TRAIL_S)s && TrailScale > 0.0)
         float Tw = max((TFire ? %(TRAIL_FIRE_W)s : %(TRAIL_W)s) * pow(max(Tl, 1e-6), 0.75), 1.2 * TPf);
         // (a burning one melts into the burst it ends in: cut off round, its end lay over the burst's heart as a plug)
         float Tshow = TrailB * smoothstep(TFire ? %(TRAIL_FIRE_CLEAR0)s : %(L_SYS_TRAIL_CLEAR)s - 2.0, TFire ? %(TRAIL_FIRE_CLEAR1)s : %(L_SYS_TRAIL_CLEAR)s + 2.0, length(Tp - Tq[0]))
-                    * (1.0 - (TFire ? 1.0 : 1.0 - %(TRAIL_ON_HIM)s) * SelfC);
+                    * (1.0 - (TFire ? 1.0 : 1.0 - %(ON_HIM)s) * SelfC);
         if (!TFire)
         {
             float Tman = 0.0;          // (how much of this pixel is another man: the light passes behind him)
@@ -978,16 +1026,7 @@ if (TrailAge >= 0.0 && TrailAge < %(L_SYS_TRAIL_S)s && TrailScale > 0.0)
             Out = lerp(Out, Tc, smoothstep(0.0, 0.35, Ti) * smoothstep(0.0, 0.25, Tl) * 0.95 * Tshow);
             Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate(%(FIRE_MID)s * exp(-Te * Te / 3.61) * 0.24 * TAl * Tshow));
         }
-        else
-        {
-            // streaked along the way it went, as a fast limb smears: evenly lit it was a neon tube
-            %(NOISE_V)s
-            float Tg = exp(-Te * Te / (%(TRAIL_GLOW)s * %(TRAIL_GLOW)s));
-            float Tm = Tdist / max(%(TRAIL_CORE)s * Tw, 0.8 * TPf);
-            Out = lerp(Out, SystemD, saturate(%(TRAIL_A)s * exp(-Te * Te) * (0.15 + 1.7 * Nt3 * Nt3 * 1.6)) * TAl * Tshow);
-            Out = 1.0 - (1.0 - saturate(Out)) * (1.0 - saturate((IceD * %(TRAIL_HOT)s * exp(-Tm * Tm) + SystemD * (0.04 + 0.45 * saturate(Out)) * Tg) * TAl * Tshow));
-        }
-    }
+%(LIGHT)s    }
 }
 """ % d
 
@@ -1697,7 +1736,9 @@ def system(out, D, saud, fx, fighter=None):
         wide = np.maximum((FX["TRAIL_FIRE_W"] if burn else FX["TRAIL_W"]) * full ** 0.75, 1.2 * pf)
         clear = _smooth(*(FX["TRAIL_FIRE_CLEAR"] if burn and "blunt_trail" not in _FLAGS else (L["SYS_TRAIL_CLEAR"] - 2.0, L["SYS_TRAIL_CLEAR"] + 2.0)),
                         np.hypot(tx - q[0][0][0], ty - q[0][0][1]))
-        show = tb * clear * (1.0 - (0.0 if "trail_on_him" in _FLAGS else (1.0 if burn else 1.0 - FX["TRAIL_ON_HIM"])) * selfc) * box
+        swoosh = L["SWOOSH"] > 0.5 and not burn                   # (the comic's, for the light one)
+        on_him = FX["SWOOSH_ON_HIM" if swoosh else "TRAIL_ON_HIM"]
+        show = tb * clear * (1.0 - (0.0 if ("swoosh_on_him" if swoosh else "trail_on_him") in _FLAGS else (1.0 if burn else 1.0 - on_him)) * selfc) * box
         if fighter is not None and not burn and "trail_on_men" not in _FLAGS:
             show = show * (1.0 - np.clip(_self(fighter > 0) - selfc, 0.0, 1.0) * (1.0 - FX["TRAIL_ON_MAN"]))
         al = np.maximum(life, 1e-6) ** 1.1 * left
@@ -1719,6 +1760,27 @@ def system(out, D, saud, fx, fighter=None):
             # (gone where the trail has drawn back: left a pixel wide, it lay over the sky as a scratch)
             new = _lerp(out, col, (_smooth(0.0, 0.35, t) * (1.0 if "scratch_fire" in _FLAGS else _smooth(0.0, 0.25, life)) * 0.95 * show)[..., None])
             new = _screen(new, np.array(FX["FIRE_MID"]) * (np.exp(-e * e / 3.61) * 0.24 * al * show)[..., None])
+        elif swoosh:
+            # the comic's: a flat white crescent, thickest SWOOSH_PEAK down it, and a thin arc outside it
+            turn = -1.0 if (pts[2][0] - pts[0][0]) * (pts[5][1] - pts[2][1]) - (pts[2][1] - pts[0][1]) * (pts[5][0] - pts[2][0]) < 0.0 else 1.0
+            if "arc_inside" in _FLAGS:
+                turn = -turn
+            o = -turn * sign * dist
+            ks = np.clip(along / max(keep, 1e-6), 0.0, 1.0)
+            thin = 0.35 + 0.65 * min(max(keep, 0.0), 1.0)
+            live = (along < keep).astype(float)
+            g = math.log(0.5) / math.log(FX["SWOOSH_PEAK"])
+            belly = np.maximum(np.sin(math.pi * np.maximum(ks, 1e-6) ** g), 0.0) ** 0.8
+            ww = FX["SWOOSH_W"] * thin * (1.0 if "blunt_swoosh" in _FLAGS else belly) * live
+            r = np.maximum(np.hypot(tx - q[0][0][0], ty - q[0][0][1]) - L["SYS_TRAIL_CLEAR"], 0.0)
+            b = np.minimum(ww, 0.9 * r)
+            aa = pf * (12.0 if "soft_swoosh" in _FLAGS else 1.0)
+            cov = np.clip((b - o) / aa + 0.5, 0.0, 1.0) * np.clip((o + FX["SWOOSH_IN"] * b) / aa + 0.5, 0.0, 1.0) * np.clip(b / aa, 0.0, 1.0)
+            u = np.clip((ks - FX["SWOOSH_ARC"][0]) / (FX["SWOOSH_ARC"][1] - FX["SWOOSH_ARC"][0]), 0.0, 1.0)
+            wa = np.minimum(FX["SWOOSH_ARC_W"] * thin * np.sin(math.pi * u), 0.5 * r) * live
+            if "no_outer_arc" not in _FLAGS:
+                cov = np.maximum(cov, np.clip((wa - np.abs(o - ww - FX["SWOOSH_OUT"])) / aa + 0.5, 0.0, 1.0) * np.clip(wa / (0.5 * aa), 0.0, 1.0))
+            new = _lerp(out, np.array(FX["SWOOSH_COL"]), (cov * FX["SWOOSH_A"] * min(max(3.0 * left, 0.0), 1.0) * show)[..., None])
         else:
             g = np.exp(-e * e / FX["TRAIL_GLOW"] ** 2)
             m = dist / np.maximum(FX["TRAIL_CORE"] * wide, 0.8 * pf)
@@ -1790,7 +1852,9 @@ BITES = ("no_air", "no_flash", "no_dust", "no_ground", "all_round", "still_spark
          # 2026-12-31, "improve hits"
          "no_star", "no_snap", "dust_on_face", "thick_over_man", "hard_man",
          # ... "fix fire vsf"
-         "white_flame", "flame_on_arm", "pale_fringe", "stiff_flame", "no_holes", "halo_man", "smudge_fire", "scratch_fire")
+         "white_flame", "flame_on_arm", "pale_fringe", "stiff_flame", "no_holes", "halo_man", "smudge_fire", "scratch_fire",
+         # 2027-01-01, the comic's swoosh
+         "blunt_swoosh", "no_outer_arc", "arc_inside", "soft_swoosh", "swoosh_on_him")
 
 
 def _alone(pic, D, sh, S=None, rage=0.0, on=(), fighter=None):
@@ -1807,6 +1871,77 @@ def _alone(pic, D, sh, S=None, rage=0.0, on=(), fighter=None):
 
 
 def check():
+    """The light trail and everything else on the look without the comic,
+    the comic's swoosh with it; the style the header asks for put back."""
+    import anime_look as AL
+    on = AL._ON
+    try:
+        AL.apply_style(False)
+        _check_light()
+        AL.apply_style(True)
+        _check_swoosh()
+    finally:
+        AL.apply_style(on)
+
+
+def _check_swoosh():
+    """The comic's trail: a flat white crescent, a sharp point at each end, a
+    thin arc outside its bend, hidden by anyone, drawn back and gone."""
+    import numpy as np
+    H, W = 240, 320
+    s = 0.016
+    px = s * H                                     # one figure pixel, in screen pixels
+    grey = np.full((H, W, 3), 0.25)
+    nobody = np.zeros((H, W), bool)
+    far, near = np.full((H, W), 1400.0), np.full((H, W), 500.0)
+    diff = lambda a, b: np.abs(a - b).max(axis=2)
+    line = tuple((0.80 - 0.12 * i, 0.5) for i in range(6))       # straight, the contact first
+    tr = dict(trail=0.05, trail_pts=line, trail_depth=600.0, trail_scale=s)
+    o = system(grey, far, nobody, tr)
+    lit = diff(o, grey) > 0.02
+    flat = np.abs(o - np.array(FX["SWOOSH_COL"])).max(axis=2) < 0.05
+    assert lit.sum() > 600 and flat.sum() > 0.75 * lit.sum(), "the swoosh is not flat white (%.2f of it)" % (flat.sum() / max(lit.sum(), 1))
+    assert (np.abs(_grid((H, W), 0.5, 0.5, s)[1])[lit]).max() < 11.0, "the swoosh glows past its own arc"
+
+    def runs(col):
+        """The lit runs down one column: (first row, length)."""
+        on = np.flatnonzero(np.diff(np.concatenate(([0], col.astype(int), [0]))))
+        return [(a, b - a) for a, b in zip(on[::2], on[1::2])]
+
+    def body(t):
+        """Thickness of the crescent itself, `t` of the way from contact to tail."""
+        col = lit[:, int(round((0.80 - 0.60 * t) * W))]
+        return max([n for a, n in runs(col) if a <= 0.5 * H + px and a + n >= 0.5 * H - px] or [0])
+    belly = body(0.3)
+    assert belly > 5.0 * px, "the swoosh is thin in its belly (%.1f px)" % (belly / px)
+    assert body(0.97) < 0.3 * belly and body(0.1) < 0.4 * belly, \
+        "the swoosh is blunt at an end (%.2f at the tail, %.2f at the head)" % (body(0.97) / belly, body(0.1) / belly)
+    two = runs(lit[:, int(round((0.80 - 0.60 * 0.35) * W))])
+    assert len(two) == 2 and min(n for _, n in two) < 0.4 * max(n for _, n in two), "the swoosh has no thin arc beside it (%d runs)" % len(two)
+    # the arc is outside the bend: a half circle about the middle
+    R = 14.0
+    bend = tuple(((0.5 * W + R * px * math.cos(math.radians(30.0 * i))) / W, (0.5 * H + R * px * math.sin(math.radians(30.0 * i))) / H) for i in range(6))
+    lb = diff(system(grey, far, nobody, dict(tr, trail_pts=bend)), grey) > 0.5
+    rad = np.hypot(*_grid((H, W), 0.5, 0.5, s))
+    assert (lb & (rad > R + FX["SWOOSH_W"] + 1.0)).sum() > 100 and (lb & (rad < R - 0.6 * FX["SWOOSH_W"])).sum() == 0, \
+        "the swoosh's arc is not outside its bend"
+    # drawn under nobody: not over a nearer man, him, or the man it crosses
+    assert diff(system(grey, near, nobody, tr), grey).max() == 0.0, "the swoosh is drawn over a nearer man"
+    assert diff(system(grey, far, ~nobody, tr), grey).max() < 0.02, "the swoosh is drawn over him"
+    other = np.zeros((H, W), bool)
+    other[:, W // 2:] = True
+    ot = diff(system(grey, far, nobody, tr, fighter=other), grey)
+    assert ot[:, W // 2 + 3:].max() < 0.01 and ot[:, :W // 2 - 3].max() > 0.5, "the swoosh is drawn over the man it crosses"
+    # held whole, then drawn back into the contact
+    assert diff(system(grey, far, nobody, dict(tr, trail=0.15)), o).max() < 0.01, "the swoosh changes while it is held"
+    late = diff(system(grey, far, nobody, dict(tr, trail=0.30)), grey)
+    assert late[:, :int(0.55 * W)].max() < 0.01 and late.max() > 0.2, "the swoosh's tail is not drawn back"
+    fr = system(grey, far, nobody, dict(tr, trail_burn=1.0))
+    m = diff(fr, grey) > 0.2
+    assert m.sum() > 60 and (fr[m][:, 1] > fr[m][:, 2]).mean() > 0.9, "a burning punch's trail is not fire in the comic"
+
+
+def _check_light():
     import numpy as np
     H, W = 240, 320
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
@@ -2352,10 +2487,11 @@ def run_hlsl(cases, W=320, H=240):
     names = [n for n, _ in AL.MPC_SCALARS]
     colours = "".join("const float4 %s(%s, 1.0);\n" % (n, ", ".join("%.17g" % v for v in AL.LOOK[k])) for n, k in AL.MPC_VECTORS)
     grain, AL.LOOK["GRAIN"] = AL.LOOK["GRAIN"], 0.0           # (the grain is not an effect: off, so that only they are compared)
+    on, AL._ON = AL._ON, False          # (nor the comic's own corners and levels: the frame's, not an effect's)
     try:
         body = AL.hlsl_frame()
     finally:
-        AL.LOOK["GRAIN"] = grain
+        AL.LOOK["GRAIN"], AL._ON = grain, on
     src = SHIM + "".join("F %s = 0;\n" % n for n in names) + colours + "float3 frame()\n{\n" + as_cpp(body) + "}\n" + """
 #undef float
 }
@@ -2455,6 +2591,8 @@ def check_hlsl():
     case(sysfx=dict(flash=0.12, flash_x=0.5, flash_y=0.4, flash_depth=900.0, flash_scale=s))
     for burnt in (0.0, 1.0):
         case(sysfx=dict(trail=0.22, trail_pts=pts, trail_depth=605.0, trail_scale=s, trail_burn=burnt))
+    case(sysfx=dict(trail=0.05, trail_pts=pts, trail_depth=605.0, trail_scale=s))
+    case(sysfx=dict(trail=0.08, trail_pts=tuple((0.62 - 0.05 * i, 0.45) for i in range(6)), trail_depth=605.0, trail_scale=2.0 * s))
     case(wound=0.7, quest=0.3)
     got = run_hlsl(cases, W, H)
     worst = [float(np.abs(np.clip(g, 0, 1) - np.clip(w, 0, 1)).max()) for g, w in zip(got, want)]
@@ -2467,7 +2605,13 @@ if __name__ == "__main__":
     check()
     print("realistic effects: the checks pass")
     if "--hlsl" in sys.argv:
-        print("the shader's code, built and run: %d pictures the same as the mirror's (worst pixel %.1e)" % check_hlsl())
+        import anime_look as AL
+        on = AL._ON
+        for comic in (False, True):
+            AL.apply_style(comic)
+            print("the shader's code%s, built and run: %d pictures the same as the mirror's (worst pixel %.1e)"
+                  % (((" with the comic's swoosh" if comic else ""),) + check_hlsl()))
+        AL.apply_style(on)
     if "--bite" in sys.argv:
         caught = 0
         for b in BITES:
