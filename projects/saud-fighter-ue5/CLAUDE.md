@@ -7988,3 +7988,28 @@ first: both measure the dark anime, on its own numbers.
 **Not verified:** nothing compiled or played in Unreal. The shader of the
 tones pass was built with g++ against a stand-in and matched the preview on
 the souq fight frame; pictures are Blender previews.
+
+## The Blender fight -- 2027-01-01
+
+Asked "make game im use blender", settled as one playable Blender file. It is
+a smaller extra version; Unreal is still the game.
+
+- **Play:** open `Tools/blender/scenes/SaudFight.blend` in Blender 5.3 on a
+  Mac or PC, then press the run button over the code (or Alt+P, Option+P on a
+  Mac, with the mouse over it). WASD or arrows move, J punches, K kicks, L
+  blocks (press as a blow lands: parry), R fights again, Esc leaves.
+- **Holds:** the souq, its three waves of street men from `DT_Stages`, health
+  and stamina bars, titles in Arabic and English. No gamepad, sound, menus,
+  story, dash, rage or fire. Nothing heals between waves. The fight circle is
+  9 m.
+- **Files:** `saud_fight.py` is the game, embedded in the `.blend`: the C++
+  rules again in Python, with the numbers read from `Content/Data` at build.
+  `build_blender_game.py` makes the `.blend` from the souq fight scene. After
+  editing either, rebuild: `python3 Tools/blender/build_blender_game.py`.
+- **Checked:** it builds and reopens with the clips on the rigs (0.0 mm); bots
+  played it in Blender 5.3.1 without a window (the careful one won 5 of 6);
+  the screen text was drawn with 5.3.1; it was played by script in a real
+  Blender 5.0.1 window on a virtual screen (run button, keys, Esc, Alt+P,
+  knockout, fight again, opening another file).
+- **Not verified:** a real Mac or PC with 5.3, its speed on a real graphics
+  card, and play by a person.
