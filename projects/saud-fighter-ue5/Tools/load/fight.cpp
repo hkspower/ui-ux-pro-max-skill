@@ -37,6 +37,7 @@
 #include "../../Source/SaudFighter/Combat/SaudPlants.h"
 #include "../../Source/SaudFighter/Combat/SaudStances.h"
 #include "../../Source/SaudFighter/Combat/SaudSteer.h"
+#include "../../Source/SaudFighter/Combat/SaudStrikes.h"
 #include "../../Source/SaudFighter/Combat/SaudSystem.h"
 
 #include <algorithm>
@@ -59,7 +60,7 @@ const FVector Up(0.0, 0.0, 1.0);
 
 /** The bands a style throws from (ERangeBand), as bits. */
 enum EBand { Close = 1, Mid = 2, Long = 4, Out = 8 };
-enum EBlowRow { Jab, Cross, Hook, Kick, Knee, Special, NumBlows };
+enum EBlowRow { Jab, Cross, Hook, Kick, Knee, Special, Uppercut, Elbow, LowKick, NumBlows };
 
 /** A row of Content/Data/DT_Attacks.csv. */
 struct FBlowDef
@@ -105,8 +106,8 @@ struct FWaveSpec
 constexpr int NumSets = NumStyles + 1;          // Saud's is 0, a style's is its index + 1
 
 // stand-ins for what is the engine's or the level's, not the fight's
-constexpr float HalfHeight = 88.f;              // ACharacter's own capsule: the code sets none (fight_numbers.py checks)
-constexpr float BodyGap = 68.f;                 // two of its radii
+constexpr float HalfHeight = 88.f;              // ACharacter's own capsule: the code sets no height
+constexpr float CapsuleRadius = 34.f;           // its radius; SaudArena::BodyRadius widens one man's
 constexpr float Pi = 3.14159265f;
 constexpr float WorldRing = 37000.f;            // where the other districts are, cm: only "far"
 constexpr int FiresNear = 27;                   // fires the light picker is given
@@ -339,7 +340,7 @@ static FVector LimbRoot(const FMan& M, SaudIK::ELimb Limb, char Side)
 struct FClipBook
 {
     static constexpr int NumClips = SaudPlants::NumClips;
-    static constexpr int NumPicks = static_cast<int>(EClip::Parried) + 1;
+    static constexpr int NumPicks = static_cast<int>(EClip::HitLeg) + 1;
 
     const SaudPlants::FClip* Plants[NumClips];
     bool bTurns[NumClips] = {}, bGait[NumClips] = {}, bStand[NumClips] = {};
@@ -463,7 +464,12 @@ struct FFight
     // his pad (made up)
     FVector Push;                               // where he pushes the stick, in the world
     float PadWait = .5f, PadGuard = 0.f, PadTime = 0.f, LookX = 0.f;
-    int PadChain = 0, PadStep = 0, PadRolledFor = -1, PadRolledSerial = -1;
+    int PadChain = 0, PadStep = 0, PadRolledFor = -1, PadRolledSerial = -1, PadPressedSerial = -1;
+    SaudStrikes::FChain PadCombo;               // ASaudCharacter::Chain: which blow a press throws
+    SaudStrikes::FKept Kept;                    // a press made mid-swing, thrown when he is free
+    bool bLastManSlowed = false;                // AWaveDirector: the slow motion, once a wave
+    int Denials = 0, LastDenials = 0;           // ASaudCharacter: strikes refused for want of stamina
+    float SinceDenied = 1000.f;
 
     // once for the game
     SaudFeel::FState Feel;
@@ -613,12 +619,73 @@ struct FFight
         return Best;
     }
 
-    /** The player: he goes for the nearest man on his feet and strikes him in
-        chains, takes most of the blows he sees coming on his guard, steps out
-        of some, and lets his rage go when it is full. */
+    static constexpr SaudStrikes::EPress P = SaudStrikes::EPress::Punch, K = SaudStrikes::EPress::Kick,
+                                         E = SaudStrikes::EPress::None;
+    static constexpr SaudStrikes::EPress Chains[4][5] = { { P, P, P, P, E }, { P, P, K, E, E }, { P, P, P, K, E },
+                                                          { K, E, E, E, E } };
+
+    void NextPress()
+    {
+        if (Chains[PadChain][++PadStep] == E)
+        {
+            PadChain = Dice.Whole(0, 3);
+            PadStep = 0;
+            PadWait = Dice.Between(.1f, .4f);
+        }
+    }
+
+    /** The row a press throws at a man Gap away, as SaudStrikes names it. */
+    static int BlowOf(SaudStrikes::EPress Button, SaudStrikes::FChain& Chain, float Gap)
+    {
+        static const int Rows[] = { Jab, Cross, Hook, Uppercut, Elbow, Kick, LowKick, Knee };   // EMove's order
+        const SaudStrikes::EMove Move = Button == SaudStrikes::EPress::Kick
+            ? SaudStrikes::Kick(Chain, Gap) : SaudStrikes::Punch(Chain, Gap, ComboWindow);
+        return Rows[static_cast<int>(Move)];
+    }
+
+    /** ASaudCharacter::ThrowStrike, the man already faced. */
+    bool ThrowStrike(SaudStrikes::EPress Button, float Gap) { return StartAttack(0, BlowOf(Button, PadCombo, Gap)); }
+
+    /** ASaudCharacter::Tick after Super: the combo's window runs down, and a
+        press kept through the swing goes. */
+    void TickStrikes(float Dt)
+    {
+        FMan& S = Men[0];
+        SaudStrikes::Tick(PadCombo, Dt);
+        const SaudStrikes::EBody Body = S.State == SAttack ? SaudStrikes::EBody::Swinging
+            : IsBusy(S) || S.State == SDash ? SaudStrikes::EBody::Unable : SaudStrikes::EBody::Free;
+        switch (SaudStrikes::OnTick(Kept, Body))
+        {
+            case SaudStrikes::EDo::Throw:
+            {
+                const SaudStrikes::EPress Button = Kept.Press;
+                Kept = SaudStrikes::FKept();
+                int Near = NearestEnemy(true);
+                if (Near < 0) Near = NearestEnemy(false);
+                float Gap = std::numeric_limits<float>::max();
+                if (Near >= 0)
+                {
+                    const FVector Him = Men[static_cast<size_t>(Near)].At;
+                    Gap = SaudArena::Flat(Him - S.At);
+                    FaceTowards(S, Him);
+                }
+                ThrowStrike(Button, Gap);
+                break;
+            }
+            case SaudStrikes::EDo::Drop:
+                Kept = SaudStrikes::FKept();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The player: he goes for the nearest man on his feet and presses punch and
+        kick in chains, half the time before the last blow is over, takes most of
+        the blows he sees coming on his guard, steps out of some, and lets his
+        rage go when it is full. */
     void PlayPad(float Dt)
     {
-        static const int Chains[4][4] = { { Jab, Cross, Hook, -1 }, { Jab, Jab, Kick, -1 }, { Cross, Hook, Knee, -1 }, { Kick, -1, -1, -1 } };
         FMan& S = Men[0];
         PadTime += Dt;
         PadWait -= Dt;
@@ -629,6 +696,15 @@ struct FFight
         {
             S.bBlocking = false;
             PadWait = 0.f;              // and straight back at him
+        }
+        if (S.State == SAttack && Kept.Press == E && PadPressedSerial != S.MotionSerial)
+        {
+            PadPressedSerial = S.MotionSerial;      // one thought a swing
+            if (Dice.Roll() < .5f)
+            {
+                Kept.Press = Chains[PadChain][PadStep];
+                NextPress();
+            }
         }
         if (IsBusy(S) || S.State == SDash) return;
 
@@ -646,6 +722,7 @@ struct FFight
             {
                 FaceTowards(S, M.At);
                 S.bBlocking = true;
+                Kept = SaudStrikes::FKept();       // Input_BlockStarted
                 S.ParryWindow = Roll < .08f ? ParryWindow : 0.f;       // most guards are up too early to parry
                 PadGuard = .40f;
             }
@@ -653,6 +730,7 @@ struct FFight
             {
                 S.Stamina -= DashStamina;
                 S.State = SDash;
+                Kept = SaudStrikes::FKept();       // Input_Dash
                 S.Dash = DashSeconds;
                 S.Invulnerable = DashInvulnerable;
                 ++S.MotionSerial;
@@ -677,24 +755,27 @@ struct FFight
             }
             return;
         }
-        const int Next = Chains[PadChain][PadStep];
-        if (PadWait <= 0.f && Gap < BlowTable[Next].Reach - 8.f)
+        const SaudStrikes::EPress Next = Chains[PadChain][PadStep];
+        SaudStrikes::FChain Peek = PadCombo;        // what the press would throw, the chain not moved
+        if (PadWait <= 0.f && Gap < BlowTable[BlowOf(Next, Peek, Gap)].Reach - 8.f)
         {
             FaceTowards(S, Him);
-            if (StartAttack(0, Next))
+            if (ThrowStrike(Next, Gap))
             {
-                if (Chains[PadChain][++PadStep] < 0)
-                {
-                    PadChain = Dice.Whole(0, 3);
-                    PadStep = 0;
-                    PadWait = Dice.Between(.1f, .4f);
-                }
+                NextPress();
                 return;
             }
             PadWait = .3f;              // out of breath
         }
         if (Gap > 100.f) Push = Way;
         else Push = FVector(-Way.Y, Way.X, 0.0) * (.6 * std::sin(PadTime * .9f));       // in reach: round him
+    }
+
+    /** AEnemyFighter::ConfigureFromDefinition: a body wider than a man's gets a capsule as wide. */
+    static float RadiusOf(const FMan& M)
+    {
+        const float Wide = SaudArena::BodyRadius(M.Set);
+        return Wide > 0.f ? Wide : CapsuleRadius;
     }
 
     static void LaunchHim(FMan& M, const FVector& Speed)
@@ -743,8 +824,9 @@ struct FFight
             {
                 if (!IsAlive(Men[B])) continue;
                 const FVector Was = Men[A].At;
-                Men[A].At = SaudArena::PushApart(Was, Men[B].At, BodyGap);
-                Men[B].At = SaudArena::PushApart(Men[B].At, Was, BodyGap);
+                const float Gap = RadiusOf(Men[A]) + RadiusOf(Men[B]);
+                Men[A].At = SaudArena::PushApart(Was, Men[B].At, Gap);
+                Men[B].At = SaudArena::PushApart(Men[B].At, Was, Gap);
             }
         }
         for (FMan& M : Men) M.At.Z = GroundZ(M.At.X, M.At.Y) + HalfHeight;
@@ -931,7 +1013,11 @@ struct FFight
         M.Stamina = FMath::Clamp(M.Stamina + (M.bBlocking ? -BlockDrain : StaminaRegenPerSecond) * Dt, 0.f, M.MaxStamina);
         M.Flash = FMath::Max(0.f, M.Flash - Dt);
         M.FlashShown = SaudFeel::FlashAmount(M.Flash);
-        if (Index == 0) return;
+        if (Index == 0)
+        {
+            TickStrikes(Dt);
+            return;
+        }
         // AEnemyFighter::Tick
         if (M.bPhaseTwo && !M.bEnraged && M.Health <= M.MaxHealth * .5f && IsAlive(M))
         {
@@ -948,7 +1034,12 @@ struct FFight
     bool StartAttack(int Index, int Row)
     {
         FMan& M = Men[static_cast<size_t>(Index)];
-        if (IsBusy(M) || M.State == SDash || M.Stamina < BlowTable[Row].Stamina) return false;
+        if (IsBusy(M) || M.State == SDash) return false;
+        if (M.Stamina < BlowTable[Row].Stamina)
+        {
+            if (Index == 0) ++Denials;      // OnStaminaRefused: the HUD's bar flashes
+            return false;
+        }
         M.Stamina -= BlowTable[Row].Stamina;
         M.Row = Row;
         M.Elapsed = 0.f;
@@ -959,7 +1050,7 @@ struct FFight
         M.bLiveSwing = M.bPastWindow = false;
         if (Index == 0)     // HAWK FIST carried, no upgrades
         {
-            bBurning = SaudFire::Burning(SaudFire::Lit(true, Mana), BlowTable[Row].bPunch);
+            bBurning = SaudFire::Burning(SaudFire::Lit(true, Mana), SaudFire::IsPunch(BlowTable[Row].bPunch, BlowTable[Row].Row));
             bHawkSpent = false;
         }
         return true;
@@ -980,11 +1071,12 @@ struct FFight
             return;
         }
         const FBlowDef& B = BlowTable[M.Row];
+        const float Before = M.Elapsed;
         M.Elapsed += Dt;
-        // the game looks for a hit only on a frame inside the window, and never catches up
-        const bool bLive = M.Elapsed >= B.Startup && M.Elapsed < B.Startup + B.Active;
+        // a frame inside the window, or one that stepped over it
+        const bool bLive = SaudArena::SwingLive(Before, M.Elapsed, B.Startup, B.Startup + B.Active);
         if (bLive) M.bLiveSwing = true;
-        else if (!M.bPastWindow && M.Elapsed >= B.Startup + B.Active)
+        if (!M.bPastWindow && M.Elapsed >= B.Startup + B.Active)
         {
             M.bPastWindow = true;
             ++Count.Came[M.Row];
@@ -2160,6 +2252,17 @@ struct FFight
         for (size_t I = 1; I < Men.size(); ++I)
         {
             FMan& M = Men[I];
+            // AddWarnRing: a heavy strike on its wind-up, bosses too
+            if (M.State == SAttack && M.Row >= 0 && BlowTable[M.Row].bHeavy && M.Elapsed < BlowTable[M.Row].Startup
+                && State.NumWarn < SaudHud::MaxWarnRings)
+            {
+                const FVector Centre = M.At + FVector(0.0, 0.0, SaudHud::WarnCentreCm * M.Size - HalfHeight);
+                float X, Y, TopX, TopY;
+                if (Project(Centre, X, Y) && Project(Centre + FVector(0.0, 0.0, SaudHud::WarnRadiusCm * M.Size), TopX, TopY))
+                {
+                    State.Warn[State.NumWarn++] = { X, Y, std::hypot(TopX - X, TopY - Y) };
+                }
+            }
             if (M.Style->bBoss) continue;
             M.SinceHurt = M.HudHealth >= 0.f && M.Health < M.HudHealth ? 0.f : M.SinceHurt + Real;
             M.HudHealth = M.Health;
@@ -2180,6 +2283,9 @@ struct FFight
         State.Health = Saud.Health / Saud.MaxHealth;
         State.Ghost = PlayerGhost.Value;
         State.Stamina = Saud.Stamina / Saud.MaxStamina;
+        SinceDenied = Denials > LastDenials ? 0.f : SinceDenied + Real;
+        LastDenials = Denials;
+        State.SinceDenied = SinceDenied;
         State.Rage = Rage / RageMax;
         State.bRageReady = Rage >= RageMax;
         State.Kits = 2;
@@ -2383,7 +2489,8 @@ struct FFight
 
     void Frame(float Real)
     {
-        const float Dt = Feel.Frozen() ? Real * FrozenTime : Real;      // a blow's freeze holds the fight, not the picture
+        // a blow's freeze holds the fight, not the picture; so does the last man's slow motion
+        const float Dt = Feel.Frozen() ? Real * FrozenTime : Feel.Slowed() ? Real * SaudFeel::LastManSpeed : Real;
         const int NumMen = static_cast<int>(Men.size());
         Blows.clear();
         Beaten.clear();
@@ -2431,6 +2538,21 @@ struct FFight
         for (int I = 1; I < NumMen; ++I) Swinging += Men[static_cast<size_t>(I)].State == SAttack ? 1 : 0;
         Count.MostSwinging = std::max(Count.MostSwinging, Swinging);
         for (int I : Beaten) HandleBeaten(I);
+        if (!bCrowd && !bLastManSlowed)     // AWaveDirector::Tick, on the blow that puts the last one down
+        {
+            int InWave = 0, Standing = 0;
+            for (int I = 1; I < NumMen; ++I)
+            {
+                if (Men[static_cast<size_t>(I)].State == SDead) continue;
+                ++InWave;
+                Standing += Men[static_cast<size_t>(I)].Health > 0.f ? 1 : 0;
+            }
+            if (SaudFeel::LastManDown(InWave, Standing))
+            {
+                bLastManSlowed = true;
+                Feel.LastMan();
+            }
+        }
     }
 
     /** AWaveDirector::HandleEnemyDefeated and the System's window for it. A
@@ -2727,12 +2849,9 @@ static void RatesPart(const FCounts& At60)
     }
     if (!LostAt.empty())
     {
-        std::printf("  Why: TickAttack (FighterBase.cpp) looks for a hit only on a frame inside the blow's window, with no\n"
-                    "  catch-up. A blow is sure to get one only if no frame is longer than its window, which takes:\n"
-                    " ");
-        for (const FBlowDef& B : BlowTable) std::printf(" %s %.1f%s", B.Row, 1.0 / B.Active, &B == &BlowTable[NumBlows - 1] ? " frames a second.\n" : ",");
+        std::printf("  Why: a blow's window got no look from TickAttack (FighterBase.cpp) and SaudArena::SwingLive.\n");
     }
-    if (!LostAt.empty()) Broke = "the game loses blows (no catch-up in TickAttack): " + LostAt + (Broke.empty() ? "" : "; " + Broke);
+    if (!LostAt.empty()) Broke = "the game loses blows: " + LostAt + (Broke.empty() ? "" : "; " + Broke);
     Verdict(Broke.empty(), "frame rates", Broke.empty() ? "no blow lost at any" : Broke);
 }
 

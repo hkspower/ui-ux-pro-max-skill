@@ -38,8 +38,10 @@ from . import sculpt as SC
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.abspath(os.path.join(HERE, "..", "..", "..", "Content", "Models"))
+# The men with a spine to stand straight. AL-SAQR is not among them: since
+# 2026-12-30 he is a glove on two legs, and build_saqr.py checks him.
 MEN = (("saud", "Saud"), ("thug", "Thug"), ("brawler", "Brawler"),
-       ("saqr", "Saqr"), ("boss", "Boss"), ("zayos", "Zayos"))
+       ("boss", "Boss"), ("zayos", "Zayos"))
 
 SPINE = ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01")
 COLUMN = SPINE + ("head",)

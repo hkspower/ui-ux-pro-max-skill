@@ -452,6 +452,7 @@ void AFighterBase::TickAttack(float DeltaSeconds)
 		return;
 	}
 
+	const float Before = AttackElapsed;
 	AttackElapsed += DeltaSeconds;
 	if (!bSwingFired && AttackElapsed >= SwingAt)
 	{
@@ -461,7 +462,9 @@ void AFighterBase::TickAttack(float DeltaSeconds)
 	const float ActiveStart = CurrentAttack->Startup;
 	const float ActiveEnd   = CurrentAttack->Startup + CurrentAttack->Active;
 
-	if (AttackElapsed >= ActiveStart && AttackElapsed < ActiveEnd)
+	// On a slow or stuttering frame the clock can step clean over the window;
+	// that frame still gets its look, or the blow would never land.
+	if (SaudArena::SwingLive(Before, AttackElapsed, ActiveStart, ActiveEnd))
 	{
 		// Step into the strike, the way a fighter closes distance on a committed blow.
 		const float Lunge = CurrentAttack->bHeavy ? 165.f : 120.f;

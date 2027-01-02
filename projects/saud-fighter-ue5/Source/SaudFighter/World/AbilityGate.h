@@ -106,7 +106,7 @@ protected:
 	void BP_OnOpened();
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Gate", meta = (DisplayName = "On Struck"))
-	void BP_OnStruck(int32 StrikesLanded);
+	void BP_OnStruck(int32 Landed);
 
 	/** Drives the on-screen prompt: shown when the player is close enough. */
 	UPROPERTY(BlueprintReadOnly, Category = "Gate")

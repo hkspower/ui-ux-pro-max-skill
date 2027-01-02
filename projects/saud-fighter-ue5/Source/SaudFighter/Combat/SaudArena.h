@@ -85,6 +85,15 @@ namespace SaudArena
 		return Set && Set[0] == 'S' && Set[1] == 'a' && Set[2] == 'q' && Set[3] == 'r' && Set[4] == 0 ? 46.f : 0.f;
 	}
 
+	/** Whether a strike looks for a hit on this frame: the frame falls inside
+	    its window [Start, End), or stepped clean over it -- a slow or a
+	    stuttering frame -- which then gets the one look it would have had.
+	    Before and Now are the attack's clock before and after the frame. */
+	inline bool SwingLive(float Before, float Now, float Start, float End)
+	{
+		return Now >= Start && (Now < End || Before < Start);
+	}
+
 	inline bool InHitbox(const FVector& Origin, const FVector& Facing, const FVector& Target,
 	                     float Reach, float Lateral, float Behind = HitboxBehind, float Over = HitboxOver)
 	{

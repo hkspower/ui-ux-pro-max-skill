@@ -17,7 +17,7 @@ passed. 1: a part failed. 2: a wrong argument, or it was stopped.
   in the world (nothing takes them away until the map is opened again, so this is
   the story in one sitting); crowds of 13, 28, 48 and 100; and every
   wave at 60, 30, 20, 15 and 10 frames a second, and at 60 with one 0.2 s frame
-  each second, counting the blows no frame fell inside. A wave's frames vary by
+  each second, counting the blows that got no look for a hit. A wave's frames vary by
   up to 5%, the same way every run. It fails on a NaN, a man out of the arena, a
   broken limit (two swinging, one from behind, the HUD's lists) or a lost blow.
 - **The sizes** (`sizes.py`): what each level places, triangles and texture
@@ -43,8 +43,9 @@ run and fails, naming it: bring `fight.cpp` up to it, then its print in `COPIED`
   effects' classes, and a change in those is not seen until it is copied; nor is
   a new function or override, or a header's default value the tool does not read.
   A changed header call stops the build.
-- Saud is played by a script (HAWK FIST, no upgrades). Movement, the pose and
-  the ground are stand-ins, and every man is one size.
+- Saud is played by a script (HAWK FIST, no upgrades) that presses punch and
+  kick, sometimes before the last blow is over. Movement, the pose and the ground
+  are stand-ins, and every man is one height; AL-SAQR's capsule alone is wider.
 - What a texture format keeps, the engine's own shapes and the landscape are
   from memory.
 - The endless survival stage is not run.

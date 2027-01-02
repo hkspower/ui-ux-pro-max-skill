@@ -1253,3 +1253,7 @@ anime|Source/SaudFighter/Combat/SaudAnime.h|s/const float Swell = DeniedSwell \*
 anime|Source/SaudFighter/Combat/SaudAnime.h|s/bDanger ? Colour::Health : Colour::Lime,/Colour::Lime,/|comic: at 30 % health or under, his health turns red
 anime|Source/SaudFighter/Combat/SaudAnime.h|s/Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill, 0.f, ClipW);/Shape(Out, P, O, Q, 4, C, G, EHudPart::Fill);/|comic: his name cuts in at 0.20 s, and his bar is clipped
 anime|Source/SaudFighter/Combat/SaudAnime.h|s/constexpr float RowY = 120.f/constexpr float RowY = 104.f/|comic: there is dark between any two bars
+
+# 2027-01-02: a slow frame can step clean over a blow's window
+arena|Source/SaudFighter/Combat/SaudArena.h|s#Before < Start#Before < 0.f#|a frame that steps clean over the window
+arena|Source/SaudFighter/Combat/SaudArena.h|s#(Now < End#(Now < End + 0.2f#|none after one inside it

@@ -292,13 +292,20 @@ def mix(a, b, t):
     return a * (1 - t) + b * t
 
 
+def ceiling():
+    """The night palette's brightest albedo. The realistic look paints every
+    colour as it is (build_souq.REALISTIC), so there it stands down: held to
+    it, the beach and the temple stone came out one flat colour."""
+    return 1.0 if S.REALISTIC else S.WEATHER["hi"]
+
+
 def held(rgb):
     """Every texel between the ink floor (one 8-bit step over it) and the
-    world's ceiling, at its own hue."""
+    world's ceiling (ceiling()), at its own hue."""
     if "under_floor" in SABOTAGE:
         return np.clip(rgb * 0.35, 0, 1)
     y = luma(rgb)
-    lo, hi = S.ink_hold(), S.WEATHER["hi"]
+    lo, hi = S.ink_hold(), ceiling()
     s = np.where(y < lo, lo / np.maximum(y, 1e-6), np.where(y > hi, hi / np.maximum(y, 1e-6), 1.0))
     return rgb * s[..., None]
 
@@ -820,7 +827,7 @@ def bump_test():
 
 def check(maps, size=SIZE):
     fails = []
-    floor, hi = S.ink_floor(), S.WEATHER["hi"]
+    floor, hi = S.ink_floor(), ceiling()
     means = {}
     for name, m in maps.items():
         c, nm, r = m["colour"], m["normal"], m["rough"]

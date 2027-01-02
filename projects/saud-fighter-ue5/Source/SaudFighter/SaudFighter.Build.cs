@@ -26,6 +26,8 @@ public class SaudFighter : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
+			// IPlatformInputDeviceMapper, which SaudInputBindings asks for the player
+			"ApplicationCore",
 			"Slate",
 			"SlateCore",
 			// GWhiteTexture, which the HUD's Canvas triangles are drawn with

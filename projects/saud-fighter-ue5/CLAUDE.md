@@ -8054,3 +8054,54 @@ a smaller extra version; Unreal is still the game.
   knockout, fight again, opening another file).
 - **Not verified:** a real Mac or PC with 5.3, its speed on a real graphics
   card, and play by a person.
+
+## The checks brought up to date -- 2027-01-02
+
+Asked "check game", then "update all": the checks that no longer matched the
+game. Nothing about how the game plays or looks was changed.
+
+- `build_fighters.py --check` passes again. The posture rules are for the five
+  men with a spine; AL-SAQR, a glove since 2026-12-30, is held to
+  `build_saqr.py`'s own check instead.
+- The load test runs again. `fight.cpp` has the three new blows, the kept
+  press, AL-SAQR's wider capsule, the last man's slow motion, the wind-up ring
+  and the stamina flash, and its script presses punch and kick. Waves, crowds,
+  sizes and the server pass. Frame rates failed, as on 2026-12-30: blows lost
+  on slow frames (27.2 % at 15 fps, 12.1 % at 10, 12.7 % at 60 with a 0.2 s
+  frame each second). Fixed the same day, below.
+- `island_surfaces.py --check` passes again: the night palette's
+  brightest-colour limit now stands down under `build_souq.REALISTIC`, as its
+  other rules do. The island textures on disk were not rebuilt.
+- Still failing: `surfaces.py --check` (nine old AL-SAQR textures no model
+  uses, `Content/Textures/Saqr/T_Saqr_{Hair,Shoe,Tee}_*`) and
+  `--graded-check`'s two fire limits (the dark anime look, switched off).
+- Of the `--bite` self-tests only the posture one was run (10 of 10).
+
+## Blows no longer lost on slow frames -- 2027-01-02
+
+Asked "update", settled on a question card as "Fix the lost hits".
+`AFighterBase::TickAttack` looked for a hit only on a frame inside the blow's
+window, so a slow or stuttering frame that stepped over the window lost the
+blow. `SaudArena::SwingLive` now gives that one frame the look it would have
+had. Where no frame is longer than the window, the same frames are live as
+before. It is for every fighter: enemies' blows no longer vanish either.
+
+**Checks:** the load test passes all five parts (no blow lost at 60, 30, 20,
+15 or 10 fps, or with a 0.2 s frame each second); the harness passes, and its
+two new sabotages are caught. The browser game (steps capped at 48 ms) and the
+Blender fight (50 ms) never had the fault. **Not verified:** not compiled or
+played in Unreal.
+
+## Read for first-build mistakes before the Windows send -- 2027-01-02
+
+He chose to run the game on a Windows PC, so the C++ was read for what stops a
+first build, with a parser rather than an engine (`Still not compiled`).
+Fixed: `AAbilityGate::BP_OnStruck` took a value called `StrikesLanded`, the
+same name as the member it counts, which the header tool refuses -- it is
+`Landed` now; and `ApplicationCore` is named in `SaudFighter.Build.cs`, since
+`SaudInputBindings` asks it which player holds the controller. Found clean: no
+other name hides another, nothing is defined twice across .cpp files, the log
+names are declared, and the engine-free code still compiles with number rules
+closer to Unreal's. **A clean read is not a build**: engine calls, their
+arguments and their headers are only proved by the compiler.
+

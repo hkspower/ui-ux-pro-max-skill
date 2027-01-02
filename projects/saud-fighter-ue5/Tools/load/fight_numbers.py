@@ -20,7 +20,7 @@ import sys
 P = os.path.abspath(sys.argv[1])
 DATA = os.path.join(P, "Content", "Data")
 SRC = os.path.join(P, "Source", "SaudFighter")
-BLOWS = ["Jab", "Cross", "Hook", "Kick", "Knee", "Special"]
+BLOWS = ["Jab", "Cross", "Hook", "Kick", "Knee", "Special", "Uppercut", "Elbow", "LowKick"]
 BANDS = {"Close": 1, "Mid": 2, "Long": 4, "Out": 8}
 AFTERS = {"Stay": "EAfter::Stay", "StepOut": "EAfter::StepOut", "Plant": "EAfter::Plant"}
 READ = []                   # (file, pattern) of every number lit() has read
@@ -31,23 +31,23 @@ READ = []                   # (file, pattern) of every number lit() has read
 # for the HUD, the motion and the effects are not listed.
 COPIED = {
     ("Combat/FighterBase.cpp", "AFighterBase"): """
-        Tick=82366fab TickTimers=37c62528 IsBusy=b35ff30d StartAttack=05f2665f TickAttack=f8143a4d
+        Tick=82366fab TickTimers=37c62528 IsBusy=b35ff30d StartAttack=1cd783bf TickAttack=908127bc
         ResolveAttackHits=6fe2dd5d ReceiveHit=7638ca62 FaceTowards=f5603140 SteerFree=247bb13c
         NearestOpponent=f718afd2 GatherOpponents=41080ec4 GatherTargets=36330b96 OnDeath=c1acf62a""",
     ("Combat/EnemyFighter.cpp", "AEnemyFighter"): """
-        ConfigureFromDefinition=b5e40179 Tick=fb4db7e0 EnterPhaseTwo=a37a0b4e OnHitLanded=b52e50a1
+        ConfigureFromDefinition=9c2ae0df Tick=fb4db7e0 EnterPhaseTwo=a37a0b4e OnHitLanded=b52e50a1
         GatherTargets=48f56537 GetPushScale=c352db3f""",
     ("Combat/SaudCharacter.cpp", "ASaudCharacter"): """
-        Tick=48140b5d OnAttackStarted=54aabae1 OnHitLanded=1f2660fe GetOutgoingDamageMultiplier=7512ea89
-        GetAttackReachBonus=83481a53 GetAttackKnockbackBonus=e1cccbff GatherTargets=ef059d72 TryDash=89fd53a2
-        Input_BlockStarted=fb8f39d9 Input_Rage=af475c77""",
+        Tick=f7a27a68 OnAttackStarted=3735485e OnHitLanded=1f2660fe GetOutgoingDamageMultiplier=7512ea89
+        GetAttackReachBonus=83481a53 GetAttackKnockbackBonus=e1cccbff GatherTargets=ef059d72 TryDash=18a82b75
+        Input_BlockStarted=c50aedc2 Input_Rage=67222f21""",
     ("Combat/FightStyleComponent.cpp", "UFightStyleComponent"): """
         BeginPlay=22690726 TickComponent=8fd05eda AddStrike=950ab5f8 AcquireOpponent=c4a126f5 TickRead=97ce0a0b
         TickDefence=ee99a374 TickOffence=c0819c86 TryThrow=e6fdbe18 TickFootwork=f2a12e3d EndCombination=0866b8d8
         TickSwingResult=8507ba24 HandleDamaged=5985612a NotifyHitLanded=96145f57 NotifyBlocked=cff784cc
         NotifyWhiffed=39556dd4""",
     ("World/WaveDirector.cpp", "AWaveDirector"): """
-        BeginWave=08c82d45 ApplyArenaBounds=d9331780 SpawnFighter=3c2016a2 HandleEnemyDefeated=83dd2005
+        BeginWave=2f3981ff ApplyArenaBounds=d9331780 SpawnFighter=3c2016a2 HandleEnemyDefeated=83dd2005
         TryClaimAttackToken=9fbc74af PlayerFrame=07da90cb LineToPlayerBlocked=55f7a6ce AssignCrowdRoles=8f2e3636""",
     ("Gameplay/SaudFightStyle.cpp", "USaudFightStyleData"): """
         BandFor=c551f89f""",
@@ -149,7 +149,7 @@ def main():
         out.append("constexpr %s %s = %s;" % (kind, name, f(value) if kind == "float" else value))
 
     for name in ("ArenaRadius", "SpawnRing", "BlockDamageMultiplier", "BlockStaminaCost", "BlockPushShare",
-                 "ParryWindow", "ComboResetTime", "RageMax", "CrowdLineWidth", "StaminaRegenPerSecond"):
+                 "ParryWindow", "ComboWindow", "ComboResetTime", "RageMax", "CrowdLineWidth", "StaminaRegenPerSecond"):
         const(name, lit(types, r"constexpr float %s = ([\d.]+)f;" % name))
     const("MaxAttackers", lit(types, r"constexpr int32 MaxSimultaneousAttackers = (\d+);"), "int")
     const("StaminaMax", lit(base_h, r"float MaxStamina = ([\d.]+)f;"))
@@ -200,9 +200,12 @@ def main():
     const("DifficultyDamage", damage), const("DifficultyHealth", health)
     if lit("Game/SaudSaveGame.h", r"int32 DifficultyIndex = (\d+);") != "1":
         stop("a new profile no longer starts on the middle difficulty")
-    if re.search(r"SetCapsule|InitCapsuleSize|SetCapsuleHalfHeight|SetCapsuleRadius",
-                 "".join(text(d, n) for d, _, names in os.walk(SRC) for n in names if n.endswith(".cpp"))):
-        stop("the code sets a capsule size now; the test still stands men in Unreal's default one")
+    # one capsule is set in the code, to SaudArena::BodyRadius, which fight.cpp asks too
+    sized = [line.strip() for d, _, names in os.walk(SRC) for n in names if n.endswith(".cpp")
+             for line in text(d, n).splitlines()
+             if re.search(r"SetCapsule|InitCapsuleSize|SetCapsuleHalfHeight|SetCapsuleRadius", line)]
+    if sized != ["Capsule->SetCapsuleRadius(Radius);"]:
+        stop("the code sets a capsule size the test does not know: %s" % sized)
 
     # ---- the attacks
     rows = {r["Name"]: r for r in table("DT_Attacks.csv")}
@@ -227,7 +230,7 @@ def main():
     entries = []
     for name, s in zip(names, styles):
         r = by_name[name]
-        weight, bands, opens = [0.0] * 6, [0] * 6, [0.0] * 6
+        weight, bands, opens = [0.0] * len(BLOWS), [0] * len(BLOWS), [0.0] * len(BLOWS)
         for k in s["Strikes"]:
             b = BLOWS.index(k["AttackRow"])
             weight[b] = k["Weight"]

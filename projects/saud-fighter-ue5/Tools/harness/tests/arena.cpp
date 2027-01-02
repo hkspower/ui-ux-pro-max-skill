@@ -398,9 +398,41 @@ static void Bodies()
           "AL-SAQR's glove has a capsule as wide as it; every other man keeps the engine's");
 }
 
+static void Swing()
+{
+    std::printf("SWING  (a hit window a slow frame can step over)\n");
+    // the Jab: live from 0.07 s to 0.13 s
+    Check(!SaudArena::SwingLive(0.f, 0.05f, 0.07f, 0.13f) && SaudArena::SwingLive(0.05f, 0.08f, 0.07f, 0.13f)
+          && SaudArena::SwingLive(0.08f, 0.10f, 0.07f, 0.13f) && !SaudArena::SwingLive(0.10f, 0.14f, 0.07f, 0.13f)
+          && !SaudArena::SwingLive(0.14f, 0.20f, 0.07f, 0.13f),
+          "no frame before the window, and none after one inside it");
+    Check(SaudArena::SwingLive(0.0667f, 0.1333f, 0.07f, 0.13f) && SaudArena::SwingLive(0.f, 0.4f, 0.07f, 0.13f)
+          && !SaudArena::SwingLive(0.1333f, 0.2f, 0.07f, 0.13f),
+          "a frame that steps clean over the window still gets its look, once");
+    bool bLooks = true, bSame = true;
+    static const float Steps[] = { 1.f / 120.f, 1.f / 60.f, 1.f / 30.f, 1.f / 17.f, 1.f / 15.f, 1.f / 10.f, .2f, .4f };
+    for (float Step : Steps)
+    {
+        float T = 0.f;
+        int Looks = 0;
+        while (T < .5f)
+        {
+            const float Before = T;
+            T += Step;
+            const bool bLive = SaudArena::SwingLive(Before, T, 0.07f, 0.13f);
+            Looks += bLive ? 1 : 0;
+            if (Step <= 0.06f && bLive != (T >= 0.07f && T < 0.13f)) bSame = false;
+        }
+        bLooks = bLooks && Looks >= 1;
+    }
+    Check(bLooks, "the Jab gets a look at every frame length");
+    Check(bSame, "...and where no frame is longer than its window, the same frames as ever");
+}
+
 int main()
 {
     Bodies();
+    Swing();
     Hitbox();
     Guard();
     Camera();
