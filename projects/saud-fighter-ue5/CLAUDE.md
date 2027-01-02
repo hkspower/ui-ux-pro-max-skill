@@ -8020,8 +8020,8 @@ first: both measure the dark anime, on its own numbers.
   `build_souq.py --bite` 59 of 72; `--graded-check` misses two fire limits
   (lemon yellow on the street, a grey fire at the souq gate); and with the
   comic off, `portal.py`'s screen rules fail.
-- The saved pictures under `Docs/renders/` still show the old look, all but
-  the IK sheet.
+- The saved pictures under `Docs/renders/` showed the old look, all but the
+  IK sheet, until 2027-01-02 (`The saved pictures redrawn`, below).
 - The comic's effects read the scene more often than the old ones did, the
   rage most (it looks for him from every pixel near him). Their cost on a
   graphics card is not measured.
@@ -8105,3 +8105,35 @@ names are declared, and the engine-free code still compiles with number rules
 closer to Unreal's. **A clean read is not a build**: engine calls, their
 arguments and their headers are only proved by the compiler.
 
+## The saved pictures redrawn in the comic -- 2027-01-02
+
+Asked "update" (card: "Redraw the old pictures"), then "use blender render
+game ik". Only pictures changed; no code, table or texture.
+
+- **Redrawn, 67:** fight 17, souq 4, men 4, city 8, maps 16, screens 18, each
+  by its own tool through the comic. `menu_preview.py` drew 16 menu pictures;
+  8 came out the same to the byte and are not in the change.
+- **IK, 3:** `ik_sheet.py Saud` passes its nine panels and `--bite` catches 7
+  of 7; `saud-game-ik-sheet.png` is that sheet, and `plants-ik.png` and
+  `posture-ik.png` are redrawn.
+- **Not redrawn:** `souq-fight-anime-impact`, `-impact-flipped`,
+  `-impact-parry`, `-impact-burning`, `-speedlines`, `-mark` and
+  `-trail-impact.png` still show the old look. The comic draws no impact
+  frame, speed lines or mark, so no tool writes them any more.
+- **The island by night reads worse than before.** `map-MonkeyIsland-anime`,
+  its `-Clearing` and `-Temple` (and their tiles on `maps-3d.png`) are one
+  flat grey-brown with no trees, shadows or pools of firelight; `-Landing`
+  keeps its shapes and loses the pools. Measured cause: `ISLAND_GRADE`, written
+  for the dark look, is still laid over the comic (`build_map_scenes.py`), so
+  the world level is 0.80 and the lit tone falls under the comic's black floor
+  (99.7 % of the probe on the overview); and `engine_post`'s shadow floor lifts
+  every pixel past the shadow threshold, so no shadow tone is drawn. The map
+  tool's `picture_misses` has no rule for tones, shadows or pools, so it
+  passes. Not fixed: not asked.
+- **Other faults three reviews confirmed in the new pictures,** none fixed:
+  ink that breaks into dashes and lone black pixels on small shapes; a dark
+  line 1 or 2 pixels wide along the picture's own edges (city, island and
+  fight pictures: on `hud-21x9.png` it is a seam inside the frame); most
+  ground shadows gone from the day map views; the beach's sand tile cut into
+  a lattice of two tones.
+- **Not verified:** Blender previews, not Unreal; nothing compiled or played.
