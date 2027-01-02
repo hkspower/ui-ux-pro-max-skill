@@ -858,9 +858,9 @@ def comic_from(got, exposure, shock=None, fist=None, burn=None, saud=None, aura=
                wound=0.0, quest=-1.0, night=0.0, **anime_only):
     """The picture as the game draws it with SaudAnime::bComicStyle
     (2027-01-01): both anime materials at the game's key (1.0, under the
-    manual exposure -- not the night's key_of), then the realistic frame
-    effects over them (Tools/look/real_fx.py), as the built M_Anime_Frame
-    has them. Keywords as realistic_from's, and `night` (MPC_Anime.Night: 1
+    manual exposure -- not the night's key_of), then the comic's effects
+    over them (Tools/look/comic_fx.py), as the built M_Anime_Frame has
+    them. Keywords as realistic_from's, and `night` (MPC_Anime.Night: 1
     on a night level); returns (8-bit picture, masks)."""
     unknown = set(anime_only) - {"impact", "invert", "tone", "speed", "centre", "seed", "mark"}
     assert not unknown, "comic_from does not know %s" % ", ".join(sorted(unknown))

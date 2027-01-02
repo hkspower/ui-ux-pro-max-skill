@@ -7935,7 +7935,7 @@ lit / shadow / deep tones and bright colour; black outlines, thick on a man
 and thin on the world; a dot screen on shadowed walls and stripes on shadowed
 ground, neither on a man; a painted blue day sky with white clouds and a blue
 haze. A man's dark floor lifts toward his own colour (`FLOOR_OWN`), or Saud's
-wine trousers draw violet. The newer hit and fire effects stay.
+wine trousers draw violet. Its effects are its own (**Effects**, below).
 
 **Matte** (asked "remove gloss visual", 2027-01-01): a glare is drawn as the
 lit tone (`Q_HIGHLIGHT` = `Q_LIT`), the HUD's health bars lost the glint
@@ -7962,9 +7962,47 @@ real ones.
 **Strikes** (`real_fx.py`, `SWOOSH`): a heavy punch or kick drags a flat
 white crescent with a thin second arc; the fire punch keeps its flames.
 
-**Checks:** `anime_look.py` runs the dark look's and the comic's separately;
-`real_fx.py --hlsl` compares both trails' shader with the preview. The map and
-gate checks count the comic's lines, dots and stripes as drawn dark.
+**Effects** (asked "fix sfv", read as the VFX; 2027-01-02): every blow, the
+fire, the rage and the System's events are drawn by `Tools/look/comic_fx.py`
+the way the world is: a few flat colours, each shape in a line of ink, round
+dots past its edge, no glow. Until then they were the realistic look's sparks,
+glow and smoke. What the game tells each one, how long it lasts and what hides
+it are as before, so no C++ changed. `LOOK["COMIC_FX"]` (1 in `COMIC`) hands
+over to it, in `real_fx.effects()` and in the frame material's text; the wound
+and quest borders are `anime_look.py`'s own flat ones. Change a colour or a
+size in `CFX`, never in one half alone. `render_fight.py` draws no comic and
+keeps the realistic hits.
+
+| effect | drawn as |
+| --- | --- |
+| a clean hit | a jagged star, chips, a crescent; heavy: a burst behind the men; super: dust off the ground |
+| a guard's stop, a parry | the same in bone, never in fire's colours |
+| HAWK FIST | six tongues on the fist; a burst and smoke behind the man hit; a crescent of flame for its path |
+| rage | flames standing on his outline, his edge and eyes lit |
+| level up | a ring on the ground, shards of light standing out of it |
+| a skill, a rank | three crescents running out, chips |
+| a gate opened | a star in a ring |
+
+**IK sheet** (asked "use blender render game ik", 2027-01-01): `ik_sheet.py`
+draws through `anime_preview.game_from` like the other picture tools, so it
+follows the header. In the comic he stands on the souq's sand, matte: the rig
+file's glossy floor mirrored the sky into his shadow and the comic drew none.
+The control lines are wider and smooth, a long caption shrinks to fit its
+panel, and the legend names the colours. `Docs/renders/saud-ik-sheet.png` is
+re-struck (its 9 panels' checks pass, `--bite` 7 of 7). Not on it: the
+uppercut, elbow and low kick.
+
+**Checks:** `anime_look.py` runs the dark look's and the comic's separately,
+and `real_fx.py`'s and `comic_fx.py`'s with them; `real_fx.py --hlsl` compares
+both trails' shader with the preview. `comic_fx.py` holds the effects to nine
+rules (flat and inked, no part blinks off, hidden by what is nearer and by
+nothing else, off the men, their colours, never cut by their box, the dots,
+the rage on him, the switch); `--bite` 18 of 18, `--hlsl` 64 pictures the
+same. Once, by hand (2027-01-02): a shader compiler (Slang 2026.12, to HLSL
+and SPIR-V) took both materials' text in both looks without an error, the
+engine's own functions stood in for; and the effects drawn in 32-bit numbers,
+as a graphics card does, had no broken shape, only other random ones. The map
+and gate checks count the comic's lines, dots and stripes as drawn dark.
 `anime_preview.py --night-check` and `--graded-check` turn the comic off
 first: both measure the dark anime, on its own numbers.
 
@@ -7982,8 +8020,11 @@ first: both measure the dark anime, on its own numbers.
   `build_souq.py --bite` 59 of 72; `--graded-check` misses two fire limits
   (lemon yellow on the street, a grey fire at the souq gate); and with the
   comic off, `portal.py`'s screen rules fail.
-- The IK sheet (`ik_sheet.py`) and the saved pictures under `Docs/renders/`
-  still show the old look.
+- The saved pictures under `Docs/renders/` still show the old look, all but
+  the IK sheet.
+- The comic's effects read the scene more often than the old ones did, the
+  rage most (it looks for him from every pixel near him). Their cost on a
+  graphics card is not measured.
 
 **Not verified:** nothing compiled or played in Unreal. The shader of the
 tones pass was built with g++ against a stand-in and matched the preview on

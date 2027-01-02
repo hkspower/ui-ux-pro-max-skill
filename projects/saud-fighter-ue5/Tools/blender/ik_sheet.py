@@ -22,11 +22,13 @@ posed to it through his controls by rig_full_ik.pose_from (the hips and
 root on theirs; the spine, neck, head and collarbones as FK, which is what
 the rig's FK controls are; every limb in FK and then handed to IK, the
 feet keeping their roll; fists by the slider), measured, rendered in
-Cycles (anime_preview.render_scene) and drawn as the header's bAnimeStyle
-says the game draws it. False (realistic 3D, since 2026-12-22): the render
-through the engine's tone curve with no anime passes, under render_fight's
-day with its sun turned to the camera's side. True: anime_look's numpy
-mirror of the post-process (look_from) under the rig file's own lamps. The
+Cycles (anime_preview.render_scene) and drawn as the game draws him now
+(anime_preview.game_from, by the header's two switches). The comic
+(bComicStyle, since 2027-01-01): its tones and lines under render_fight's
+day, the sun turned to the camera's side, on the souq's sand. Realistic 3D
+(bComicStyle false): the render through the engine's tone curve under the
+same day. The dark anime (bAnimeStyle true): look_from, under the rig
+file's own lamps. The
 controls are drawn over the render through its own camera at its own size:
 the IK chains thin, the poles dashed from their joint to CTRL_elbow /
 CTRL_knee, every control's own widget (rig_full_ik.widget_edges), and the
@@ -98,11 +100,15 @@ CAM_AT, CAM_AIM, CAM_LENS = Vector((3.4, -3.9, 1.30)), Vector((0.10, -0.10, 1.02
 # lens (the camera stays where it is). The round kick since 2026-12-23: the
 # shin lands 1.5 m in front of him, and its foot control was 153 px outside.
 VIEWS = {"ROUND KICK": (Vector((-0.05, -0.55, 1.05)), 56.0)}
-# the light while the game is drawn realistic: render_fight's day with its sun
-# turned to the camera's side, exposed above the fight frames' 0.55 so that
-# every pose reads
+# the light while the game is lit by day (realistic, and the comic over it):
+# render_fight's day with its sun turned to the camera's side, exposed above
+# the fight frames' 0.55 so that every pose reads
 DAY_SUN_FROM = Vector((0.35, -0.80, 0.48))
 DAY_EXPOSURE = 0.8
+# the comic's floor: the souq's sand (the mean of T_Souq_Sand_BaseColor,
+# linear), matte as the game's ground is. The rig file's dark glossy one
+# mirrored the sky into his shadow, and the comic drew none.
+SAND = (0.347, 0.194, 0.103)
 ASPECT = 0.75                   # a panel is 900 x 1200 at --height 1200
 TOL_BONES, TOL_REACH, TOL_DRIVE, TOL_SKIN, TOL_REG = 0.003, 0.0005, 0.9, 0.0005, 0.01
 NUDGE = 0.005
@@ -361,28 +367,36 @@ def overlay(pic, rig, cam, size, props, header, footer):
     side_col = {"l": C["band"], "r": C["ember"], "": C["bone"]}
     W, pb = rig.matrix_world, rig.pose.bones
     P = projector(cam, size)
-    im = Image.fromarray(pic).convert("RGB")
+    # drawn at twice the size and averaged back: smooth lines, and the
+    # picture's own pixels come through as they are
+    big = 2
+    im = Image.fromarray(np.repeat(np.repeat(pic, big, 0), big, 1)).convert("RGB")
     d = ImageDraw.Draw(im)
     k = size[1] / 1200.0
-    lw = max(2, int(round(3 * k)))
+    lw = max(2, int(round(5 * k)))
     thin = max(1, lw - 1)
     drawn = {}
 
-    def seg(a, b, col, w):
-        d.line([a, b], fill=C["edge"], width=w + 4)         # the 2 px plum halo
-        d.line([a, b], fill=col, width=w)
-
-    def line(a, b, col, w, dash=False):
-        a, b = P(a), P(b)
-        if not dash:
-            seg(a, b, col, w)
-            return a
-        n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / (10.0 * k)))
-        for i in range(0, n, 2):
-            p0 = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
-            p1 = (a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n)
-            seg(p0, p1, col, w)
-        return a
+    def strokes(segs, col, w, dash=False):
+        """One control's lines, world points: every 2 px plum halo, then every
+        colour, so that no line's halo cuts the one before it. Returns their
+        ends in panel pixels."""
+        ends = [(P(a), P(b)) for a, b in segs]
+        cuts = ends
+        if dash:
+            cuts = []
+            for a, b in ends:
+                n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / (10.0 * k)))
+                at = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
+                cuts += [(at[i], at[i + 1]) for i in range(0, n, 2)]
+        for col_, w_ in ((C["edge"], w + 4), (col, w)):
+            r = w_ * big / 2.0
+            for a, b in cuts:
+                a, b = (a[0] * big, a[1] * big), (b[0] * big, b[1] * big)
+                d.line([a, b], fill=col_, width=w_ * big)
+                for x, y in () if dash else (a, b):                       # round where lines meet
+                    d.ellipse([x - r, y - r, x + r, y + r], fill=col_)
+        return ends
 
     def centre(points):
         pts = {(round(x, 3), round(y, 3)) for x, y in points}
@@ -390,21 +404,17 @@ def overlay(pic, rig, cam, size, props, header, footer):
 
     # the IK chains, thin: shoulder-elbow-wrist and hip-knee-ankle
     for s in CR.SIDES:
-        for a, b in (("upperarm", "lowerarm"), ("lowerarm", "hand"), ("thigh", "calf"), ("calf", "foot")):
-            line(W @ pb["%s_%s" % (a, s)].head, W @ pb["%s_%s" % (b, s)].head, side_col[s], thin)
+        strokes([(W @ pb["%s_%s" % (a, s)].head, W @ pb["%s_%s" % (b, s)].head) for a, b in (
+            ("upperarm", "lowerarm"), ("lowerarm", "hand"), ("thigh", "calf"), ("calf", "foot"))], side_col[s], thin)
     # the FK torso: a ring round each bone at its head, where it is evaluated
     for n, r, along in RINGS:
         m = W @ pb[n].matrix @ Matrix.Translation((0.0, pb[n].length * along, 0.0))
         pts = [m @ Vector((r * math.cos(2 * math.pi * i / 36), 0.0, r * math.sin(2 * math.pi * i / 36))) for i in range(36)]
-        for i in range(36):
-            line(pts[i], pts[(i + 1) % 36], C["bone"], thin)
-        drawn["ring:" + n] = centre([P(p) for p in pts])
+        drawn["ring:" + n] = centre([a for a, _b in strokes(list(zip(pts, pts[1:] + pts[:1])), C["bone"], thin)])
     # the poles: dashed, from the joint they pin to their control
     for s in CR.SIDES:
-        drawn["pole:lowerarm_" + s] = line(W @ pb["lowerarm_" + s].head, W @ pb["CTRL_elbow_" + s].head,
-                                           side_col[s], thin, dash=True)
-        drawn["pole:calf_" + s] = line(W @ pb["calf_" + s].head, W @ pb["CTRL_knee_" + s].head,
-                                       side_col[s], thin, dash=True)
+        for joint, ctrl in (("lowerarm_" + s, "CTRL_elbow_" + s), ("calf_" + s, "CTRL_knee_" + s)):
+            drawn["pole:" + joint] = strokes([(W @ pb[joint].head, W @ pb[ctrl].head)], side_col[s], thin, dash=True)[0][0]
     # every control's own widget
     for b in pb:
         name = b.name
@@ -419,18 +429,18 @@ def overlay(pic, rig, cam, size, props, header, footer):
         if name == "CTRL_hand_l" and "wrong_joint" in SABOTAGE:
             off = W @ pb["lowerarm_l"].head - W @ pb["CTRL_hand_l"].head       # drawn at the elbow
             edges = [(a + off, c + off) for a, c in edges]
-        big = name.startswith(("CTRL_hand", "CTRL_foot"))
-        pts = []
-        for a, c in edges:
-            line(a, c, side_col[side], lw if big else thin)
-            pts += [P(a), P(c)]
-        drawn[name] = centre(pts)
+        ends = strokes(edges, side_col[side], lw if name.startswith(("CTRL_hand", "CTRL_foot")) else thin)
+        drawn[name] = centre([p for e in ends for p in e])
     if props.get("look", 0.0) > 0.0:
-        line(W @ pb["head"].head, W @ pb["CTRL_look"].head, C["bone"], thin, dash=True)
+        strokes([(W @ pb["head"].head, W @ pb["CTRL_look"].head)], C["bone"], thin, dash=True)
+    im = im.reduce(big)
+    d = ImageDraw.Draw(im)
     # the header (the move) and the footer (what the controls hold)
     try:
         big_f = ImageFont.truetype("DejaVuSans-Bold.ttf", max(10, int(40 * k)))
         small_f = ImageFont.truetype("DejaVuSansMono.ttf", max(8, int(19 * k)))
+        while small_f.getlength(footer) > size[0] - int(28 * k) and small_f.size > 8:   # a long clip's name
+            small_f = small_f.font_variant(size=small_f.size - 1)
     except Exception:
         big_f = small_f = ImageFont.load_default()
     band = int(58 * k)
@@ -524,10 +534,14 @@ def open_man(man):
 
 
 def daylight():
-    """render_fight's day in place of the rig file's studio lamps, its sun
-    turned to the camera's side."""
-    import render_fight as RF      # not at the top: render_fight imports this file
-    RF.daylight(DAY_SUN_FROM)
+    """The game's day in place of the rig file's studio lamps, its sun
+    turned to the camera's side; render_scene hands back its exposure."""
+    AP.day(DAY_SUN_FROM, DAY_EXPOSURE)
+    if AL._comic():
+        for n in bpy.data.materials["Floor"].node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                n.inputs["Base Color"].default_value = SAND + (1.0,)
+                n.inputs["Specular IOR Level"].default_value = 0.0
 
 
 def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
@@ -544,16 +558,12 @@ def panel(man, rig, mesh, cam, rows, anim, spec, size, samples):
     try:
         res = measure(rig, mesh, T)
         got, e = render_scene(camera=cam.name, samples=samples, size=size)
-        if AL._realistic():
-            pic, fighter = AP.plain_from(got, DAY_EXPOSURE), AP.unpack(got, e)[4]
-        else:
-            pic, m = AP.look_from(got, e)
-            fighter = m["fighter"]
+        pic, m = AP.game_from(got, e)
         footer = "%s  f%d/%s  fist %.0f/%.0f  fk %s  roll L %.2f R %.2f  look %.0f" % (
             clip, f + 1, rows[clip]["Frames"], props["fist"][0], props["fist"][1],
             " ".join("%.0f" % v for v in props["fk"]), props["roll_l"], props["roll_r"], props["look"])
         pic, drawn = overlay(pic, rig, cam, size, props, label, footer)
-        res["reg_own"], res["reg_pix"], miss = registration(rig, cam, size, drawn, fighter)
+        res["reg_own"], res["reg_pix"], miss = registration(rig, cam, size, drawn, m["fighter"])
     finally:
         arm.show_viewport = arm.show_render = True
     fails = []
@@ -613,8 +623,8 @@ def sheet(pics, size, out, man, anim=None):
     if where.startswith(".."):
         where = anim
     d.text((gap + int(14 * k), int(64 * k)),
-           "posed through rigs/%s.blend's controls at frames of %s.  his band: lead (L)   "
-           "ember: rear (R)   bone: the body   dashed: a pole   rings: the FK spine, neck, head" % (man, where),
+           "posed through rigs/%s.blend's controls at frames of %s.  red: left (lead)   orange: right (rear)   "
+           "cream: the body   dashed: where an elbow or knee points   rings: spine, neck, head" % (man, where),
            font=f2, fill=C["bone"])
     d.line([0, title - 2, Wd, title - 2], fill=C["band"], width=max(2, int(3 * k)))
     for i, p in enumerate(pics):

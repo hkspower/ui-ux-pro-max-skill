@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The realistic style's effects (2026-12-22, "improve vfx"; 2026-12-23,
 "improve hawk hit", "improve edges", "improve game vfx"): what M_Anime_Frame
-draws in place of the flat ones when SaudAnime::bAnimeStyle is false.
+draws in place of the flat ones when SaudAnime::bAnimeStyle is false. In the
+comic (SaudAnime::bComicStyle) comic_fx.py's stand in for them: effects()
+below hands over, and only the trail's path and white swoosh are still these.
 
     python3 Tools/look/real_fx.py            the checks
     python3 Tools/look/real_fx.py --bite     each check broken once
@@ -1816,10 +1818,14 @@ def edges(out, wound=0.0, quest=-1.0):
 
 
 def effects(S, D, sh=None, fist=None, burn=None, saud=None, aura=None, sysfx=None, fighter=None, wound=0.0, quest=-1.0):
-    """Everything above on a display-valued picture, in the frame's order.
-    `saud` his outline and `fighter` every man's (H,W bool), for the rage,
-    the System's events and the trail."""
+    """Everything above on a display-valued picture, in the frame's order --
+    in the comic, comic_fx.py's drawn effects in place of it. `saud` his
+    outline and `fighter` every man's (H,W bool), for the rage, the System's
+    events and the trail."""
     import numpy as np
+    if _look()["COMIC_FX"] > 0.5:
+        import comic_fx
+        return comic_fx.effects(S, D, sh, fist, burn, saud, aura, sysfx, fighter, wound, quest)
     out = air(S, D, sh) if sh else S
     if fist or burn:
         out = fire(out, D, fist, burn, saud)
@@ -2533,11 +2539,35 @@ int main(int n, char** v) {
         return np.fromfile(p("out")).reshape(len(cases), H, W, 3)
 
 
-def check_hlsl():
+def _moments(s=0.0070):
+    """What check_hlsl() draws: every effect at some moment of its life."""
+    pts = ((0.60, 0.40), (0.56, 0.55), (0.48, 0.66), (0.40, 0.70), (0.33, 0.68), (0.30, 0.60))
+    hit = dict(x=0.60, y=0.40, depth=615.0, scale=s, seed=5.0, foot=(0.66, 0.80), ember=0.0)
+    for tier, age, way in ((1, 0.05, (1.0, 0.0)), (2, 0.09, (0.6, -0.4)), (3, 0.12, (0.15, 0.05)), (4, 0.06, (1.0, 0.0)), (5, 0.08, (0.8, 0.1))):
+        yield dict(sh=dict(hit, tier=tier, age=age, dir=way))
+    yield dict(fist=dict(heat=1.25, x=0.50, y=0.38, dir=(0.96, -0.28), depth=604.0, scale=s, time=0.4))
+    for age, way in ((0.0, (1.0, 0.0)), (0.12, (0.7, -0.3)), (0.33, (0.0, 0.0))):
+        yield dict(burn=dict(age=age, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=way), sh=dict(hit, tier=3, age=age, dir=(1.0, 0.0), ember=1.0))
+    rage = dict(level=1.0, x=0.42, y=0.52, depth=600.0, scale=s, time=0.7, eyes=((0.41, 0.33), (0.43, 0.33)), eye_depth=602.0, eye_scale=s)
+    yield dict(aura=rage)
+    yield dict(aura=dict(rage, x=-0.08))                  # (him near the box's side: its soft edge)
+    yield dict(aura=rage, burn=dict(age=0.09, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=(0.5, -0.6), rage=1.0), sh=dict(hit, tier=3, age=0.17, dir=(0.5, -0.6)))
+    at = dict(x=0.42, y=0.52, foot_x=0.42, foot_y=0.79, depth=600.0, scale=s)
+    yield dict(sysfx=dict(at, pillar=0.55))
+    yield dict(sysfx=dict(at, burst=0.2, hawk=1.0, rank=0.3))
+    yield dict(sysfx=dict(flash=0.12, flash_x=0.5, flash_y=0.4, flash_depth=900.0, flash_scale=s))
+    for burnt in (0.0, 1.0):
+        yield dict(sysfx=dict(trail=0.22, trail_pts=pts, trail_depth=605.0, trail_scale=s, trail_burn=burnt))
+    yield dict(sysfx=dict(trail=0.05, trail_pts=pts, trail_depth=605.0, trail_scale=s))
+    yield dict(sysfx=dict(trail=0.08, trail_pts=tuple((0.62 - 0.05 * i, 0.45) for i in range(6)), trail_depth=605.0, trail_scale=2.0 * s))
+    yield dict(wound=0.7, quest=0.3)
+
+
+def check_hlsl(rows=None, W=320, H=240):
     """The shader and its numpy mirror draw the same picture: (cases, the
-    worst pixel's difference)."""
+    worst pixel's difference). `rows` are other moments to draw than
+    _moments(), each a dict of what effects() takes: the comic's."""
     import numpy as np
-    H, W = 240, 320
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
     S = np.stack((0.30 + 0.25 * xx / W, 0.35 + 0.30 * yy / H, 0.30 + 0.3 * np.sin(xx / 9.0) ** 2), axis=2)
     s = 0.0070
@@ -2545,8 +2575,8 @@ def check_hlsl():
     wx, wy = _grid((H, W), 0.66, 0.52, s)
     saud = (np.abs(vx) < 11.0) & (np.abs(vy) < 38.0) | (np.hypot(vx - 18.0, vy + 22.0) < 6.0)
     man = (np.abs(wx) < 12.0) & (np.abs(wy) < 38.0) & ~saud
-    D = np.where(saud, 600.0 + 3.0 * vx, np.where(man, 620.0 - 2.0 * wy, np.where(yy > 170, 1400.0 - 9.0 * (yy - 170), 1400.0)))
-    pts = ((0.60, 0.40), (0.56, 0.55), (0.48, 0.66), (0.40, 0.70), (0.33, 0.68), (0.30, 0.60))
+    floor = 170.0 * H / 240.0
+    D = np.where(saud, 600.0 + 3.0 * vx, np.where(man, 620.0 - 2.0 * wy, np.where(yy > floor, 1400.0 - 9.0 * (yy - floor) * 240.0 / H, 1400.0)))
     import anime_look as AL
     cases, want = [], []
 
@@ -2575,25 +2605,8 @@ def check_hlsl():
         q.update(Wound=wound, SysQuestAge=quest)
         cases.append(dict(S=S, D=D, saud=saud, men=saud | man, scalars=q))
         want.append(effects(S, D, sh, fist, burn, saud, aura, sysfx, saud | man, wound, quest))
-    hit = dict(x=0.60, y=0.40, depth=615.0, scale=s, seed=5.0, foot=(0.66, 0.80), ember=0.0)
-    for tier, age, way in ((1, 0.05, (1.0, 0.0)), (2, 0.09, (0.6, -0.4)), (3, 0.12, (0.15, 0.05)), (4, 0.06, (1.0, 0.0)), (5, 0.08, (0.8, 0.1))):
-        case(sh=dict(hit, tier=tier, age=age, dir=way))
-    case(fist=dict(heat=1.25, x=0.50, y=0.38, dir=(0.96, -0.28), depth=604.0, scale=s, time=0.4))
-    for age, way in ((0.0, (1.0, 0.0)), (0.12, (0.7, -0.3)), (0.33, (0.0, 0.0))):
-        case(burn=dict(age=age, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=way), sh=dict(hit, tier=3, age=age, dir=(1.0, 0.0), ember=1.0))
-    rage = dict(level=1.0, x=0.42, y=0.52, depth=600.0, scale=s, time=0.7, eyes=((0.41, 0.33), (0.43, 0.33)), eye_depth=602.0, eye_scale=s)
-    case(aura=rage)
-    case(aura=dict(rage, x=-0.08))                  # (him near the box's side: its soft edge)
-    case(aura=rage, burn=dict(age=0.09, x=0.60, y=0.40, depth=615.0, scale=s, seed=3.0, dir=(0.5, -0.6), rage=1.0), sh=dict(hit, tier=3, age=0.17, dir=(0.5, -0.6)))
-    at = dict(x=0.42, y=0.52, foot_x=0.42, foot_y=0.79, depth=600.0, scale=s)
-    case(sysfx=dict(at, pillar=0.55))
-    case(sysfx=dict(at, burst=0.2, hawk=1.0, rank=0.3))
-    case(sysfx=dict(flash=0.12, flash_x=0.5, flash_y=0.4, flash_depth=900.0, flash_scale=s))
-    for burnt in (0.0, 1.0):
-        case(sysfx=dict(trail=0.22, trail_pts=pts, trail_depth=605.0, trail_scale=s, trail_burn=burnt))
-    case(sysfx=dict(trail=0.05, trail_pts=pts, trail_depth=605.0, trail_scale=s))
-    case(sysfx=dict(trail=0.08, trail_pts=tuple((0.62 - 0.05 * i, 0.45) for i in range(6)), trail_depth=605.0, trail_scale=2.0 * s))
-    case(wound=0.7, quest=0.3)
+    for r in rows or _moments():
+        case(**r)
     got = run_hlsl(cases, W, H)
     worst = [float(np.abs(np.clip(g, 0, 1) - np.clip(w, 0, 1)).max()) for g, w in zip(got, want)]
     # (its numbers are written to six figures; a quarter of one of a screen's 256 levels is the limit)

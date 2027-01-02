@@ -290,10 +290,16 @@ def passes(got, saud, victim, blows):
 
 
 def shown(p):
-    """The picture with the hit effects the game draws (Tools/look/real_fx.py)."""
+    """The picture with the realistic look's hit effects (Tools/look/real_fx.py):
+    it is drawn without the comic, so its blows are too."""
     out, D = p["pic"].astype(float) / 65535.0, p["depth"].astype(float)
-    for sh in json.loads(str(p["blows"])):
-        out = FX.effects(out, D, sh)
+    on = AP.AL._ON
+    AP.AL.apply_style(False)
+    try:
+        for sh in json.loads(str(p["blows"])):
+            out = FX.effects(out, D, sh)
+    finally:
+        AP.AL.apply_style(on)
     return AP.AL.to_8bit(out)
 
 

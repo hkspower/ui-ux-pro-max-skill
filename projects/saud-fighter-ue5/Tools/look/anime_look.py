@@ -964,6 +964,9 @@ LOOK = {
     # 1: the comic's strike trail in place of this light (real_fx.py SWOOSH_*):
     # a flat white crescent and a thin arc outside it
     "SWOOSH": 0.0,
+    # 1: the comic's effects (comic_fx.py) in place of real_fx.py's: blows,
+    # fire, rage and the System's events as flat inked shapes
+    "COMIC_FX": 0.0,
     # 7c. on an impact frame with the blow on screen, the cut is flipped
     # (tone for ink, ink for tone) along FOCUS lines -- FOCUS_COUNT cells
     # round the blow, FOCUS_KEEP of them drawn, each a needle from its
@@ -1148,6 +1151,7 @@ COMIC = {
     # read L* 4 -- the line and the folds lost. Now deep 15, shadow 22,
     # lit 28, as the dark look reads it after its own levels.
     "SWOOSH": 1.0,
+    "COMIC_FX": 1.0,
     "BLACK_DEEP": 0.04,
     "BLACK_SHADOW": 0.056,
     "BLACK_LIT": 0.075,
@@ -2119,16 +2123,23 @@ def _real_frame(code):
     flat ones: the fire (8), the power-up (8c), the System's events and the
     trail (8d, 8e), the shock (7e), the wound (9) and the quest's glow; the
     mark (7d) gone, and the scene read through the blow's air (2026-12-22,
-    2026-12-23)."""
+    2026-12-23). In the comic, comic_fx.py's in place of them, and the wound
+    and the quest's border this file's own flat ones (2027-01-02)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import real_fx
+    comic = LOOK["COMIC_FX"] > 0.5
+    if comic:
+        import comic_fx as fx
+    else:
+        fx = real_fx
     read = "float3 S = SceneTextureLookup(GetDefaultSceneTextureUV(Parameters, 14), 14, false).rgb;\n"
     a, b = code.index("// 7d. the mark"), code.index("// 7b. the cut")
     code = code[:a] + code[b:]
-    a, b = code.index("// 9. the wound"), code.index("// 8b. film grain")
-    code = code[:a] + real_fx.hlsl_edges().lstrip("\n") + code[b:]
-    for old, new in ((read, real_fx.hlsl_air()), (hlsl_fire(), real_fx.hlsl_fire()), (hlsl_power(), real_fx.hlsl_power()),
-                     (hlsl_system(), real_fx.hlsl_system(swoosh=LOOK["SWOOSH"] > 0.5)), (hlsl_shock(), real_fx.hlsl_shock())):
+    if not comic:
+        a, b = code.index("// 9. the wound"), code.index("// 8b. film grain")
+        code = code[:a] + real_fx.hlsl_edges().lstrip("\n") + code[b:]
+    for old, new in ((read, fx.hlsl_air()), (hlsl_fire(), fx.hlsl_fire()), (hlsl_power(), fx.hlsl_power()),
+                     (hlsl_system(), fx.hlsl_system(swoosh=LOOK["SWOOSH"] > 0.5)), (hlsl_shock(), fx.hlsl_shock())):
         assert code.count(old) == 1, "the frame material no longer has the piece real_fx.py replaces"
         code = code.replace(old, new)
     return code
@@ -6413,7 +6424,9 @@ if __name__ == "__main__":
         sys.exit(0 if caught == len(todo) else 1)
     else:
         check()
+        import comic_fx
         import real_fx
         real_fx.check()
+        comic_fx.check()
         print("anime look: two materials generated (%d + %d lines), preview holds its checks, "
               "MPC names agree with SaudAnime.h" % (hlsl().count("\n"), hlsl_frame().count("\n")))
